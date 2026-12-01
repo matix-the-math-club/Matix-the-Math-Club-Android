@@ -161,6 +161,7 @@ function hookChat(){
         E2E.plain[body.e2e.ct]=text;sealed=true;
       }else local._sealed=false;
       await W.fbPost('/chats/'+cid+'/messages',body);
+      W.fbPut('/chatPing/'+u+'/'+me(), {at: at, name: W.mcName(me())});
       W.fbPut('/chats/'+cid+'/typing/'+me(),0);
       W.mcRead();
       W.fbPost('/notifications/'+u,{type:'chat',title:'💬 New message from '+W.mcName(me()),

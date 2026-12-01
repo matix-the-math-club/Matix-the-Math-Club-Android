@@ -42,3 +42,4 @@ Thumbs.db
 # Tooling
 .qodo/
 tools/media/course/out/
+venv/

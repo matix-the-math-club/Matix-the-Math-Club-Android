@@ -2322,7 +2322,7 @@ body.dark{--mxa-dot:rgba(255,255,255,.075)}
 #gateLogo,#wsLogo,#tbLogo{background:none !important;box-shadow:none !important;
   color:inherit !important;padding:0}
 </style>
-<!-- Matix v1.1: bundled SVG files + emoji, and the media layer (videos live in assets/media) -->
+<!-- Matix v1.1: bundled SVG files + emoji, and the media layer (videos live in assets/vids/<lesson>/) -->
 <link rel="stylesheet" href="css/matix-course.css">
 <link rel="stylesheet" href="css/matix-games.css">
 <link rel="stylesheet" href="css/matix-menu.css">
@@ -11899,24 +11899,49 @@ function mxmemSave(){
     if(typeof lsSet==='function')lsSet('mx_ai_mem',j); else localStorage.setItem('mx_ai_mem',j);
   }catch(e){}
 }
-function mxmemPush(){
+/* 1.2.2: Firebase is the real memory. Every /teach, /remember and /forget changes ONE
+   entry online (/ai_memory/taught/<key> or /ai_memory/notes/<id>), so phones never
+   overwrite each other, and a forgotten thing stays forgotten. The phone keeps a copy
+   only for when there is no internet. */
+function mxmemPush(){mxmemSave();}
+function mxmemSaveOne(kind,key,val){
   mxmemSave();
-  try{if(typeof fbPut==='function')fbPut(MXMEM_PATH,MXMEM);}catch(e){}
+  try{if(typeof fbPut==='function')fbPut(MXMEM_PATH+'/'+kind+'/'+encodeURIComponent(key),val);}catch(e){}
+}
+function mxmemNoteId(text){
+  var k=mxmemKey(text).replace(/\s+/g,'_').slice(0,60);
+  if(k)return k;
+  var h=0,s=String(text);for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;
+  return 'n'+(h>>>0).toString(36);
+}
+function mxmemRemember(fact){
+  if(MXMEM.facts.indexOf(fact)<0)MXMEM.facts.push(fact);
+  mxmemSaveOne('notes',mxmemNoteId(fact),{t:fact,by:mxmemWho(),at:Date.now()});
 }
 function mxmemSync(){
   try{
     if(typeof fbGet!=='function')return;
     fbGet(MXMEM_PATH).then(function(o){
-      if(!o||typeof o!=='object')return;
-      var t=o.taught||{},f=o.facts||[],changed=false;
-      Object.keys(t).forEach(function(k){if(!MXMEM.taught[k]){MXMEM.taught[k]=t[k];changed=true;}});
-      (f.length?f:[]).forEach(function(x){if(MXMEM.facts.indexOf(x)<0){MXMEM.facts.push(x);changed=true;}});
-      if(changed)mxmemSave();
+      if(o===undefined)return;
+      o=(o&&typeof o==='object')?o:{};
+      var notes=o.notes||{},facts=[];
+      Object.keys(notes).forEach(function(id){var n=notes[id];if(n&&n.t&&facts.indexOf(n.t)<0)facts.push(n.t);});
+      if(Array.isArray(o.facts)&&o.facts.length){
+        o.facts.forEach(function(x){
+          if(!x)return;
+          if(facts.indexOf(x)<0)facts.push(x);
+          try{fbPut(MXMEM_PATH+'/notes/'+encodeURIComponent(mxmemNoteId(x)),{t:x,by:'club',at:0});}catch(e){}
+        });
+        try{fbPut(MXMEM_PATH+'/facts',null);}catch(e){}
+      }
+      MXMEM.taught=o.taught||{};
+      MXMEM.facts=facts;
+      mxmemSave();
     })['catch'](function(){});
   }catch(e){}
 }
 mxmemLoad();
-try{setTimeout(mxmemSync,1500);setInterval(mxmemSync,60000);}catch(e){}
+try{setTimeout(mxmemSync,1500);setInterval(mxmemSync,20000);document.addEventListener('visibilitychange',function(){if(!document.hidden)mxmemSync();});}catch(e){}
 function mxmemEsc(x){return (typeof esc==='function')?esc(x):String(x==null?'':x);}
 function mxmemKey(x){return String(x||'').toLowerCase().replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();}
 function mxmemWho(){return (typeof ME==='string'&&ME)?ME:'someone';}
@@ -11970,15 +11995,16 @@ function mxmemCommand(qRaw){
   if(m){
     var what=m[1].trim();
     if(/^(all|everything)$/i.test(what)){
-      MXMEM={taught:{},facts:[]};mxmemPush();
+      MXMEM={taught:{},facts:[]};mxmemSave();try{fbPut(MXMEM_PATH,null);}catch(e){}
       return '\uD83E\uDDF9 Memory wiped \u2014 I forgot everything the club taught me. Fresh brain \u2728';
     }
     var k=mxmemKey(what), gone=false;
-    if(MXMEM.taught[k]){delete MXMEM.taught[k];gone=true;}
-    var before=MXMEM.facts.length;
-    MXMEM.facts=MXMEM.facts.filter(function(x){return mxmemKey(x).indexOf(k)<0;});
-    if(MXMEM.facts.length!==before)gone=true;
-    if(gone){mxmemPush();return '\uD83E\uDDF9 Forgot <b>'+mxmemEsc(what)+'</b>. I still remember '+mxmemCount()+' thing(s).';}
+    if(MXMEM.taught[k]){delete MXMEM.taught[k];mxmemSaveOne('taught',k,null);gone=true;}
+    MXMEM.facts=MXMEM.facts.filter(function(x){
+      if(mxmemKey(x).indexOf(k)<0)return true;
+      mxmemSaveOne('notes',mxmemNoteId(x),null);gone=true;return false;
+    });
+    if(gone){mxmemSave();return '\uD83E\uDDF9 Forgot <b>'+mxmemEsc(what)+'</b>. I still remember '+mxmemCount()+' thing(s).';}
     return 'That is not in my memory. Try <code>/show mem</code> to see what I know.';
   }
   m=raw.match(/^\/teach\b[:\s]*([\s\S]*)$/i);
@@ -11990,21 +12016,19 @@ function mxmemCommand(qRaw){
     var parts=body.split('=');
     if(parts.length>=2&&parts[0].trim()&&parts.slice(1).join('=').trim()){
       var qq=parts[0].trim().replace(/^me\s+/i,''), aa=parts.slice(1).join('=').trim();
-      MXMEM.taught[mxmemKey(qq)]={q:qq.slice(0,160),a:aa.slice(0,600),by:mxmemWho(),at:Date.now()};
-      mxmemPush();
+      var tk=mxmemKey(qq);
+      MXMEM.taught[tk]={q:qq.slice(0,160),a:aa.slice(0,600),by:mxmemWho(),at:Date.now()};
+      mxmemSaveOne('taught',tk,MXMEM.taught[tk]);
       return '\u2705 Learned it! When anyone in the club asks <b>'+mxmemEsc(qq)+'</b> I will answer:<br>\u201c'+mxmemEsc(aa)+'\u201d<br><small>Taught by '+mxmemEsc(mxmemWho())+' \u00b7 '+mxmemCount()+' thing(s) in memory \u00b7 <code>/show mem</code></small>';
     }
     var fact=body.replace(/^that\s+/i,'').slice(0,300);
-    if(MXMEM.facts.indexOf(fact)<0)MXMEM.facts.push(fact);
-    if(MXMEM.facts.length>200)MXMEM.facts=MXMEM.facts.slice(-200);
-    mxmemPush();
+    mxmemRemember(fact);
     return '\uD83D\uDCDD Got it \u2014 I will remember: <b>'+mxmemEsc(fact)+'</b><br><small>Saved for the whole club \u00b7 '+mxmemCount()+' thing(s) \u00b7 <code>/show mem</code></small>';
   }
   m=raw.match(/^(?:remember)\s+(?:that\s+)?([\s\S]+)$/i);
   if(m){
     var fx=m[1].trim().slice(0,300);
-    if(MXMEM.facts.indexOf(fx)<0)MXMEM.facts.push(fx);
-    mxmemPush();
+    mxmemRemember(fx);
     return '\uD83D\uDCDD Remembered: <b>'+mxmemEsc(fx)+'</b><br><small>Every club member\u2019s AI knows it now \u00b7 <code>/show mem</code></small>';
   }
   return null;
@@ -12946,7 +12970,7 @@ function mxMemLearnSentence(body){
     var answer=subj.charAt(0).toUpperCase()+subj.slice(1)+' '+verb+' '+rest;
     MXMEM.taught=MXMEM.taught||{};
     MXMEM.taught[key]={q:subj.slice(0,160),a:answer.slice(0,600),by:(typeof mxmemWho==='function')?mxmemWho():'the club',at:Date.now()};
-    return {subj:subj,answer:answer};
+    return {subj:subj,answer:answer,key:key};
   }catch(e){return null;}
 }
 
@@ -12963,7 +12987,7 @@ try{
         if(body.indexOf('=')<0&&!/^me\s+/i.test(body)){
           var made=mxMemLearnSentence(body);
           if(made){
-            if(typeof mxmemPush==='function')mxmemPush();
+            if(made.key&&typeof mxmemSaveOne==='function')mxmemSaveOne('taught',made.key,MXMEM.taught[made.key]);
             return '\u2705 <b>Learned it!</b><br>Ask me <b>'+mxmemEsc(made.subj)+'</b> \u2014 even as \u201cwhen is '+mxmemEsc(made.subj)+'\u201d \u2014 and I will answer:<br>\u201c'+mxmemEsc(made.answer)+'\u201d<br><small>Taught by '+mxmemEsc((typeof mxmemWho==='function')?mxmemWho():'you')+' \u00b7 '+((typeof mxmemCount==='function')?mxmemCount():0)+' thing(s) in memory \u00b7 <code>/show mem</code></small>';
           }
         }
@@ -15034,6 +15058,8 @@ body.dark .mlv-pill.hot.on{background:rgba(255,154,60,.18);color:#ffbf80}
 .mlv-qmeta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .mlv-tag{padding:4px 10px;border-radius:999px;font-size:.78rem;font-weight:800;background:var(--mxa-accent-soft,rgba(91,141,239,.14));color:var(--mxa-ink,#1c1d22)}
 .mlv-tag.soft{background:rgba(120,120,140,.14);color:var(--mxa-dim,#555)}
+.mlv-run [hidden]{display:none!important}
+.mlv-clock{display:flex;align-items:center;gap:10px;margin-bottom:10px}.mlv-clock .mlv-timer{flex:1;margin:0}.mlv-clock b{min-width:2.4em;text-align:right;font-variant-numeric:tabular-nums}.mlv-clock b::after{content:'s';opacity:.6;font-weight:600}.mlv-clock b.low{color:#ef4b4b}
 .mlv-timer{height:6px;border-radius:99px;background:rgba(120,120,140,.2);overflow:hidden;margin-bottom:10px}
 .mlv-timer>i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ef4b4b,#ffb020,#20c07a);transform-origin:left}
 .mlv-q{font-size:clamp(1.15rem,1rem + 1.2vw,1.65rem);font-weight:700;line-height:1.35;margin:6px 0 16px;overflow-wrap:anywhere}
@@ -15083,6 +15109,21 @@ body.dark .mlv-fb .plus{color:#6fe3a8}
 .mlv-path li.cur button{border-color:var(--mxa-accent,#5b8def);background:var(--mxa-accent-soft,rgba(91,141,239,.14))}
 .mlv-path li.cur .dot{background:var(--mxa-accent,#5b8def);color:var(--mxa-accent-ink,#fff)}
 .mlv-path li.lock button{opacity:.7}
+/* 1.2.2 Duolingo-style trail: units → chapters → round steps that wind left and right */
+.mlv-trail{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 0 10px}
+.mlv-unit{align-self:stretch;display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 10px;margin:14px 0 4px;padding:12px 16px;border-radius:18px;color:#fff;background:var(--tc,#5b46c9);box-shadow:0 5px 0 rgba(0,0,0,.18)}
+.mlv-unit small{grid-column:1;opacity:.85;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:.72rem}.mlv-unit b{grid-column:1;font-size:1.15rem}.mlv-unit span{grid-column:2;grid-row:1/3;font-weight:800;background:rgba(0,0,0,.2);padding:4px 10px;border-radius:99px}
+.mlv-unit.fin{background:linear-gradient(135deg,#f59e0b,#ef4444)}
+.mlv-chap{margin:8px 0 2px;font-weight:800;font-size:.85rem;opacity:.65}.mlv-chap.big{font-size:1.05rem;opacity:.9;margin-top:14px}
+.mlv-path button.mlv-node{width:auto;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0;border:0;background:none;transform:translateX(var(--off,0));cursor:pointer;color:inherit;font:inherit}
+.mlv-node .dot{width:64px;height:64px;font-size:1.5rem;border-radius:50%;background:#d6d6e0;color:#555;box-shadow:0 6px 0 rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center}
+.mlv-node .lbl{font-size:.78rem;font-weight:700;max-width:150px;text-align:center;line-height:1.25}.mlv-node .lbl em{display:block;font-style:normal;color:var(--mxa-accent,#5b8def);font-weight:900}
+.mlv-node.done .dot{background:#20c07a;color:#fff}.mlv-node.skip .dot{background:#9ca3af}
+.mlv-node.cur .dot{background:var(--mxa-accent,#5b8def);color:#fff;width:76px;height:76px;font-size:1.9rem;animation:mlvPulse 1.4s ease-in-out infinite}
+.mlv-node.k-run.done .dot{background:#f97316}.mlv-node.k-test.done .dot{background:#8b5cf6}.mlv-node.k-boss .dot{width:84px;height:84px}
+.mlv-node.lock{opacity:.6}
+@keyframes mlvPulse{50%{box-shadow:0 6px 0 rgba(0,0,0,.18),0 0 0 10px rgba(91,141,239,.18)}}
+.mlv-big{font-size:3rem}
 .mlv-quickbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .mlv-qb{display:flex;flex-direction:column;gap:2px;padding:14px 10px;border-radius:16px;border:1.5px solid var(--mxa-line,rgba(0,0,0,.14));background:var(--mxa-panel2,#f6f6f9);color:var(--mxa-ink,#1c1d22);font:inherit;font-weight:800;cursor:pointer;min-height:64px}
 .mlv-qb:hover{border-color:var(--mxa-accent,#5b8def)}
@@ -16146,7 +16187,9 @@ var MXML5=(function(){
     s.v=1;s.placed=!!s.placed;s.levels=s.levels||{};s.claim=s.claim||{level:0,topics:[],text:''};
     s.course=s.course||[];s.done=s.done||{};s.xp=s.xp||0;s.streak=s.streak||{n:0,last:''};
     s.best=s.best||{blitz:0,pop:0};s.badges=s.badges||{};s.revise=s.revise||[];s.tested=s.tested||[];
-    ML.S=s;return s;
+    ML.S=s;
+    if(s.placed&&s.course.length&&s.cv!==3){buildCourse();s.done={};markPlaced();save();}
+    return s;
   }
   function save(){try{lsSet(key(),JSON.stringify(ML.S));}catch(e){}}
   function stopAll(){ML.tok++;clearInterval(ML.tm);cancelAnimationFrame(ML.raf);}
@@ -16236,16 +16279,19 @@ var MXML5=(function(){
     stopAll();var tok=ML.tok,root=ML.root;
     var i=0,score=0,streak=0,bestStreak=0,right=0,hist=[],q,t0=0,hinted=false,locked=false;
     var gentle=cfg.mode==='place';
+    /* 1.2.2: timed rounds give 20 s per question (was a 12 s bonus bar); running out counts as wrong */
+    var LIMIT=20000,qTimer=0,qTick=0;
+    function stopClock(){clearTimeout(qTimer);clearInterval(qTick);qTimer=qTick=0;}
     root.innerHTML='<div class="mlv mlv-run">'
       +'<div class="mlv-top"><button type="button" class="mlv-x" id="qX" aria-label="Exit">\u2715</button>'
       +'<div class="mlv-bar"><i id="qBar"></i></div>'
       +(gentle?'<div class="mlv-pill">\uD83C\uDFAF <b id="qCnt"></b></div>':'<div class="mlv-pill">\u2B50 <b id="qPts">0</b></div><div class="mlv-pill hot" id="qStk">\uD83D\uDD25 <b>0</b></div>')+'</div>'
       +'<div class="mlv-qcard"><div class="mlv-qmeta"><span class="mlv-tag" id="qTag"></span><span class="mlv-tag soft" id="qTitle"></span></div>'
-      +(cfg.speed?'<div class="mlv-timer" title="Answer fast for bonus points"><i id="qTim"></i></div>':'')
+      +(cfg.speed?'<div class="mlv-clock"><div class="mlv-timer" title="Answer before the time runs out"><i id="qTim"></i></div><b id="qSec">20</b></div>':'')
       +'<div class="mlv-q" id="qText"></div><div class="mlv-ans" id="qAns"></div><div class="mlv-fb" id="qFb" hidden></div>'
       +'<div class="mlv-actions"><button type="button" class="mlv-link" id="qHint">\uD83D\uDCA1 Hint</button><button type="button" class="btn" id="qNext" hidden>Next \u2192</button></div></div></div>';
     toTop();
-    $q('#qX',root).onclick=function(){stopAll();cfg.onExit();};
+    $q('#qX',root).onclick=function(){stopClock();stopAll();cfg.onExit();};
     $q('#qTitle',root).textContent=cfg.title||'';
     var seen={},fb=$q('#qFb',root),ans=$q('#qAns',root),nextBtn=$q('#qNext',root),hintBtn=$q('#qHint',root);
     function setStats(){
@@ -16272,16 +16318,27 @@ var MXML5=(function(){
         inp.onkeydown=function(e){if(e.key==='Enter'&&!locked&&inp.value.trim())answer(inp.value,null);};
         ans.onclick=null;setTimeout(function(){try{inp.focus();}catch(e){}},50);
       }
-      if(cfg.speed){var tm=$q('#qTim',root);tm.style.transition='none';tm.style.width='100%';void tm.offsetWidth;tm.style.transition='width 12s linear';tm.style.width='0%';}
+      if(cfg.speed){
+        stopClock();
+        var tm=$q('#qTim',root),sec=$q('#qSec',root);
+        tm.style.transition='none';tm.style.width='100%';void tm.offsetWidth;tm.style.transition='width '+(LIMIT/1000)+'s linear';tm.style.width='0%';
+        if(sec){sec.textContent=LIMIT/1000;sec.classList.remove('low');}
+        qTick=setInterval(function(){
+          if(!alive(tok)||locked){clearInterval(qTick);return;}
+          var left=Math.max(0,Math.ceil((LIMIT-(Date.now()-t0))/1000));
+          if(sec){sec.textContent=left;sec.classList.toggle('low',left<=5);}
+        },250);
+        qTimer=setTimeout(function(){if(alive(tok)&&!locked)answer(null,null,true);},LIMIT);
+      }
       setStats();
     }
     hintBtn.onclick=function(){
       if(locked||hinted)return;hinted=true;hintBtn.disabled=true;
       fb.hidden=false;fb.className='mlv-fb hint';fb.innerHTML='\uD83D\uDCA1 '+E(q.hint||'Take your time and break it into small steps.');
     };
-    function answer(v,btn){
-      locked=true;
-      var ok=MX.same(v,q.a),ms=Date.now()-t0,pts=0;
+    function answer(v,btn,timedOut){
+      locked=true;stopClock();
+      var ok=!timedOut&&MX.same(v,q.a),ms=Date.now()-t0,pts=0;
       if(cfg.speed){var tm=$q('#qTim',root);if(tm)tm.style.transition='none';}
       if(ok){right++;streak++;if(streak>bestStreak)bestStreak=streak;
         if(!gentle){pts=hinted?5:10;pts+=Math.min(streak,5)*2;if(cfg.speed&&ms<10000&&!hinted)pts+=5;score+=pts;}
@@ -16295,7 +16352,7 @@ var MXML5=(function(){
       var inp=$q('#qIn',root);if(inp){inp.disabled=true;inp.classList.add(ok?'right':'wrong');var okb=$q('#qOk',root);if(okb)okb.disabled=true;}
       hintBtn.hidden=true;fb.hidden=false;fb.className='mlv-fb '+(ok?'ok':'no');
       if(ok)fb.innerHTML='<div class="mlv-verdict ok">\u2705 '+E(tr('Correct!'))+'</div><b>'+MX.pick(PRAISE)+'</b>'+(pts?' <span class="plus">+'+pts+'</span>':'')+'<div class="why">'+(q.why||'')+'</div>';
-      else fb.innerHTML='<div class="mlv-verdict no">\u274C '+E(tr('Incorrect'))+'</div><b>'+(gentle?'No worries \u2014 that helps me find your level! \uD83C\uDF31':MX.pick(OOPS))+'</b><div class="why">'+E(tr('The correct answer is'))+' <b>'+E(fixNeg(q.a))+'</b>'+(btn||v==null?'':' ('+E(tr('you wrote'))+' '+E(fixNeg(String(v).trim()))+')')+'. '+(q.why||'')+'</div>';
+      else fb.innerHTML='<div class="mlv-verdict no">'+(timedOut?'\u23F0 '+E(tr('Time\u2019s up!'))+' \u2014 ':'')+'\u274C '+E(tr('Incorrect'))+'</div><b>'+(gentle?'No worries \u2014 that helps me find your level! \uD83C\uDF31':MX.pick(OOPS))+'</b><div class="why">'+E(tr('The correct answer is'))+' <b>'+E(fixNeg(q.a))+'</b>'+(btn||v==null?'':' ('+E(tr('you wrote'))+' '+E(fixNeg(String(v).trim()))+')')+'. '+(q.why||'')+'</div>';
       nextBtn.hidden=false;nextBtn.textContent=(i+1>=cfg.total)?'Finish \uD83C\uDF89':'Next \u2192';
       setStats();setTimeout(function(){try{nextBtn.focus();}catch(e){}},30);
     }
@@ -16356,38 +16413,52 @@ var MXML5=(function(){
       ML.tm=setInterval(function(){
         if(!alive(tok)){clearInterval(ML.tm);return;}
         k++;var b=$q('#mkBar'),m=$q('#mkMsg');if(b)b.style.width=Math.min(100,k*26)+'%';if(m&&msgs[k])m.textContent=msgs[k];
-        if(k>=4){clearInterval(ML.tm);buildCourse();ML.S.placed=true;ML.S.done={};save();route();}
+        if(k>=4){clearInterval(ML.tm);buildCourse();ML.S.placed=true;ML.S.done={};markPlaced();save();route();}
       },450);
     };
   }
 
   /* ---------- 4. COURSE BUILDER ---------- */
+  /* 1.2.2: a long Duolingo-style course. Every topic is a UNIT, each unit has 3 CHAPTERS
+     (levels 1-3), each chapter has 5 steps: 2 lessons (idea cards + video, then exercises),
+     a Blitz, the 🎮 Path Runner game and a chapter test. Chapters you already know from
+     "Find your level" are ticked off, so you start where you really are. */
+  /* 1.2.2: UNITS are big areas (Basics of math, Fractions & decimals...), CHAPTERS are topics
+     (Fractions, Algebra...), LESSONS are the small steps. Each chapter has 3 levels of 10 steps,
+     about 300 steps in all: a few a day takes over 3 months. */
+  var UNITS=[['Basics of math',['arith','neg','ops']],['Fractions & decimals',['frac','dec']],['Algebra & powers',['alg','pow']],['Shapes & data',['geo','stat']]];
+  var LEVEL=[['a','lesson','a'],['b','lesson','b'],['p','blitz'],['q','lesson','a'],['r','run'],['s','lesson','b'],['u','blitz'],['v','run'],['w','lesson','b'],['t','test']];
   function buildCourse(){
-    var lv=ML.S.levels,units=TOP.map(function(t,i){return {id:t.id,m:lv[t.id]||0,o:i};});
-    units.sort(function(a,b){return (a.m-b.m)||(a.o-b.o);});
-    var chosen=units.filter(function(u){return u.m<3;}).slice(0,5);
-    if(chosen.length<3)units.filter(function(u){return u.m>=3;}).slice(0,3-chosen.length).forEach(function(u){chosen.push(u);});
-    chosen.sort(function(a,b){return a.o-b.o;});
-    var nodes=[],seenT=[];
-    chosen.forEach(function(u,i){
-      var L=Math.min(3,u.m+1);
-      nodes.push({id:'u'+i+'a',kind:'lesson',topic:u.id,L:L,part:'a'});
-      nodes.push({id:'u'+i+'b',kind:'lesson',topic:u.id,L:L,part:'b'});
-      seenT.push(u.id);
-      if(i%2===1)nodes.push({id:'c'+i,kind:'blitz',topics:seenT.slice()});
-      if(i%2===1||i===chosen.length-1)nodes.push({id:'g'+i,kind:'game',topics:seenT.slice(-3)});
+    var nodes=[];
+    UNITS.forEach(function(U,ui){
+      U[1].forEach(function(tid){
+        for(var L=1;L<=3;L++)LEVEL.forEach(function(st){
+          var n={id:'u'+ui+tid+L+st[0],kind:st[1],topic:tid,L:L,unit:ui,chap:tid,ch:L};
+          if(st[1]==='lesson')n.part=st[2];if(st[1]==='blitz')n.topics=[tid];
+          nodes.push(n);
+        });
+      });
+      nodes.push({id:'u'+ui+'boss',kind:'boss',topics:U[1],unit:ui,ch:0});
     });
-    nodes.push({id:'boss',kind:'boss',topics:seenT.slice()});
-    ML.S.course=nodes;
+    ML.S.course=nodes;ML.S.cv=3;
+  }
+  /* tick off the chapters the warm-up says you already know */
+  function markPlaced(){
+    var S=ML.S;
+    S.course.forEach(function(n){if(n.kind!=='boss'&&n.L<=(S.levels[n.topic]||0)&&!S.done[n.id])S.done[n.id]={stars:1,best:0,skip:true};});
   }
   function nodeTitle(n){
     if(n.kind==='lesson'){var t=BY[n.topic];return t.emoji+' '+t.name+' \u00B7 Part '+(n.part==='a'?1:2);}
+    if(n.kind==='run'){var gm=window.mxRunner&&window.mxRunner.games&&window.mxRunner.games[n.topic];return (gm?gm.icon+' '+tr(gm.name):'\uD83C\uDFAE '+tr('Path Runner'));}
+    if(n.kind==='test')return '\uD83C\uDFC1 '+tr('Chapter')+' '+n.L+' '+tr('test');
     if(n.kind==='blitz')return '\u26A1 60-second Blitz';
     if(n.kind==='game')return '\uD83E\uDEE7 Bubble Pop revision';
     return '\uD83D\uDC51 Final Quest';
   }
   function nodeSub(n){
     if(n.kind==='lesson')return (n.part==='a'?'Learn the trick, then try 5 questions':'Level-up round with speed bonuses')+' \u00B7 Level '+n.L;
+    if(n.kind==='run')return tr('Run through the right answers and beat the boss');
+    if(n.kind==='test')return tr('8 questions \u2014 get 6 right to finish the chapter');
     if(n.kind==='blitz')return 'Score as many points as you can \u2014 build combos!';
     if(n.kind==='game')return 'A minigame that replays what you just learned';
     return 'Mixed challenge \u2014 your big moment!';
@@ -16404,17 +16475,14 @@ var MXML5=(function(){
       +'<div class="mlv-stat wide"><small>Level '+(lv+1)+' \u00B7 '+LEVEL_NAMES[Math.min(LEVEL_NAMES.length-1,lv)]+'</small><div class="mlv-bar"><i style="width:'+Math.round(into/120*100)+'%"></i></div></div></div>'
       +'<div class="mlv-grid"><div class="mlv-col">'
       +(nx?'<div class="mlv-card mlv-next"><small>Up next</small><h2>'+E(nodeTitle(nx))+'</h2><p>'+E(nodeSub(nx))+'</p><button type="button" class="btn mlv-go" id="mlGo">Let\u2019s go \u25B6</button></div>':'')
-      +'<div class="mlv-card"><h3>Your course <small>'+doneN+' / '+S.course.length+' done</small></h3><ol class="mlv-path">'
-      +S.course.map(function(n,i){
-        var d=S.done[n.id],cur=nx&&nx.id===n.id;
-        return '<li class="'+(d?'done':(cur?'cur':'lock'))+' k-'+n.kind+'"><button type="button" data-i="'+i+'"><span class="dot">'+(d?'\u2713':(cur?(i+1):'\uD83D\uDD12'))+'</span><span class="tx"><b>'+E(nodeTitle(n))+'</b><small>'+(d?'\u2605'.repeat(d.stars||1)+' \u00B7 best '+(d.best||0)+' pts':E(nodeSub(n)))+'</small></span></button></li>';
-      }).join('')+'</ol></div></div>'
+      +'<div class="mlv-card"><h3>Your course <small>'+doneN+' / '+S.course.length+' done</small></h3><div class="mlv-path mlv-trail">'+trailHtml(S,nx)+'</div></div></div>'
       +'<div class="mlv-col"><div class="mlv-card"><h3>Skill map</h3><div class="mlv-map">'+TOP.map(function(t){return '<div class="mlv-mrow"><span class="n">'+t.emoji+' '+E(t.name)+'</span>'+pips(S.levels[t.id]||0)+'</div>';}).join('')+'</div></div>'
       +'<div class="mlv-card"><h3>Play &amp; practise</h3><div class="mlv-quickbtns"><button type="button" class="mlv-qb" id="mlFreePop">\uD83E\uDEE7 Bubble Pop<small>best '+S.best.pop+'</small></button><button type="button" class="mlv-qb" id="mlFreeBlitz">\u26A1 60s Blitz<small>best '+S.best.blitz+'</small></button></div></div>'
       +'<div class="mlv-card"><h3>Badges</h3><div class="mlv-badges">'+Object.keys(BADGES).map(function(k){var b=BADGES[k],has=S.badges[k];return '<span class="mlv-bdg'+(has?' on':'')+'" title="'+E(b[1]+' \u2014 '+b[2])+'"><i>'+b[0]+'</i><small>'+E(b[1])+'</small></span>';}).join('')+'</div></div>'
       +'<div class="mlv-card mlv-more"><button type="button" class="mlv-link" id="mlRetake">\uD83E\uDDED '+E(tr('Find my level again'))+'</button><button type="button" class="mlv-link" id="mlAsk">\uD83D\uDCA1 Ask Matix to teach me anything</button><button type="button" class="mlv-link dim" id="mlReset">Reset my progress</button></div>'
       +'</div></div>';
     show(h,'mlv-course');
+    var cn=$q('#mlCur');if(cn&&cn.scrollIntoView){try{cn.scrollIntoView({block:'center'});}catch(e){}}
     var go=$q('#mlGo');if(go)go.onclick=function(){openNode(nx);};
     $q('.mlv-path').onclick=function(e){
       var b=e.target.closest('button');if(!b)return;var n=S.course[+b.getAttribute('data-i')];
@@ -16430,10 +16498,66 @@ var MXML5=(function(){
       if(typeof customConfirm==='function')customConfirm('Reset all Math Learn progress? This starts you fresh.',doReset);else if(confirm('Reset all Math Learn progress?'))doReset();
     };
   }
+  var STEP_IC={lesson:'📖',blitz:'⚡',run:'🎮',test:'🏁',boss:'👑',game:'🫧'};
+  function trailHtml(S,nx){
+    var h='',lastU=-1,lastT='',lastC=-1,k=0;
+    S.course.forEach(function(n,i){
+      if(n.unit!==lastU){
+        lastU=n.unit;lastT='';var un=S.course.filter(function(x){return x.unit===n.unit;}),ud=un.filter(function(x){return S.done[x.id];}).length;
+        h+='<div class="mlv-unit" style="--tc:'+['#ec4899','#f59e0b','#6366f1','#14b8a6'][n.unit%4]+'"><small>'+tr('Unit')+' '+(n.unit+1)+'</small><b>'+E(tr(UNITS[n.unit][0]))+'</b><span>'+ud+' / '+un.length+'</span></div>';
+      }
+      if(n.chap&&n.chap!==lastT){lastT=n.chap;lastC=-1;var t=BY[n.chap];h+='<div class="mlv-chap big">'+tr('Chapter')+': '+t.emoji+' '+E(t.name)+'</div>';}
+      if(n.kind==='boss')h+='<div class="mlv-chap">👑 '+tr('Unit test')+'</div>';
+      else if(n.ch!==lastC){lastC=n.ch;h+='<div class="mlv-chap">'+tr('Level')+' '+n.ch+'</div>';}
+      var d=S.done[n.id],cur=nx&&nx.id===n.id,off=Math.round(Math.sin(k++*0.9)*70);
+      h+='<button type="button" class="mlv-node k-'+n.kind+(d?' done':(cur?' cur':' lock'))+(d&&d.skip?' skip':'')+'" data-i="'+i+'" style="--off:'+off+'px"'+(cur?' id="mlCur"':'')+' aria-label="'+E(nodeTitle(n))+'">'
+        +'<span class="dot">'+(d?(d.skip?'⏩':'✓'):(cur?STEP_IC[n.kind]:'🔒'))+'</span>'
+        +'<span class="lbl">'+E(nodeTitle(n))+(cur?'<em>'+tr('Start')+'</em>':'')+'</span></button>';
+    });
+    return h;
+  }
+  /* 🎮 the Path Runner game step (also the "Let's play" button after a lesson) */
+  function runGame(n,back){
+    if(!window.mxRunner){if(back)back();else route();return;}
+    window.mxRunner.start({topic:n.topic,L:n.L,onDone:function(res){
+      if(res&&res.won&&n.id){
+        var S=ML.S,p=S.done[n.id]||{},stars=res.hearts>=3?3:res.hearts===2?2:1;
+        if(!S.done[n.id]||S.done[n.id].skip)S.xp+=res.score;else S.xp+=Math.round(res.score/2);
+        S.done[n.id]={stars:Math.max(stars,p.skip?0:(p.stars||0)),best:Math.max(res.score,p.best||0)};
+        tickStreak();save();
+      }
+      if(back)back();else route();
+    }});
+  }
+  /* 🏁 chapter test: 8 questions, 6 right passes the chapter */
+  function chapterTest(n){
+    var tp=BY[n.topic],L=n.L;
+    runQuiz({
+      mode:'lesson',title:tr('Chapter')+' '+L+' '+tr('test'),total:8,speed:false,
+      next:function(i,hist,seen){return MX.makeFresh(n.topic,i<3?Math.max(1,L-1):L,seen);},
+      onDone:function(res){
+        var pass=res.right>=6,S=ML.S;
+        if(pass){recordRun(n,res);S.levels[n.topic]=Math.max(S.levels[n.topic]||0,L);badgeGive('first');save();}
+        var nx=nextNode();
+        show('<div class="mlv-card mlv-result">'+(pass?starsHtml(res.right===8?3:res.right===7?2:1):'<div class="mlv-big">💪</div>')
+          +'<h2>'+(pass?tr('Chapter done!')+' 🎉':tr('Almost! You need 6 of 8.'))+'</h2>'
+          +'<p>'+tp.emoji+' '+E(tp.name)+' — <b>'+res.right+' / 8</b></p>'+recapHtml(res.hist.filter(function(h){return !h.ok;}))
+          +'<div class="mlv-actions">'+(pass&&nx?'<button type="button" class="btn mlv-go" id="ctNext">'+E(nodeTitle(nx))+' ▶</button>':'<button type="button" class="btn mlv-go" id="ctAgain">↻ '+tr('Try again')+'</button>')
+          +'<button type="button" class="mlv-link" id="ctHome">'+tr('My course')+'</button></div></div>','mlv-run');
+        if(pass&&res.right===8)confetti();
+        var a=$q('#ctNext');if(a)a.onclick=function(){openNode(nx);};
+        var b=$q('#ctAgain');if(b)b.onclick=function(){chapterTest(n);};
+        $q('#ctHome').onclick=route;
+      },
+      onExit:function(){route();}
+    });
+  }
   function openNode(n){
     if(!n)return;
     if(n.kind==='lesson')return lessonCards(n);
     if(n.kind==='blitz')return blitz(n);
+    if(n.kind==='run')return runGame(n);
+    if(n.kind==='test')return chapterTest(n);
     if(n.kind==='game')return bubblePop(n);
     return boss(n);
   }
@@ -16463,7 +16587,7 @@ var MXML5=(function(){
         +'<div class="mlv-card mlv-learn" style="--tc:'+tp.color+'"><small>Quick idea '+(k+1)+' of '+cards.length+'</small><h2>'+E(c.h)+'</h2><p>'+E(c.b)+'</p>'
         +(c.ex?'<div class="mlv-ex">'+E(c.ex).replace(/\n/g,'<br>')+'</div>':'')
         +(k===0&&vid?'<button type="button" class="mlv-video" id="lcVid"><img alt="" src="'+E(vid.poster)+'"><span>\u25B6</span><b>\uD83C\uDFAC '+E(tr('Watch the video'))+': '+E(tr(vid.title))+'</b></button>':'')
-        +'<div class="mlv-actions"><button type="button" class="btn mlv-go" id="lcNext">'+(last?'Let\u2019s play! \uD83C\uDFAE':'Got it \u2192')+'</button></div></div>';
+        +'<div class="mlv-actions"><button type="button" class="btn mlv-go" id="lcNext">'+(last?'\u270F\uFE0F '+E(tr('Start the exercises')):'Got it \u2192')+'</button></div></div>';
       show(h,'mlv-run');
       var vb=$q('#lcVid');if(vb)vb.onclick=function(){try{window.mxCourse.open(vid.id);}catch(e){}};
       $q('#lcX').onclick=function(){route();};
@@ -16509,14 +16633,14 @@ var MXML5=(function(){
       +'<h2>'+(r.stars===3?'Perfect round! \uD83C\uDF89':(r.stars===2?'Great job! \uD83D\uDE04':'You did it! \uD83D\uDCAA'))+'</h2>'
       +'<p>'+tp.emoji+' '+E(tp.name)+' \u2014 <b>'+res.right+' of '+res.total+'</b> right \u00B7 best streak <b>'+res.bestStreak+'</b> \uD83D\uDD25</p>'
       +'<div class="mlv-gain">+'+r.gain+' points</div>'+recapHtml(r.miss)
-      +'<div class="mlv-actions">'+(nx?'<button type="button" class="btn mlv-go" id="rsNext">Next: '+E(nodeTitle(nx))+' \u25B6</button>':'<button type="button" class="btn mlv-go" id="rsHome">Back to my course</button>')
-      +'<button type="button" class="btn mlv-go mlv-game" id="rsGame">\uD83C\uDFAE '+E(tr('Play a game about it'))+'</button>'
+      +'<div class="mlv-actions"><button type="button" class="btn mlv-go mlv-game" id="rsGame">\uD83C\uDFAE '+E(tr('Let\u2019s play'))+'</button>'
+      +(nx?'<button type="button" class="mlv-link" id="rsNext">Next: '+E(nodeTitle(nx))+' \u25B6</button>':'<button type="button" class="mlv-link" id="rsHome">Back to my course</button>')
       +'<button type="button" class="mlv-link" id="rsAgain">Try again for more stars</button><button type="button" class="mlv-link" id="rsHome2">My course</button></div></div>','mlv-run');
     if(r.stars===3)confetti();
     var nb=$q('#rsNext');if(nb)nb.onclick=function(){openNode(nx);};
     var hb=$q('#rsHome');if(hb)hb.onclick=route;
     $q('#rsAgain').onclick=function(){lessonQuiz(n);};
-    $q('#rsGame').onclick=function(){try{window.mxCourse.game(n.topic,n.L);}catch(e){}};
+    $q('#rsGame').onclick=function(){runGame({topic:n.topic,L:n.L});};
     $q('#rsHome2').onclick=route;
   }
 
@@ -16717,5 +16841,9 @@ var MXML5=(function(){
 <script src="js/matix-admin.js"></script>
 <script src="js/matix-legal.js"></script>
 <script src="js/matix-school.js"></script>
+<script src="js/matix-runner.js"></script>
+<script src="js/matix-topicgames.js"></script>
+<script src="js/matix-notify.js"></script>
+<script src="js/matix-webask.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 # Matix video course generator
 
-Every video in the app is a Math Learn lesson in `app/src/main/assets/media/lessons`, drawn frame by frame
+Every video in the app is a Math Learn lesson in `vids_pack/src/main/assets/vids/<lesson>/` (an install-time asset pack; each lesson has `<id>.mp4` wide and `<id>-tall.mp4` for phones), drawn frame by frame
 in code — no stock footage, no downloaded images. 103 lessons, about one minute each, Grade 1 to college.
 
 Requirements: Python 3.9+, Pillow, and an ffmpeg with libx264 (`pip install pillow imageio-ffmpeg` gives you both).

@@ -14,29 +14,33 @@ CAT_ACC = {'basics': G, 'addsub': P, 'muldiv': B, 'shapes': O}
 def intro(title, sub, acc):
     def f(fr, t):
         X = 3.6
-        fr.pop(title, W / 2, 470, 96, WH, t, 0.2, X)
-        fr.ktext(sub, W / 2, 590, 46, acc, t, 0.8, X)
+        y = pick(470, 860)
+        fr.pop(title, W / 2, y, fit(fr, title, pick(96, 100), W - 200), WH, t, 0.2, X)
+        fr.ktext(sub, W / 2, y + pick(120, 140), fit(fr, sub, pick(46, 50), W - 120), acc, t, 0.8, X)
         p = env(t, 0.5, X)
-        fr.rect(W / 2 - 160 * eo(p), 650, 320 * eo(p), 8, acc, p, r=4)
+        fr.rect(W / 2 - 160 * eo(p), y + pick(180, 210), 320 * eo(p), 8, acc, p, r=4)
     return (4.0, f)
 
 
 def recap(lines, acc):
     def f(fr, t):
-        fr.pop('Remember', W / 2, 300, 84, acc, t, 0.2)
+        gap = pick(96, 130)
+        y0 = pick(300, CY - (len(lines) * gap) / 2 - 140)
+        fr.pop('Remember', W / 2, y0, pick(84, 96), acc, t, 0.2)
         for i, ln in enumerate(lines):
-            fr.ktext(ln, W / 2, 460 + i * 96, 50, WH, t, 0.9 + i * 0.6)
+            fr.ktext(ln, W / 2, y0 + 160 + i * gap, fit(fr, ln, pick(50, 52), W - 100), WH, t, 0.9 + i * 0.6)
         for i in range(5):
             p = env(t, 2.4 + i * 0.12)
-            fr.star(W / 2 - 200 + i * 100, 470 + len(lines) * 96 + 40, 30 * eback(clamp((t - 2.4 - i * 0.12) / 0.4)), AU, p, rot=t * 0.6)
+            fr.star(W / 2 - 200 + i * 100, y0 + 170 + len(lines) * gap + 40, 30 * eback(clamp((t - 2.4 - i * 0.12) / 0.4)), AU, p, rot=t * 0.6)
     return (4.5 + 0.6 * len(lines), f)
 
 
 def title_card(text, sub, acc, dur=2.6):
     def f(fr, t):
         X = dur - 0.4
-        fr.pop(text, W / 2, 500, 80, acc, t, 0.1, X)
-        if sub: fr.ktext(sub, W / 2, 610, 44, D, t, 0.5, X)
+        y = pick(500, 900)
+        fr.pop(text, W / 2, y, fit(fr, text, 80, W - 200), acc, t, 0.1, X)
+        if sub: fr.ktext(sub, W / 2, y + 110, fit(fr, sub, 44, W - 100), D, t, 0.5, X)
     return (dur, f)
 
 
@@ -52,7 +56,7 @@ def sc_count(n, col, per_row=5):
     dur = 2.0 + n * dt + 3.0
     def f(fr, t):
         X = dur - 0.45
-        pts = grid_pos(n, 700, 540, per_row, 96)
+        pts = grid_pos(n, pick(700, CX), pick(540, 700), per_row, 96)
         k = 0
         for i, (x, y) in enumerate(pts):
             ts = 1.0 + i * dt
@@ -61,10 +65,11 @@ def sc_count(n, col, per_row=5):
                 k = i + 1
                 fr.disc(x, y, 34 * eback(clamp((t - ts) / 0.35)), col, p)
                 fr.text(str(i + 1), x, y + 2, 30, BG, p)
-        fr.rect(1300, 300, 440, 480, C['card'], env(t, 0.3, X), r=36)
-        if k: fr.text(str(k), 1520, 520, 230, col if t < 1.0 + n * dt + 0.3 else AU, env(t, 0.6, X))
-        fr.ktext('How many?', 1520, 700, 44, D, t, 0.5, 1.0 + n * dt)
-        fr.ktext(str(n) + ' in all!', 1520, 700, 48, AU, t, 1.3 + n * dt, X)
+        cx, cy = pick((1520, 520), (CX, 1330))
+        fr.rect(cx - 220, cy - 220, 440, 480, C['card'], env(t, 0.3, X), r=36)
+        if k: fr.text(str(k), cx, cy, 230, col if t < 1.0 + n * dt + 0.3 else AU, env(t, 0.6, X))
+        fr.ktext('How many?', cx, cy + 180, 44, D, t, 0.5, 1.0 + n * dt)
+        fr.ktext(str(n) + ' in all!', cx, cy + 180, 48, AU, t, 1.3 + n * dt, X)
     return (dur, f)
 
 
@@ -73,36 +78,45 @@ def sc_skip(step, count, col):
     dur = 2.5 + count * 1.0 + 3.5
     def f(fr, t):
         X = dur - 0.45
-        x0, x1, y = 160, 1760, 640
+        x0, x1, y = pick((160, 1760, 640), (80, 1000, 1080))
         a = env(t, 0.2, X)
         fr.line([(x0 - 30, y), (x1 + 30, y)], WH, a, 6)
+        every = 2 if TALL and count > 8 else 1
         for v in range(0, top + 1):
             x = lerp(x0, x1, v / top)
             big = v % step == 0
             if top <= 40 or big:
                 fr.line([(x, y - (18 if big else 10)), (x, y + (18 if big else 10))], WH, a * (1 if big else 0.5), 4 if big else 3)
-            if big: fr.text(str(v), x, y + 55, 34, WH, a)
+            if big and (v // step) % every == 0: fr.text(str(v), x, y + 55, pick(34, 30), WH, a)
         for i in range(count):
             ts = 1.6 + i * 1.0
             xa, xb = lerp(x0, x1, i * step / top), lerp(x0, x1, (i + 1) * step / top)
             fr.hop(xa, xb, y - 10, 150, col, clamp((t - ts) / 0.55), env(t, ts, X, 0.1))
-            fr.ktext('+' + str(step), (xa + xb) / 2, y - 190, 34, col, t, ts + 0.2, X)
+            fr.ktext('+' + str(step), (xa + xb) / 2, y - 190, pick(34, 28), col, t, ts + 0.2, X)
         seq = [str(step * (i + 1)) for i in range(count)]
         shown = [s for i, s in enumerate(seq) if t >= 1.6 + i * 1.0 + 0.5]
         if shown:
-            fr.text(',  '.join(shown), W / 2, 300, 54 if count <= 10 else 44, AU, env(t, 2.0, X))
-        fr.ktext('Count by ' + str(step) + 's', W / 2, 190, 60, WH, t, 0.3, X)
+            txt = ',  '.join(shown)
+            if TALL and len(shown) > 6:  # two lines on a phone
+                fr.text(',  '.join(shown[:6]) + ',', W / 2, 560, fit(fr, ',  '.join(seq[:6]) + ',', 54, W - 100), AU, env(t, 2.0, X))
+                fr.text(',  '.join(shown[6:]), W / 2, 650, fit(fr, ',  '.join(seq[6:]), 54, W - 100), AU, env(t, 2.0, X))
+            else:
+                fr.text(txt, W / 2, pick(300, 600), fit(fr, ',  '.join(seq), 54 if count <= 10 else 44, W - 100), AU, env(t, 2.0, X))
+        fr.ktext('Count by ' + str(step) + 's', W / 2, pick(190, 430), 60, WH, t, 0.3, X)
     return (dur, f)
 
 
 # =============================================================== place value
-def blocks(fr, x, y, h, t_, ones, tens, hundreds, a, cols=(PU, B, G), t0=0.0):
-    """hundreds flats, tens rods, ones cubes laid out left-to-right starting at x (y = top)"""
+def blocks(fr, x, y, h, t_, ones, tens, hundreds, a, cols=(PU, B, G), t0=0.0, wrap=0):
+    """hundreds flats, tens rods, ones cubes laid out left-to-right starting at x (y = top).
+    wrap: hundreds per row (0 = all on one row)"""
     u = 16
     xx = x
     k = 0
     for i in range(hundreds):
         p = env(t_, t0 + k * 0.15, None, 0.3) * a; k += 1
+        if wrap and i and i % wrap == 0: xx = x; y += u * 10 + 10
+        if wrap: u = 14
         fr.rect(xx, y, u * 10, u * 10, cols[0], p, r=4)
         for j in range(1, 10):
             fr.line([(xx + j * u, y), (xx + j * u, y + u * 10)], BG, p * 0.5, 1)
@@ -124,24 +138,34 @@ def sc_place(n):
     dur = 11.0
     def f(fr, t):
         X = dur - 0.45
-        fr.pop(str(n), W / 2, 220, 140, WH, t, 0.2, X)
+        fr.pop(str(n), W / 2, pick(220, 330), 140, WH, t, 0.2, X)
         cols = [('Hundreds', PU, h), ('Tens', B, tn), ('Ones', G, o)] if n >= 100 else [('Tens', B, tn), ('Ones', G, o)]
         cw = 520 if n >= 100 else 640
         sx = W / 2 - cw * len(cols) / 2
+        rh = 330 if n >= 100 else 420  # tall: one row per place
+        sy = 450
         for i, (nm, col, dg) in enumerate(cols):
-            x = sx + i * cw
             a = env(t, 1.0 + i * 0.3, X)
-            fr.rect(x + 12, 330, cw - 24, 560, C['card'], a, r=30, outline=col, ow=3)
-            fr.text(nm, x + cw / 2, 380, 40, col, a)
             ts = 2.0 + i * 1.6
-            if nm == 'Hundreds': blocks(fr, x + 40, 460, 0, t, 0, 0, dg, a, t0=ts)
-            elif nm == 'Tens': blocks(fr, x + 40, 460, 0, t, 0, dg, 0, a, t0=ts)
-            else: blocks(fr, x + 40, 460, 0, t, dg, 0, 0, a, t0=ts)
-            fr.pop(str(dg), x + cw / 2, 800, 90, col, t, ts + 1.0, X)
+            if TALL:
+                y = sy + i * (rh + 24)
+                fr.rect(50, y, W - 100, rh, C['card'], a, r=30, outline=col, ow=3)
+                fr.text(nm, 90, y + 50, 40, col, a, anchor='lm')
+                bx, by = 90, y + 100
+                fr.pop(str(dg), W - 130, y + rh / 2, 110, col, t, ts + 1.0, X)
+            else:
+                x = sx + i * cw
+                fr.rect(x + 12, 330, cw - 24, 560, C['card'], a, r=30, outline=col, ow=3)
+                fr.text(nm, x + cw / 2, 380, 40, col, a)
+                bx, by = x + 40, 460
+                fr.pop(str(dg), x + cw / 2, 800, 90, col, t, ts + 1.0, X)
+            if nm == 'Hundreds': blocks(fr, bx, by, 0, t, 0, 0, dg, a, t0=ts, wrap=pick(0, 5))
+            elif nm == 'Tens': blocks(fr, bx, by, 0, t, 0, dg, 0, a, t0=ts)
+            else: blocks(fr, bx, by, 0, t, dg, 0, 0, a, t0=ts)
         parts = []
         if n >= 100: parts += [(str(h * 100), PU), '+']
         parts += [(str(tn * 10), B), '+', (str(o), G)]
-        fr.runs([(str(n), WH), '='] + parts, W / 2, 970, 56, t, 7.2, X)
+        fr.runs([(str(n), WH), '='] + parts, W / 2, pick(970, 450 + len(cols) * (rh + 24) + 90), 56, t, 7.2, X)
     return (dur, f)
 
 
@@ -152,12 +176,13 @@ def sc_compare(a_, b_):
     def f(fr, t):
         X = dur - 0.45
         mx = max(a_, b_)
-        for i, (v, col, x) in enumerate([(a_, P, 560), (b_, B, 1360)]):
-            fr.pop(str(v), x, 330, 130, col, t, 0.3 + i * 0.4, X)
-            hgt = 380 * eo(clamp((t - 1.4) / 1.2)) * v / mx
-            fr.rect(x - 90, 860 - hgt, 180, hgt, col, env(t, 1.4, X), r=14)
-        fr.pop(sym, W / 2, 330, 190, AU, t, 3.2, X)
-        fr.runs([(str(a_), P), (word, WH), (str(b_), B)], W / 2, 950, 52, t, 4.2, X)
+        dy = pick(0, 380)
+        for i, (v, col, x) in enumerate([(a_, P, pick(560, 280)), (b_, B, pick(1360, 800))]):
+            fr.pop(str(v), x, 330 + dy, 130, col, t, 0.3 + i * 0.4, X)
+            hgt = pick(380, 520) * eo(clamp((t - 1.4) / 1.2)) * v / mx
+            fr.rect(x - 90, pick(860, 1380) - hgt, 180, hgt, col, env(t, 1.4, X), r=14)
+        fr.pop(sym, W / 2, 330 + dy, 190, AU, t, 3.2, X)
+        fr.runs([(str(a_), P), (word, WH), (str(b_), B)], W / 2, pick(950, 1500), pick(52, 50), t, 4.2, X)
     return (dur, f)
 
 
@@ -166,12 +191,14 @@ def sc_evenodd(n):
     even = n % 2 == 0
     def f(fr, t):
         X = dur - 0.45
-        fr.pop(str(n), W / 2, 230, 120, WH, t, 0.2, X)
+        dy = pick(0, 420)
+        fr.pop(str(n), W / 2, 230 + dy, 120, WH, t, 0.2, X)
         pairs = math.ceil(n / 2)
-        sx = W / 2 - (pairs - 1) * 95 / 2
+        sp = min(95, (W - 140) / max(pairs - 1, 1))
+        sx = W / 2 - (pairs - 1) * sp / 2
         for i in range(n):
             col_i, row = i // 2, i % 2
-            x, y = sx + col_i * 95, 470 + row * 110
+            x, y = sx + col_i * sp, 470 + dy + row * 110
             ts = 1.0 + i * 0.22
             lone = (not even) and i == n - 1
             col = (R if lone and t > 2.4 + n * 0.25 else (G if row == 0 else B))
@@ -179,10 +206,11 @@ def sc_evenodd(n):
             fr.disc(x, y, 36 * eback(clamp((t - ts) / 0.35)), col, p)
             if row == 1 or lone:
                 pp = env(t, 1.6 + n * 0.25 + col_i * 0.08, X, 0.3)
-                if row == 1: fr.rect(x - 50, 410, 100, 220, None, pp, r=48, outline=AU, ow=4)
+                if row == 1: fr.rect(x - min(50, sp / 2), 410 + dy, min(100, sp), 220, None, pp, r=48, outline=AU, ow=4)
         msg = ('Everyone has a partner: EVEN' if even else 'One is left over: ODD')
-        fr.ktext(msg, W / 2, 800, 60, G if even else R, t, 2.6 + n * 0.25, X)
-        fr.ktext('Even numbers end in 0, 2, 4, 6, 8' if even else 'Odd numbers end in 1, 3, 5, 7, 9', W / 2, 900, 40, D, t, 3.2 + n * 0.25, X)
+        fr.ktext(msg, W / 2, 800 + dy, fit(fr, msg, 60, W - 100), G if even else R, t, 2.6 + n * 0.25, X)
+        m2 = 'Even numbers end in 0, 2, 4, 6, 8' if even else 'Odd numbers end in 1, 3, 5, 7, 9'
+        fr.ktext(m2, W / 2, 900 + dy, fit(fr, m2, 40, W - 100), D, t, 3.2 + n * 0.25, X)
     return (dur, f)
 
 
@@ -192,7 +220,7 @@ def sc_round(n, base):
     dur = 10.0
     def f(fr, t):
         X = dur - 0.45
-        x0, x1, y = 260, 1660, 600
+        x0, x1, y = pick((260, 1660, 600), (90, 990, 1000))
         a = env(t, 0.3, X)
         fr.line([(x0, y), (x1, y)], WH, a, 6)
         for v in range(11):
@@ -200,7 +228,7 @@ def sc_round(n, base):
             big = v in (0, 5, 10)
             fr.line([(x, y - (24 if big else 12)), (x, y + (24 if big else 12))], WH, a, 4)
             if v in (0, 10): fr.text(str(lo if v == 0 else hi), x, y + 70, 46, AU, a)
-            elif base == 10: fr.text(str(lo + v), x, y + 60, 30, D, a)
+            elif base == 10: fr.text(str(lo + v), x, y + 60, pick(30, 24), D, a)
         mid = lerp(x0, x1, 0.5)
         fr.ktext('half way: ' + str(lo + base // 2), mid, y + 130, 34, D, t, 1.4, X)
         xn = lerp(x0, x1, (n - lo) / base)
@@ -210,8 +238,8 @@ def sc_round(n, base):
         xt = lerp(x0, x1, (near - lo) / base)
         q = clamp((t - 3.6) / 1.2)
         fr.hop(xn, xt, y - 30, 120, G, q, env(t, 3.6, X, 0.1))
-        fr.ktext('closer to ' + str(near), W / 2, 250, 56, G, t, 5.0, X)
-        fr.runs([(str(n), P), 'rounds to', (str(near), G)], W / 2, 900, 60, t, 6.0, X)
+        fr.ktext('closer to ' + str(near), W / 2, pick(250, 620), 56, G, t, 5.0, X)
+        fr.runs([(str(n), P), 'rounds to', (str(near), G)], W / 2, pick(900, 1380), 60, t, 6.0, X)
     return (dur, f)
 
 
@@ -221,8 +249,12 @@ def sc_add(a_, b_):
     dur = 4.6 + n * 0.22 + 3.4
     def f(fr, t):
         X = dur - 0.45
-        pa = grid_pos(a_, 520, 470, 5, 76); pb = grid_pos(b_, 1400, 470, 5, 76)
-        final = grid_pos(n, W / 2, 470, 10, 76)
+        if TALL:
+            pa = grid_pos(a_, CX, 560, 5, 76); pb = grid_pos(b_, CX, 900, 5, 76)
+            final = grid_pos(n, CX, 720, 10, 90)
+        else:
+            pa = grid_pos(a_, 520, 470, 5, 76); pb = grid_pos(b_, 1400, 470, 5, 76)
+            final = grid_pos(n, W / 2, 470, 10, 76)
         m = eio(clamp((t - 2.8) / 1.1))
         for i in range(n):
             src = pa[i] if i < a_ else pb[i - a_]
@@ -232,10 +264,15 @@ def sc_add(a_, b_):
             fr.disc(x, y, 28 * eback(clamp((t - ts) / 0.35)), P if i < a_ else B, p)
             tc = 4.2 + i * 0.22
             if t > tc: fr.text(str(i + 1), x, y + 1, 24, BG, env(t, tc, X, 0.15))
-        fr.text('+', W / 2, 470, 90, WH, env(t, 1.2, 2.9))
-        fr.ktext(str(a_), 520, 250, 70, P, t, 0.8, 2.9)
-        fr.ktext(str(b_), 1400, 250, 70, B, t, 1.4, 2.9)
-        fr.runs([(str(a_), P), '+', (str(b_), B), '=', (str(n) if t > 4.2 + n * 0.22 else '?', AU)], W / 2, 830, 110, t, 1.8, X, 0.15)
+        if TALL:
+            fr.text('+', W / 2, 730, 90, WH, env(t, 1.2, 2.9))
+            fr.ktext(str(a_), 120, 560, 70, P, t, 0.8, 2.9)
+            fr.ktext(str(b_), 120, 900, 70, B, t, 1.4, 2.9)
+        else:
+            fr.text('+', W / 2, 470, 90, WH, env(t, 1.2, 2.9))
+            fr.ktext(str(a_), 520, 250, 70, P, t, 0.8, 2.9)
+            fr.ktext(str(b_), 1400, 250, 70, B, t, 1.4, 2.9)
+        fr.runs([(str(a_), P), '+', (str(b_), B), '=', (str(n) if t > 4.2 + n * 0.22 else '?', AU)], W / 2, pick(830, 1250), 110, t, 1.8, X, 0.15)
     return (dur, f)
 
 
@@ -244,7 +281,7 @@ def sc_sub(a_, b_):
     dur = 6.0 + b_ * 0.3 + 3.5
     def f(fr, t):
         X = dur - 0.45
-        pts = grid_pos(a_, W / 2, 470, 10 if a_ > 10 else 5, 80)
+        pts = grid_pos(a_, W / 2, pick(470, 860), 10 if a_ > 10 else 5, pick(80, 88))
         for i, (x, y) in enumerate(pts):
             gone = i >= c_
             ts = 0.5 + i * 0.05
@@ -261,10 +298,10 @@ def sc_sub(a_, b_):
                 fr.disc(x, y, 28 * eback(clamp((t - ts) / 0.35)), B, p)
                 tc = 3.6 + b_ * 0.3 + i * 0.15
                 if t > tc: fr.text(str(i + 1), x, y + 1, 24, BG, env(t, tc, X, 0.15))
-        fr.ktext('Start with ' + str(a_), W / 2, 220, 56, WH, t, 0.4, 2.4)
-        fr.ktext('Take away ' + str(b_), W / 2, 220, 56, R, t, 2.6, X)
+        fr.ktext('Start with ' + str(a_), W / 2, pick(220, 520), 56, WH, t, 0.4, 2.4)
+        fr.ktext('Take away ' + str(b_), W / 2, pick(220, 520), 56, R, t, 2.6, X)
         done = 3.6 + b_ * 0.3 + c_ * 0.15
-        fr.runs([(str(a_), B), '−', (str(b_), R), '=', (str(c_) if t > done else '?', AU)], W / 2, 830, 110, t, 1.4, X, 0.15)
+        fr.runs([(str(a_), B), '−', (str(b_), R), '=', (str(c_) if t > done else '?', AU)], W / 2, pick(830, 1260), 110, t, 1.4, X, 0.15)
     return (dur, f)
 
 
@@ -273,13 +310,14 @@ def sc_line(a_, b_, op='+', top=20):
     dur = 4.0 + b_ * 0.55 + 3.0
     def f(fr, t):
         X = dur - 0.45
-        x0, x1, y = 130, 1790, 650
+        x0, x1, y = pick((130, 1790, 650), (70, 1010, 1060))
         a = env(t, 0.2, X)
         fr.line([(x0 - 30, y), (x1 + 30, y)], WH, a, 6)
         for v in range(top + 1):
             x = lerp(x0, x1, v / top)
             fr.line([(x, y - 14), (x, y + 14)], WH, a, 3)
-            fr.text(str(v), x, y + 50, 30 if top <= 20 else 22, AU if v == c_ and t > 2.2 + b_ * 0.55 else WH, a)
+            if TALL and top > 10 and v % 2 and v not in (a_, c_): continue  # every other label on a phone
+            fr.text(str(v), x, y + 50, pick(30 if top <= 20 else 22, 26), AU if v == c_ and t > 2.2 + b_ * 0.55 else WH, a)
         xa = lerp(x0, x1, a_ / top)
         fr.disc(xa, y, 20, P, env(t, 0.8, X))
         fr.ktext('start', xa, y - 230, 36, P, t, 0.9, X)
@@ -288,10 +326,10 @@ def sc_line(a_, b_, op='+', top=20):
             ts = 1.8 + i * 0.55
             xs, xe = lerp(x0, x1, (a_ + d * i) / top), lerp(x0, x1, (a_ + d * (i + 1)) / top)
             fr.hop(xs, xe, y - 12, 90, G if op == '+' else R, clamp((t - ts) / 0.45), env(t, ts, X, 0.1), 5)
-            fr.ktext(str(i + 1), (xs + xe) / 2, y - 125, 28, G if op == '+' else R, t, ts + 0.2, X)
+            fr.ktext(str(i + 1), (xs + xe) / 2, y - 125, pick(28, 24), G if op == '+' else R, t, ts + 0.2, X)
         fr.disc(lerp(x0, x1, c_ / top), y, 22, AU, env(t, 2.0 + b_ * 0.55, X))
         fr.runs([(str(a_), P), '−' if op == '-' else '+', (str(b_), G if op == '+' else R), '=',
-                 (str(c_) if t > 2.2 + b_ * 0.55 else '?', AU)], W / 2, 300, 100, t, 1.0, X, 0.15)
+                 (str(c_) if t > 2.2 + b_ * 0.55 else '?', AU)], W / 2, pick(300, 600), 100, t, 1.0, X, 0.15)
     return (dur, f)
 
 
@@ -308,7 +346,7 @@ def sc_maketen(a_, b_):
     def f(fr, t):
         X = dur - 0.45
         a = env(t, 0.2, X)
-        F1, F2 = (300, 330), (1120, 330)
+        F1, F2 = pick(((300, 330), (1120, 330)), ((CX - 250, 520), (CX - 250, 820)))
         frame10(fr, *F1, a); frame10(fr, *F2, a)
         for i in range(a_):
             x, y = cell(*F1, i); fr.disc(x, y, 36, P, env(t, 0.5 + i * 0.08, X))
@@ -323,9 +361,14 @@ def sc_maketen(a_, b_):
                 if 3.0 + give * 0.35 < t <= 3.0 + give * 0.35 + 0.6:
                     tx, ty = cell(*F2, j - give); m = eio(clamp((t - 3.0 - give * 0.35) / 0.6)); x, y = lerp(sx, tx, m), lerp(sy, ty, m)
             fr.disc(x, y, 36, B, env(t, 1.2 + j * 0.08, X))
-        fr.ktext('Fill the ten first!', W / 2, 220, 56, AU, t, 2.4, X)
-        fr.runs([(str(a_), P), '+', (str(b_), B), '=', ('10', AU), '+', (str(rest), B), '=', (str(n), G)], W / 2, 760, 88, t, 6.0, X, 0.3)
-        fr.ktext('Ten and ' + str(rest) + ' more makes ' + str(n), W / 2, 900, 44, D, t, 9.0, X)
+        fr.ktext('Fill the ten first!', W / 2, pick(220, 400), 56, AU, t, 2.4, X)
+        if TALL:
+            fr.runs([(str(a_), P), '+', (str(b_), B)], W / 2, 1200, 88, t, 6.0, X, 0.3)
+            fr.runs(['=', ('10', AU), '+', (str(rest), B), '=', (str(n), G)], W / 2, 1320, 88, t, 6.6, X, 0.3)
+        else:
+            fr.runs([(str(a_), P), '+', (str(b_), B), '=', ('10', AU), '+', (str(rest), B), '=', (str(n), G)], W / 2, 760, 88, t, 6.0, X, 0.3)
+        m2 = 'Ten and ' + str(rest) + ' more makes ' + str(n)
+        fr.ktext(m2, W / 2, pick(900, 1460), fit(fr, m2, 44, W - 100), D, t, 9.0, X)
     return (dur, f)
 
 
@@ -333,15 +376,18 @@ def sc_double(n_):
     dur = 7.5 + n_ * 0.1
     def f(fr, t):
         X = dur - 0.45
-        pl = grid_pos(n_, 620, 470, 5, 80); pr = grid_pos(n_, 1300, 470, 5, 80)
+        if TALL: pl = grid_pos(n_, CX, 600, 5, 80); pr = grid_pos(n_, CX, 940, 5, 80)
+        else: pl = grid_pos(n_, 620, 470, 5, 80); pr = grid_pos(n_, 1300, 470, 5, 80)
         dots(fr, pl, P, t, 0.4, 0.07, 30, X)
         m = clamp((t - 1.8) / 0.8)
         for i, (x, y) in enumerate(pr):
-            fr.disc(lerp(pl[i][0], x, eio(m)), y, 30, B, env(t, 1.8, X))
-        fr.line([(W / 2, 300), (W / 2, 300 + 340 * eo(clamp((t - 1.4) / 0.6)))], AU, env(t, 1.4, X), 4)
-        fr.ktext('the same again', W / 2, 240, 40, AU, t, 1.6, X)
-        fr.runs([(str(n_), P), '+', (str(n_), B), '=', (str(2 * n_), AU)], W / 2, 820, 110, t, 3.0, X, 0.2)
-        fr.ktext('double ' + str(n_) + ' is ' + str(2 * n_), W / 2, 950, 46, D, t, 4.6, X)
+            fr.disc(lerp(pl[i][0], x, eio(m)), lerp(pl[i][1], y, eio(m)), 30, B, env(t, 1.8, X))
+        q = eo(clamp((t - 1.4) / 0.6))
+        if TALL: fr.line([(CX - 260 * q, 770), (CX + 260 * q, 770)], AU, env(t, 1.4, X), 4)
+        else: fr.line([(W / 2, 300), (W / 2, 300 + 340 * q)], AU, env(t, 1.4, X), 4)
+        fr.ktext('the same again', W / 2, pick(240, 440), 40, AU, t, 1.6, X)
+        fr.runs([(str(n_), P), '+', (str(n_), B), '=', (str(2 * n_), AU)], W / 2, pick(820, 1250), 110, t, 3.0, X, 0.2)
+        fr.ktext('double ' + str(n_) + ' is ' + str(2 * n_), W / 2, pick(950, 1380), 46, D, t, 4.6, X)
     return (dur, f)
 
 
@@ -349,16 +395,17 @@ def sc_add9(a_):
     dur = 10.0
     def f(fr, t):
         X = dur - 0.45
-        fr.runs([(str(a_), P), '+', ('9', G), '=', ('?', AU)], W / 2, 220, 100, t, 0.2, 3.0, 0.12)
-        fr.runs([(str(a_), P), '+', ('10', G), '−', ('1', R), '=', (str(a_ + 9), AU)], W / 2, 220, 100, t, 3.2, X, 0.25)
+        ey = pick(220, 560)
+        fr.runs([(str(a_), P), '+', ('9', G), '=', ('?', AU)], W / 2, ey, pick(100, 90), t, 0.2, 3.0, 0.12)
+        fr.runs([(str(a_), P), '+', ('10', G), '−', ('1', R), '=', (str(a_ + 9), AU)], W / 2, ey, pick(100, 90), t, 3.2, X, 0.25)
         lo = (a_ // 10) * 10
-        x0, x1, y = 160, 1760, 640
+        x0, x1, y = pick((160, 1760, 640), (60, 1020, 1080))
         a = env(t, 0.5, X)
         fr.line([(x0, y), (x1, y)], WH, a, 6)
         for v in range(0, 31):
             x = lerp(x0, x1, v / 30); val = lo + v
             fr.line([(x, y - 12), (x, y + 12)], WH, a, 3)
-            if v % 2 == 0: fr.text(str(val), x, y + 46, 26, WH, a)
+            if v % pick(2, 5) == 0: fr.text(str(val), x, y + 46, 26, WH, a)
         def X_(v): return lerp(x0, x1, (v - lo) / 30)
         fr.disc(X_(a_), y, 18, P, env(t, 0.8, X))
         fr.hop(X_(a_), X_(a_ + 10), y - 12, 200, G, clamp((t - 4.0) / 0.9), env(t, 4.0, X, 0.1))
@@ -366,7 +413,7 @@ def sc_add9(a_):
         fr.hop(X_(a_ + 10), X_(a_ + 9), y - 12, 70, R, clamp((t - 5.5) / 0.6), env(t, 5.5, X, 0.1))
         fr.ktext('−1', X_(a_ + 9.5), y - 110, 34, R, t, 5.8, X)
         fr.disc(X_(a_ + 9), y, 20, AU, env(t, 6.2, X))
-        fr.ktext('Adding 9? Add 10, then take 1 away.', W / 2, 900, 46, D, t, 6.6, X)
+        fr.ktext('Adding 9? Add 10, then take 1 away.', W / 2, pick(900, 1400), fit(fr, 'Adding 9? Add 10, then take 1 away.', 46, W - 100), D, t, 6.6, X)
     return (dur, f)
 
 
@@ -406,18 +453,20 @@ def sc_column(a_, b_, op='+'):
     names = ['ones', 'tens', 'hundreds', 'thousands']
     def f(fr, t):
         X = dur - 0.45
-        cw = 150; x0 = W / 2 - n * cw / 2 - 160; ya, yb, yr = 340, 510, 710
+        cw = 150; x0 = W / 2 - n * cw / 2 - pick(160, -40); ya, yb, yr = pick((340, 510, 710), (620, 790, 990))
+        dy = ya - 340  # tall: everything moved down by this much
         def cx(i): return x0 + i * cw + cw / 2
         def kt(k): return 2.0 + k * step
         a = env(t, 0.2, X)
         cur = int((t - 2.0) // step) if t > 2.0 else -1
         if 0 <= cur < n:
             i = n - 1 - cur
-            fr.rect(cx(i) - cw / 2 + 8, 200, cw - 16, 600, C['card'], env(t, kt(cur), X, 0.25), r=26, outline=AU, ow=3)
-            fr.text(names[cur], cx(i), 850, 32, AU, a)
+            fr.rect(cx(i) - cw / 2 + 8, 200 + dy, cw - 16, 600, C['card'], env(t, kt(cur), X, 0.25), r=26, outline=AU, ow=3)
+            fr.text(names[cur], cx(i), 850 + dy, 32, AU, a)
             s1, s2 = side[i]
-            fr.ktext(s1, 1500, 430, 50, AU, t, kt(cur) + 0.4, kt(cur + 1) - 0.2)
-            if s2: fr.ktext(s2, 1500, 510, 36, R, t, kt(cur) + 0.8, kt(cur + 1) - 0.2)
+            nx, ny = pick((1500, 430), (CX, 1290))
+            fr.ktext(s1, nx, ny, pick(50, 56), AU, t, kt(cur) + 0.4, kt(cur + 1) - 0.2)
+            if s2: fr.ktext(s2, nx, ny + 80, 36, R, t, kt(cur) + 0.8, kt(cur + 1) - 0.2)
         for i in range(n):
             if i >= n - lead_a:
                 changed = [v for k, v in hist[i] if t >= kt(k) + 0.3]
@@ -434,8 +483,8 @@ def sc_column(a_, b_, op='+'):
                 fr.pop('1', cx(i), ya - 115, 52, R, t, kt(n - 1 - i - 1) + 1.0, X)
             if i >= n - lead_r: fr.pop(str(res[i]), cx(i), yr, 110, G, t, kt(n - 1 - i) + 1.3, X)
         fr.text('+' if op == '+' else '\u2212', x0 - 50, yb, 110, AU, a)
-        fr.line([(x0 - 110, 610), (x0 + n * cw + 10, 610)], WH, a, 7)
-        fr.runs([(str(a_), WH), '+' if op == '+' else '\u2212', (str(b_), WH), '=', (str(ans), G)], W / 2, 970, 64, t, 2.4 + n * step, X)
+        fr.line([(x0 - 110, 610 + dy), (x0 + n * cw + 10, 610 + dy)], WH, a, 7)
+        fr.runs([(str(a_), WH), '+' if op == '+' else '\u2212', (str(b_), WH), '=', (str(ans), G)], W / 2, pick(970, 1520), 64, t, 2.4 + n * step, X)
     return (dur, f)
 
 
@@ -444,7 +493,7 @@ def sc_family(a_, b_):
     dur = 10.0
     def f(fr, t):
         X = dur - 0.45
-        cx, cy = 480, 560
+        cx, cy = pick((480, 560), (CX, 640))
         tri = [(cx, cy - 220), (cx - 230, cy + 170), (cx + 230, cy + 170)]
         fr.poly(tri, C['card'], env(t, 0.2, X), outline=AU, ow=5)
         fr.pop(str(c_), tri[0][0], tri[0][1] + 80, 90, AU, t, 0.5, X)
@@ -453,8 +502,8 @@ def sc_family(a_, b_):
         eqs = [[(str(a_), P), '+', (str(b_), B), '=', (str(c_), AU)], [(str(b_), B), '+', (str(a_), P), '=', (str(c_), AU)],
                [(str(c_), AU), '−', (str(a_), P), '=', (str(b_), B)], [(str(c_), AU), '−', (str(b_), B), '=', (str(a_), P)]]
         for i, e in enumerate(eqs):
-            fr.runs(e, 1300, 300 + i * 140, 80, t, 2.0 + i * 1.3, X, 0.08)
-        fr.ktext('3 numbers, 4 facts', W / 2, 960, 46, D, t, 7.4, X)
+            fr.runs(e, pick(1300, CX), pick(300, 1000) + i * pick(140, 125), 80, t, 2.0 + i * 1.3, X, 0.08)
+        fr.ktext('3 numbers, 4 facts', W / 2, pick(960, 1560), 46, D, t, 7.4, X)
     return (dur, f)
 
 
@@ -462,16 +511,19 @@ def sc_word(lines, eq, ans, icon_n=0, col=P):
     dur = 3.0 + len(lines) * 1.6 + 5.5
     def f(fr, t):
         X = dur - 0.45
-        fr.rect(180, 170, W - 360, 120 + len(lines) * 76, C['card'], env(t, 0.2, X), r=34)
+        mx, top, lh = pick((180, 170, 76), (50, 380, 80))
+        fr.rect(mx, top, W - 2 * mx, 120 + len(lines) * lh, C['card'], env(t, 0.2, X), r=34)
         for i, ln in enumerate(lines):
-            fr.ktext(ln, W / 2, 240 + i * 76, 46, WH, t, 0.6 + i * 1.6, X)
+            fr.ktext(ln, W / 2, top + 70 + i * lh, fit(fr, ln, 46, W - 2 * mx - 60), WH, t, 0.6 + i * 1.6, X)
         t2 = 1.4 + len(lines) * 1.6
         if icon_n:
-            pts = grid_pos(icon_n, W / 2, 330 + len(lines) * 76 + 120, 10, 64)
+            pts = grid_pos(icon_n, W / 2, top + 160 + len(lines) * lh + 120, 10, pick(64, 80))
             dots(fr, pts, col, t, t2, 0.05, 22, X)
-        fr.runs(eq, W / 2, 820, 90, t, t2 + 1.2, X, 0.15)
-        fr.ktext(ans, W / 2, 950, 52, AU, t, t2 + 3.0, X)
-        fr.tick(W / 2 + fr.tw(ans, 52) / 2 + 70, 945, 50, G, t, t2 + 3.5, X)
+        ey = pick(820, 1300)
+        fr.runs(eq, W / 2, ey, 90, t, t2 + 1.2, X, 0.15)
+        asz = fit(fr, ans, 52, W - 220)
+        fr.ktext(ans, W / 2, ey + 130, asz, AU, t, t2 + 3.0, X)
+        fr.tick(W / 2 + fr.tw(ans, asz) / 2 + 70, ey + 125, 50, G, t, t2 + 3.5, X)
     return (dur, f)
 
 
@@ -481,21 +533,21 @@ def sc_groups(a_, b_):
     dur = 3.0 + a_ * 0.9 + 3.5
     def f(fr, t):
         X = dur - 0.45
-        per = min(a_, 5)
+        per = min(a_, pick(5, 3))
         rows = math.ceil(a_ / per)
-        gw = 300
+        gw = pick(300, 330)
         for g in range(a_):
             r, c = divmod(g, per)
             gx = W / 2 - (per - 1) * gw / 2 + c * gw
-            gy = 400 + r * 300 - (rows - 1) * 150
+            gy = pick(400, 860) + r * pick(300, 330) - (rows - 1) * pick(150, 165)
             ts = 0.6 + g * 0.9
             p = env(t, ts, X, 0.3)
             fr.disc(gx, gy, 120 * eback(clamp((t - ts) / 0.4)), C['card'], p, outline=B, ow=4)
             pts = grid_pos(b_, gx, gy, 3 if b_ > 4 else 2, 54)
             dots(fr, pts, P, t, ts + 0.2, 0.06, 18, X)
             fr.ktext(str(b_ * (g + 1)), gx, gy + 150, 40, AU, t, ts + 0.5, X)
-        fr.runs([(str(a_), B), 'groups of', (str(b_), P), '=', (str(c_), AU)], W / 2, 140 + 0 * 0, 60, t, 0.3, X)
-        fr.runs([(str(a_), B), '×', (str(b_), P), '=', (str(c_), AU)], W / 2, 960, 90, t, 1.0 + a_ * 0.9, X)
+        fr.runs([(str(a_), B), 'groups of', (str(b_), P), '=', (str(c_), AU)], W / 2, pick(140, 330), pick(60, 56), t, 0.3, X)
+        fr.runs([(str(a_), B), '×', (str(b_), P), '=', (str(c_), AU)], W / 2, pick(960, 1560), 90, t, 1.0 + a_ * 0.9, X)
     return (dur, f)
 
 
@@ -504,20 +556,21 @@ def sc_array(r_, c_):
     dur = 3.0 + r_ * 0.7 + 5.0
     def f(fr, t):
         X = dur - 0.45
-        sp = min(90, 620 / max(r_, 1), 1000 / max(c_, 1))
-        x0 = W / 2 - 250 - (c_ - 1) * sp / 2; y0 = 520 - (r_ - 1) * sp / 2
+        sp = min(90, 620 / max(r_, 1), pick(1000, 760) / max(c_, 1))
+        x0 = W / 2 - pick(250, 20) - (c_ - 1) * sp / 2; y0 = pick(520, 740) - (r_ - 1) * sp / 2
         for i in range(r_):
             ts = 0.6 + i * 0.7
             for j in range(c_):
                 p = env(t, ts + j * 0.03, X, 0.25)
                 fr.disc(x0 + j * sp, y0 + i * sp, sp * 0.34, B if i % 2 == 0 else PU, p)
             fr.ktext(str(c_ * (i + 1)), x0 + c_ * sp + 30, y0 + i * sp, 34, AU, t, ts + 0.3, X, anchor='lm')
-        fr.ktext(str(r_) + ' rows', x0 - 70, 520, 36, D, t, 0.8, X, anchor='rm')
+        if TALL: fr.ktext(str(r_) + ' rows', W / 2, y0 + (r_ - 1) * sp + 80, 36, D, t, 0.8, X)
+        else: fr.ktext(str(r_) + ' rows', x0 - 70, 520, 36, D, t, 0.8, X, anchor='rm')
         fr.ktext(str(c_) + ' in each row', x0 + (c_ - 1) * sp / 2, y0 - 70, 36, D, t, 0.8, X)
-        tx = 1500
-        fr.runs([(str(r_), PU), '×', (str(c_), B), '=', (str(n), AU)], tx, 440, 84, t, 1.2 + r_ * 0.7, X)
-        fr.runs([(str(c_), B), '×', (str(r_), PU), '=', (str(n), AU)], tx, 600, 84, t, 2.4 + r_ * 0.7, X)
-        fr.ktext('turn it around: same answer', tx, 740, 34, D, t, 3.0 + r_ * 0.7, X)
+        tx, ty = pick((1500, 440), (CX, 1240))
+        fr.runs([(str(r_), PU), '×', (str(c_), B), '=', (str(n), AU)], tx, ty, 84, t, 1.2 + r_ * 0.7, X)
+        fr.runs([(str(c_), B), '×', (str(r_), PU), '=', (str(n), AU)], tx, ty + 160, 84, t, 2.4 + r_ * 0.7, X)
+        fr.ktext('turn it around: same answer', tx, ty + 300, 34, D, t, 3.0 + r_ * 0.7, X)
     return (dur, f)
 
 
@@ -527,19 +580,20 @@ def sc_table(n_):
         X = dur - 0.45
         k = int(clamp((t - 1.0) / 1.15, 0, 9.99)) + 1 if t > 1.0 else 0
         for i in range(10):
-            col_x = 380 if i < 5 else 900
-            y = 270 + (i % 5) * 130
+            col_x = pick(380 if i < 5 else 900, 285 if i < 5 else 795)
+            y = pick(270, 1020) + (i % 5) * pick(130, 115)
             ts = 1.0 + i * 1.15
             c = AU if i + 1 == k and t < 1.0 + 10 * 1.15 else WH
-            fr.ktext(f'{n_} × {i + 1} = {n_ * (i + 1)}', col_x, y, 58, c, t, ts, X)
+            fr.ktext(f'{n_} × {i + 1} = {n_ * (i + 1)}', col_x, y, pick(58, 50), c, t, ts, X)
         if k:
             sp = min(46, 520 / max(n_, 1))
-            x0 = 1500 - (n_ - 1) * sp / 2
-            y0 = 560 - (k - 1) * sp / 2
+            pcx, pcy = pick((1500, 560), (CX, 640))
+            x0 = pcx - (n_ - 1) * sp / 2
+            y0 = pcy - (k - 1) * sp / 2 if not TALL else 430
             for i in range(k):
                 for j in range(n_):
                     fr.disc(x0 + j * sp, y0 + i * sp, sp * 0.36, B if i < k - 1 else AU, env(t, 1.0, X))
-            fr.text(f'{n_} × {k}', 1500, 160, 52, AU, env(t, 1.0, X))
+            fr.text(f'{n_} × {k}', pcx, pick(160, 360), 52, AU, env(t, 1.0, X))
     return (dur, f)
 
 
@@ -552,25 +606,31 @@ def sc_share(total, k):
     dur = 3.5 + total * 0.22 + 4.0
     def f(fr, t):
         X = dur - 0.45
-        pile = grid_pos(total, W / 2, 230, 12, 56)
-        px = [W / 2 - (k - 1) * 380 / 2 + i * 380 for i in range(k)] if k <= 5 else [W / 2 - (k - 1) * 290 / 2 + i * 290 for i in range(k)]
+        pile = grid_pos(total, W / 2, pick(230, 470), pick(12, 10), 56)
+        if TALL:  # up to 3 plates per row
+            per = 3 if k > 4 else 2 if k > 1 else 1
+            px = [W / 2 - (min(per, k - (i // per) * per) - 1) * 330 / 2 + (i % per) * 330 for i in range(k)]
+            py = [860 + (i // per) * 330 for i in range(k)]
+        else:
+            px = [W / 2 - (k - 1) * 380 / 2 + i * 380 for i in range(k)] if k <= 5 else [W / 2 - (k - 1) * 290 / 2 + i * 290 for i in range(k)]
+            py = [640] * k
         for i in range(k):
-            fr.disc(px[i], 640, 130, C['card'], env(t, 0.6 + i * 0.1, X), outline=G, ow=4)
+            fr.disc(px[i], py[i], 130, C['card'], env(t, 0.6 + i * 0.1, X), outline=G, ow=4)
         for i in range(total):
             ts = 1.6 + i * 0.22
             sx, sy = pile[i]
             if i < q * k:
                 plate, slot = i % k, i // k
-                tp = grid_pos(q, px[plate], 640, 3 if q > 4 else 2, 50)[slot]
+                tp = grid_pos(q, px[plate], py[plate], 3 if q > 4 else 2, 50)[slot]
                 m = eio(clamp((t - ts) / 0.5))
                 x, y = lerp(sx, tp[0], m), lerp(sy, tp[1], m)
                 fr.disc(x, y, 18, P, env(t, 0.3, X))
             else:
                 fr.disc(sx, sy, 18, R if t > 1.6 + q * k * 0.22 else P, env(t, 0.3, X))
         t2 = 1.8 + q * k * 0.22
-        if rem: fr.ktext(str(rem) + ' left over', W / 2, 330, 40, R, t, t2, X)
-        for i in range(k): fr.ktext(str(q), px[i], 820, 48, AU, t, t2 + 0.2, X)
-        fr.runs([(str(total), P), '÷', (str(k), G), '=', (str(q), AU)] + ([('r ' + str(rem), R)] if rem else []), W / 2, 950, 86, t, t2 + 0.8, X)
+        if rem: fr.ktext(str(rem) + ' left over', W / 2, pick(330, 600), 40, R, t, t2, X)
+        for i in range(k): fr.ktext(str(q), px[i], py[i] + 180, 48, AU, t, t2 + 0.2, X)
+        fr.runs([(str(total), P), '÷', (str(k), G), '=', (str(q), AU)] + ([('r ' + str(rem), R)] if rem else []), W / 2, pick(950, max(py) + 330), 86, t, t2 + 0.8, X)
     return (dur, f)
 
 
@@ -579,7 +639,7 @@ def sc_divgroups(total, size):
     dur = 3.0 + q * 0.8 + 3.5
     def f(fr, t):
         X = dur - 0.45
-        pts = grid_pos(total, W / 2, 480, size, 70)
+        pts = grid_pos(total, W / 2, pick(480, 880), size, pick(70, min(90, 760 / max(size, 1))))
         for i, (x, y) in enumerate(pts):
             fr.disc(x, y, 24, P, env(t, 0.4 + i * 0.03, X))
         for g in range(q):
@@ -588,8 +648,8 @@ def sc_divgroups(total, size):
             x0, x1 = pts[g * size][0], pts[g * size + size - 1][0]
             fr.rect(x0 - 40, y - 40, x1 - x0 + 80, 80, None, env(t, ts, X, 0.25), r=40, outline=G, ow=4)
             fr.ktext(str(g + 1), x1 + 90, y, 40, G, t, ts, X)
-        fr.ktext('How many groups of ' + str(size) + '?', W / 2, 160, 54, WH, t, 0.4, X)
-        fr.runs([(str(total), P), '÷', (str(size), G), '=', (str(q), AU)], W / 2, 950, 90, t, 1.8 + q * 0.8, X)
+        fr.ktext('How many groups of ' + str(size) + '?', W / 2, pick(160, 420), pick(54, 52), WH, t, 0.4, X)
+        fr.runs([(str(total), P), '÷', (str(size), G), '=', (str(q), AU)], W / 2, pick(950, 1500), 90, t, 1.8 + q * 0.8, X)
     return (dur, f)
 
 
@@ -605,30 +665,32 @@ def sc_mulcol(a_, b_):
     def f(fr, t):
         X = dur - 0.45
         L = len(str(ans)); cw = 150
-        x0 = W / 2 - L * cw / 2 - 200
+        x0 = W / 2 - L * cw / 2 - pick(200, -30)
+        dy = pick(0, 300)
         def cx(i): return x0 + i * cw + cw / 2  # i from left in an L-wide grid
         a = env(t, 0.2, X)
-        for i, d in enumerate(ds): fr.text(str(d), cx(L - n + i), 330, 110, WH, a)
-        fr.text(str(b_), cx(L - 1), 500, 110, WH, a)
-        fr.text('×', cx(L - 1) - cw, 500, 100, AU, a)
-        fr.line([(cx(0) - 80, 600), (cx(L - 1) + 80, 600)], WH, a, 7)
+        for i, d in enumerate(ds): fr.text(str(d), cx(L - n + i), 330 + dy, 110, WH, a)
+        fr.text(str(b_), cx(L - 1), 500 + dy, 110, WH, a)
+        fr.text('×', cx(L - 1) - cw, 500 + dy, 100, AU, a)
+        fr.line([(cx(0) - 80, 600 + dy), (cx(L - 1) + 80, 600 + dy)], WH, a, 7)
         cur = int((t - 1.8) // step) if t > 1.8 else -1
         for k in range(n):
             ts = 1.8 + k * step
             i = L - 1 - k
             last = k == n - 1
             if 0 <= cur and cur == k:
-                fr.rect(cx(i) - cw / 2 + 8, 250, cw - 16, 520, C['card'], env(t, ts, ts + step - 0.3, 0.25), r=24, outline=AU, ow=3)
+                fr.rect(cx(i) - cw / 2 + 8, 250 + dy, cw - 16, 520, C['card'], env(t, ts, ts + step - 0.3, 0.25), r=24, outline=AU, ow=3)
                 s = ds[n - 1 - k] * b_ + carries[k]
-                fr.ktext(f'{ds[n - 1 - k]} × {b_}' + (f' + {carries[k]}' if carries[k] else '') + f' = {s}', 1500, 420, 50, AU, t, ts + 0.3, ts + step - 0.3)
-                if s >= 10 and not last: fr.ktext(f'write {s % 10}, carry {s // 10}', 1500, 500, 36, R, t, ts + 0.8, ts + step - 0.3)
+                nx, ny = pick((1500, 420), (CX, 1250))
+                fr.ktext(f'{ds[n - 1 - k]} × {b_}' + (f' + {carries[k]}' if carries[k] else '') + f' = {s}', nx, ny, pick(50, 56), AU, t, ts + 0.3, ts + step - 0.3)
+                if s >= 10 and not last: fr.ktext(f'write {s % 10}, carry {s // 10}', nx, ny + 80, 36, R, t, ts + 0.8, ts + step - 0.3)
             if last:
-                fr.pop(str(ans // (10 ** k)), cx(i) - (len(str(ans // (10 ** k))) - 1) * cw / 2, 700, 110, G, t, ts + 1.3, X)
+                fr.pop(str(ans // (10 ** k)), cx(i) - (len(str(ans // (10 ** k))) - 1) * cw / 2, 700 + dy, 110, G, t, ts + 1.3, X)
             else:
-                fr.pop(str(out[k]), cx(i), 700, 110, G, t, ts + 1.3, X)
+                fr.pop(str(out[k]), cx(i), 700 + dy, 110, G, t, ts + 1.3, X)
             if k + 1 < n and carries[k + 1]:
-                fr.pop(str(carries[k + 1]), cx(i - 1), 220, 50, R, t, ts + 1.8, X)
-        fr.runs([(str(a_), WH), '×', (str(b_), WH), '=', (str(ans), G)], W / 2, 960, 66, t, 2.2 + n * step, X)
+                fr.pop(str(carries[k + 1]), cx(i - 1), 220 + dy, 50, R, t, ts + 1.8, X)
+        fr.runs([(str(a_), WH), '×', (str(b_), WH), '=', (str(ans), G)], W / 2, pick(960, 1500), 66, t, 2.2 + n * step, X)
     return (dur, f)
 
 
@@ -637,7 +699,7 @@ def sc_clock(h, m):
     dur = 9.0
     def f(fr, t):
         X = dur - 0.45
-        cx, cy, r = 640, 560, 330
+        cx, cy, r = pick((640, 560, 330), (CX, 700, 380))
         a = env(t, 0.2, X)
         fr.disc(cx, cy, r, C['card'], a, outline=WH, ow=8)
         for i in range(60):
@@ -655,16 +717,17 @@ def sc_clock(h, m):
         fr.line([(cx, cy), (cx + (r * 0.5) * math.cos(ha), cy + (r * 0.5) * math.sin(ha))], P, a, 18)
         fr.line([(cx, cy), (cx + (r * 0.78) * math.cos(ma), cy + (r * 0.78) * math.sin(ma))], B, a, 10)
         fr.disc(cx, cy, 18, AU, a)
-        fr.ktext('short hand = hours', 1380, 360, 42, P, t, 1.2, X)
-        fr.ktext('long hand = minutes', 1380, 440, 42, B, t, 1.6, X)
+        tx, ty = pick((1380, 360), (CX, 1170))
+        fr.ktext('short hand = hours', tx, ty, 42, P, t, 1.2, X)
+        fr.ktext('long hand = minutes', tx, ty + 80, 42, B, t, 1.6, X)
         hh = h if h else 12
-        fr.pop(f'{hh}:{m:02d}', 1380, 640, 150, AU, t, 4.4, X)
+        fr.pop(f'{hh}:{m:02d}', tx, ty + pick(280, 300), 150, AU, t, 4.4, X)
         words = {0: "o'clock", 15: 'quarter past', 30: 'half past', 45: 'quarter to'}
         if m in words:
             w = f"{hh} o'clock" if m == 0 else (f'{words[m]} {hh}' if m != 45 else f'quarter to {hh % 12 + 1}')
         else:
             w = f'{m} minutes past {hh}'
-        fr.ktext(w, 1380, 800, 50, WH, t, 5.2, X)
+        fr.ktext(w, tx, ty + pick(440, 470), fit(fr, w, 50, W - 100), WH, t, 5.2, X)
     return (dur, f)
 
 
@@ -672,12 +735,13 @@ def sc_shape(sides, name, col):
     dur = 3.0 + sides * 0.6 + 3.0
     def f(fr, t):
         X = dur - 0.45
-        cx, cy, r = 640, 560, 300
+        cx, cy, r = pick((640, 560, 300), (CX, 860, 300))
+        tx = pick(1380, CX)
         if sides == 0:
             p = clamp((t - 0.8) / 2.0)
             pts = [(cx + r * math.cos(-math.pi / 2 + 2 * math.pi * u / 80), cy + r * math.sin(-math.pi / 2 + 2 * math.pi * u / 80)) for u in range(int(80 * p) + 1)]
             fr.line(pts, col, env(t, 0.6, X), 10)
-            fr.ktext('0 sides, 0 corners', 1380, 560, 54, WH, t, 3.0, X)
+            fr.ktext('0 sides, 0 corners', tx, pick(560, 1340), 54, WH, t, 3.0, X)
         else:
             vs = [(cx + r * math.cos(-math.pi / 2 + 2 * math.pi * i / sides + (math.pi / sides if sides == 4 else 0)),
                    cy + r * math.sin(-math.pi / 2 + 2 * math.pi * i / sides + (math.pi / sides if sides == 4 else 0))) for i in range(sides)]
@@ -691,9 +755,9 @@ def sc_shape(sides, name, col):
                     mx, my = (a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2
                     fr.ktext(str(i + 1), cx + (mx - cx) * 1.22, cy + (my - cy) * 1.22, 40, AU, t, ts + 0.3, X)
                 fr.disc(vs[i][0], vs[i][1], 14, WH, env(t, ts, X))
-            fr.ktext(f'{sides} sides', 1380, 520, 64, WH, t, 1.2 + sides * 0.6, X)
-            fr.ktext(f'{sides} corners', 1380, 620, 64, WH, t, 1.6 + sides * 0.6, X)
-        fr.pop(name, 1380, 360, 96, col, t, 0.4, X)
+            fr.ktext(f'{sides} sides', tx, pick(520, 1330), 64, WH, t, 1.2 + sides * 0.6, X)
+            fr.ktext(f'{sides} corners', tx, pick(620, 1430), 64, WH, t, 1.6 + sides * 0.6, X)
+        fr.pop(name, tx, pick(360, 400), 96, col, t, 0.4, X)
     return (dur, f)
 
 
@@ -702,9 +766,9 @@ def sc_perimeter(w_, h_):
     per = 2 * (w_ + h_)
     def f(fr, t):
         X = dur - 0.45
-        sc = min(900 / w_, 520 / h_)
+        sc = min(pick(900, 760) / w_, pick(520, 560) / h_)
         rw, rh = w_ * sc, h_ * sc
-        x0, y0 = 560 - rw / 2, 540 - rh / 2
+        x0, y0 = pick(560, CX) - rw / 2, pick(540, 760) - rh / 2
         corners = [(x0, y0), (x0 + rw, y0), (x0 + rw, y0 + rh), (x0, y0 + rh)]
         lens = [w_, h_, w_, h_]
         fr.rect(x0, y0, rw, rh, C['card'], env(t, 0.3, X))
@@ -716,9 +780,10 @@ def sc_perimeter(w_, h_):
             mx, my = (a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2
             off = [(0, -50), (60, 0), (0, 50), (-60, 0)][i]
             fr.ktext(f'{lens[i]} cm', mx + off[0], my + off[1], 38, AU, t, ts + 0.3, X)
-        fr.ktext('Perimeter = the distance all the way around', 1420, 300, 36, D, t, 0.6, X)
-        fr.runs([str(w_), '+', str(h_), '+', str(w_), '+', str(h_)], 1420, 520, 64, t, 5.2, X, 0.1)
-        fr.runs(['=', (f'{per} cm', AU)], 1420, 660, 84, t, 6.6, X)
+        tx = pick(1420, CX)
+        fr.ktext('Perimeter = the distance all the way around', tx, pick(300, 330), fit(fr, 'Perimeter = the distance all the way around', 36, W - 100), D, t, 0.6, X)
+        fr.runs([str(w_), '+', str(h_), '+', str(w_), '+', str(h_)], tx, pick(520, 1250), 64, t, 5.2, X, 0.1)
+        fr.runs(['=', (f'{per} cm', AU)], tx, pick(660, 1390), 84, t, 6.6, X)
     return (dur, f)
 
 

@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Matix the Math Club"
 include(":app")
+include(":vids_pack")

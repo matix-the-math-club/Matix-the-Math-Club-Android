@@ -20,22 +20,29 @@ def sc_steps(lines, notes=None, title=None, size=74, hold=2.9):
     n = len(lines)
     notes = notes or [''] * n
     dur = 1.6 + n * hold + 2.6
-    top = 250 if title else 190
-    gap = min(130, (930 - top) / max(n, 1))
+    has_notes = any(notes)
+    if TALL:  # phone: lines stacked down the middle, each side note right under its line
+        per = 175 if has_notes else 150
+        gap = min(per, 1420 / max(n, 1))
+        top = CY - gap * n / 2 + (40 if title else 0)
+    else:
+        top = 250 if title else 190
+        gap = min(130, (930 - top) / max(n, 1))
     def f(fr, t):
         X = dur - 0.45
-        if title: fr.ktext(title, W / 2, 150, 54, AU, t, 0.1, X)
-        has_notes = any(notes)
-        cx = 760 if has_notes else W / 2
-        maxw = 1180 if has_notes else 1650
-        sz = min(fit(fr, ln, min(size, gap * 0.62), maxw) for ln in lines)
+        if title: fr.ktext(title, W / 2, pick(150, top - 90), fit(fr, title, 54, W - 100), AU, t, 0.1, X)
+        cx = W / 2 if TALL else (760 if has_notes else W / 2)
+        maxw = W - 100 if TALL else (1180 if has_notes else 1650)
+        sz = min(fit(fr, ln, min(size * pick(1, 1.15), gap * 0.62), maxw) for ln in lines)
         for i, ln in enumerate(lines):
             ts = 0.8 + i * hold
             y = top + gap * i + gap / 2
             cur = t < 0.8 + (i + 1) * hold or i == n - 1
             col = AU if (cur and t >= ts) else WH
-            fr.ktext(ln, cx, y, sz, col, t, ts, X)
-            if notes[i]:
+            fr.ktext(ln, cx, y - (gap * 0.18 if TALL and notes[i] else 0), sz, col, t, ts, X)
+            if notes[i] and TALL:
+                fr.ktext(notes[i], W / 2, y + gap * 0.3, fit(fr, notes[i], 40, W - 120), B, t, ts + 0.3, X)
+            elif notes[i]:
                 fr.ktext(notes[i], 1420, y, 34, D, t, ts + 0.3, X, anchor='lm')
                 p = env(t, ts + 0.3, X)
                 fr.line([(1390, y - 22), (1390, y + 22)], B, p, 4)
@@ -655,16 +662,19 @@ def sc_try(q, a, acc=AU, wait=4.0):
     dur = 2.4 + wait + 3.2
     def f(fr, t):
         X = dur - 0.45
-        fr.pop('Your turn!', W / 2, 220, 84, acc, t, 0.1, X)
-        fr.rect(260, 330, W - 520, 220, CARD, env(t, 0.4, X), r=34)
-        fr.ktext(q, W / 2, 440, fit(fr, q, 60, W - 640), WH, t, 0.6, X)
+        yT, y0, ch, yA, mx = pick((220, 330, 220, 700, 260), (560, 660, 300, 1200, 50))
+        fr.pop('Your turn!', W / 2, yT, pick(84, 96), acc, t, 0.1, X)
+        fr.rect(mx, y0, W - 2 * mx, ch, CARD, env(t, 0.4, X), r=34)
+        fr.ktext(q, W / 2, y0 + ch / 2, fit(fr, q, pick(60, 66), W - 2 * mx - 100), WH, t, 0.6, X)
         tw0 = 1.6
         p = clamp((t - tw0) / wait)
         if 0 < p < 1:
-            pts = [(W / 2 + 70 * math.cos(-math.pi / 2 + 2 * math.pi * u / 60 * (1 - p)), 700 + 70 * math.sin(-math.pi / 2 + 2 * math.pi * u / 60 * (1 - p))) for u in range(61)]
+            pts = [(W / 2 + 70 * math.cos(-math.pi / 2 + 2 * math.pi * u / 60 * (1 - p)), yA + 70 * math.sin(-math.pi / 2 + 2 * math.pi * u / 60 * (1 - p))) for u in range(61)]
             fr.line(pts, acc, 1.0, 10)
-            fr.text(str(int(math.ceil(wait * (1 - p)))), W / 2, 700, 64, WH)
-            fr.ktext('pause and think…', W / 2, 840, 36, D, t, tw0, tw0 + wait)
-        fr.pop(a, W / 2, 700, 110, G, t, tw0 + wait + 0.1, X)
-        fr.tick(W / 2 + fr.tw(a, 110) / 2 + 90, 700, 60, G, t, tw0 + wait + 0.5, X)
+            fr.text(str(int(math.ceil(wait * (1 - p)))), W / 2, yA, 64, WH)
+            fr.ktext('pause and think…', W / 2, yA + 140, 36, D, t, tw0, tw0 + wait)
+        asz = fit(fr, a, 110, W - 260)
+        fr.pop(a, W / 2, yA, asz, G, t, tw0 + wait + 0.1, X)
+        if TALL: fr.tick(W / 2, yA + asz * 0.9 + 40, 60, G, t, tw0 + wait + 0.5, X)
+        else: fr.tick(W / 2 + fr.tw(a, 110) / 2 + 90, yA, 60, G, t, tw0 + wait + 0.5, X)
     return (dur, f)

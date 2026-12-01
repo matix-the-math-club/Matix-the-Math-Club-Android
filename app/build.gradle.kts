@@ -46,8 +46,10 @@ android {
             }
         }
     }
-    // Bundles ~500 MB of local videos in assets/media (1.0.7 added the Math Basics lessons). Keep them stored (not deflated) so the
+    // Bundles ~500 MB of local videos in assets/vids (1.0.7 added the Math Basics lessons). Keep them stored (not deflated) so the
     // app can stream them with byte ranges via AssetManager.openFd() and they install faster.
+    // lesson videos live in the vids_pack asset pack (see vids_pack/build.gradle.kts)
+    assetPacks += listOf(":vids_pack")
     androidResources {
         noCompress += listOf("mp4", "m4v", "webm")
     }
@@ -70,4 +72,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-ktx:1.9.2")
     implementation("androidx.webkit:webkit:1.11.0")
+    // Math Chat notifications when the app is closed (checks about every 15 minutes)
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
 }

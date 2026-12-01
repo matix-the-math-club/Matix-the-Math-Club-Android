@@ -13,6 +13,7 @@ import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
 import android.os.Message
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -42,9 +43,13 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.FilterInputStream
 import java.io.IOException
@@ -64,6 +69,10 @@ class MainActivity : ComponentActivity() {
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var loadErrorDialog: AlertDialog? = null
+    /** The page's "MatixAndroid" channel (notifications); null until the page says hello. */
+    private var bridge: JavaScriptReplyProxy? = null
+    /** A chat to open once the page is ready (from tapping a notification). */
+    private var pendingOpenChat: String? = null
 
     private val assetLoader by lazy {
         WebViewAssetLoader.Builder()
@@ -86,8 +95,14 @@ class MainActivity : ComponentActivity() {
         if (request != null) finishMediaPermissionRequest(request)
     }
 
+    private val notifyPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        sendNotifyState("asked")
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        MatixNotify.createChannel(this)
+        pendingOpenChat = intent?.getStringExtra(MatixNotify.EXTRA_OPEN_CHAT)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         setContentView(root)
@@ -132,7 +147,7 @@ class MainActivity : ComponentActivity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             allowFileAccess = false
-            allowContentAccess = true // User-selected document-picker URIs only; no JS bridge is exposed.
+            allowContentAccess = true // User-selected document-picker URIs only. The only page bridge is the origin-locked MatixAndroid message channel (notifications).
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             safeBrowsingEnabled = true
             mediaPlaybackRequiresUserGesture = false
@@ -150,6 +165,12 @@ class MainActivity : ComponentActivity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
         webViewClient = MatixWebViewClient()
         webChromeClient = MatixChromeClient()
+        // Only the Matix page itself (never a website opened inside the app) can use this channel.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(this, "MatixAndroid", setOf("https://$APP_HOST")) { _, message, _, isMainFrame, reply ->
+                if (isMainFrame) onBridgeMessage(message, reply)
+            }
+        }
         setDownloadListener { url, _, _, _, _ ->
             // Let the user's browser handle ordinary remote downloads without broad storage permission.
             if (!openExternal(Uri.parse(url))) {
@@ -386,7 +407,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Serves files under assets/media/ (videos, posters) with byte-range support.
+     * Serves files under assets/vids/<lesson>/ (videos, posters) with byte-range support.
      * WebViewAssetLoader always answers 200 with the whole file, which makes <video> seeking and
      * looping slow for large films; this answers "Range: bytes=a-b" with 206 Partial Content.
      * Media files are stored uncompressed in the APK (see androidResources.noCompress), so they
@@ -541,6 +562,70 @@ class MainActivity : ComponentActivity() {
         WindowInsetsControllerCompat(window, root).show(WindowInsetsCompat.Type.systemBars())
     }
 
+    /* ---------- notifications bridge: window.MatixAndroid in the page ---------- */
+    private fun onBridgeMessage(message: WebMessageCompat, reply: JavaScriptReplyProxy) {
+        bridge = reply
+        val m = try { JSONObject(message.data ?: return) } catch (_: Exception) { return }
+        when (m.optString("t")) {
+            "hello" -> {
+                sendNotifyState("hello")
+                pendingOpenChat?.let { openChatInPage(it) }
+                pendingOpenChat = null
+            }
+            "state" -> sendNotifyState("state")
+            "ask" -> when {
+                MatixNotify.allowed(this) -> sendNotifyState("asked")
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    shouldAskNotifyPermission() -> notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else -> openNotifySettings()
+            }
+            "settings" -> openNotifySettings()
+            "user" -> MatixNotify.setUser(this, m.optString("u").ifBlank { null })
+            "seen" -> MatixNotify.markSeen(this, m.optLong("at"))
+            "notify" -> {
+                val from = m.optString("from")
+                if (from.isNotBlank()) {
+                    MatixNotify.showChat(this, from, m.optString("name", from), m.optString("title").ifBlank { null }, m.optString("body").ifBlank { null })
+                }
+            }
+        }
+    }
+
+    /** Android asks at most twice; after that only the settings screen can turn notifications on. */
+    private fun shouldAskNotifyPermission(): Boolean {
+        val p = getSharedPreferences("matix_notify", MODE_PRIVATE)
+        val asked = p.getInt("asked", 0)
+        if (asked >= 2 && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) return false
+        p.edit().putInt("asked", asked + 1).apply()
+        return true
+    }
+
+    private fun openNotifySettings() {
+        val i = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        }
+        try { startActivity(i) } catch (_: ActivityNotFoundException) { toast("Open Settings → Apps → Matix → Notifications.") }
+    }
+
+    private fun sendNotifyState(why: String) {
+        val r = bridge ?: return
+        val o = JSONObject().put("t", "notify-state").put("why", why).put("allowed", MatixNotify.allowed(this))
+        try { r.postMessage(o.toString()) } catch (_: Exception) {}
+    }
+
+    private fun openChatInPage(from: String) {
+        val r = bridge
+        if (r == null) { pendingOpenChat = from; return }
+        try { r.postMessage(JSONObject().put("t", "open-chat").put("from", from).toString()) } catch (_: Exception) {}
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra(MatixNotify.EXTRA_OPEN_CHAT)?.let { openChatInPage(it) }
+    }
+
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
     // Foldables: unfolding / folding / split-screen changes the window size without recreating the
@@ -564,11 +649,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        MatixNotify.setForeground(this, true)
+        sendNotifyState("resume") // the user may have changed it in Settings
         if (::webView.isInitialized) webView.onResume()
         popups.keys.forEach { it.onResume() }
     }
 
     override fun onPause() {
+        MatixNotify.setForeground(this, false)
         if (::webView.isInitialized) webView.onPause()
         popups.keys.forEach { it.onPause() }
         CookieManager.getInstance().flush()
@@ -595,7 +683,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val APP_HOST = "appassets.androidplatform.net"
         private const val APP_URL = "https://$APP_HOST/assets/app.html"
-        private const val MEDIA_PREFIX = "/assets/media/"
+        private const val MEDIA_PREFIX = "/assets/vids/"
         private val RANGE_RE = Regex("""bytes=(\d*)-(\d*)""", RegexOption.IGNORE_CASE)
         private const val WEB_STATE = "matix_webview_state"
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT

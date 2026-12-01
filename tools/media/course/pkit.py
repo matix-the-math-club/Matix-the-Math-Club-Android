@@ -2,10 +2,19 @@
 Frames are drawn at 2x (3840x2160) with Pillow and box-filtered down to 1920x1080, then piped to ffmpeg.
 No pycairo needed: Python 3.9+, Pillow, numpy-free, and an ffmpeg with libx264 (imageio-ffmpeg works)."""
 import math, os, subprocess
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageChops
 
 S = 2
-W, H, FPS = 1920, 1080, 30
+# MX_TALL=1 draws the phone (portrait) version at 1080x1920 instead of the wide 1920x1080 one.
+# Scenes lay themselves out with W, H, CX, CY and tall()/pick() so one scene works both ways.
+TALL = os.environ.get('MX_TALL') == '1'
+W, H, FPS = (1080, 1920, 30) if TALL else (1920, 1080, 30)
+CX, CY = W / 2, H / 2
+
+
+def pick(wide, tall_value):
+    """the wide value, or the tall one when rendering the phone version"""
+    return tall_value if TALL else wide
 BG = (14, 15, 26)
 C = dict(pink=(255, 79, 163), blue=(56, 189, 248), green=(52, 211, 153), orange=(249, 115, 22),
          purple=(139, 92, 246), gold=(250, 191, 36), white=(255, 255, 255), dim=(170, 176, 199),
@@ -51,6 +60,12 @@ def segs(s, kind='r'):
 
 def text_w(s, size, kind='r'):
     return sum(font(size, k).getlength(t) for t, k in segs(s, kind)) / S
+
+
+def fit(fr, s, size, maxw):
+    """largest size <= size so that s fits in maxw"""
+    w = fr.tw(s, size)
+    return size if w <= maxw else max(20, size * maxw / w)
 
 
 def clamp(x, a=0.0, b=1.0): return a if x < a else (b if x > b else x)
@@ -190,9 +205,17 @@ def background(cat_label, title, accent):
         for gy in range(60, H, 80):
             d.ellipse([(gx - 2) * S, (gy - 2) * S, (gx + 2) * S, (gy + 2) * S], fill=(30, 32, 50))
     lab = cat_label.upper() + '  -  ' + title
+    fr = Frame.__new__(Frame); fr.im, fr.d = im, d
+    if TALL:  # phone: label centred near the top, mark centred at the bottom
+        size = 34
+        while text_w(lab, size) > W - 140 and size > 20: size -= 2
+        tw = text_w(lab, size)
+        d.rounded_rectangle([(CX - tw / 2 - 26) * S, 70 * S, (CX + tw / 2 + 26) * S, (100 + size) * S], radius=26 * S, fill=(26, 28, 44), outline=mix(BG, accent, 0.7), width=2 * S)
+        fr.text(lab, CX, 85 + size / 2, size, (200, 204, 224))
+        d.text((CX * S, (H - 80) * S), 'matix', fill=(249, 115, 22), font=font(48), anchor='mm')
+        return im
     tw = text_w(lab, 26)
     d.rounded_rectangle([40 * S, 32 * S, (40 + tw + 44) * S, 80 * S], radius=24 * S, fill=(26, 28, 44), outline=mix(BG, accent, 0.7), width=2 * S)
-    fr = Frame.__new__(Frame); fr.im, fr.d = im, d
     fr.text(lab, 62 + tw / 2, 56, 26, (200, 204, 224))
     d.text(((W - 46) * S, (H - 44) * S), 'matix', fill=(249, 115, 22), font=font(40), anchor='rm')
     return im
@@ -235,9 +258,11 @@ def render(path, scenes, cat_label, title, accent, kbps=1500, preview=None):
         return total
     cmd = [ffmpeg_exe(), '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',
            '-c:v', 'libx264', '-preset', os.environ.get('X264_PRESET', 'medium'), '-profile:v', 'high', '-level', '4.1',
-           '-pix_fmt', 'yuv420p', '-g', '60', '-b:v', f'{kbps}k',
+           '-pix_fmt', 'yuv420p', '-g', '60'] + (
+           # phone version: quality-based, so simple scenes stay small (keeps the app under ~500 MB)
+           ['-crf', os.environ.get('TALL_CRF', '27'), '-maxrate', f'{kbps}k', '-bufsize', f'{kbps * 2}k'] if TALL else
            # constant bitrate: simple animations would otherwise come out far below the size budget
-           '-minrate', f'{kbps}k', '-maxrate', f'{kbps}k', '-bufsize', f'{kbps * 2}k', '-x264-params', 'nal-hrd=cbr',
+           ['-b:v', f'{kbps}k', '-minrate', f'{kbps}k', '-maxrate', f'{kbps}k', '-bufsize', f'{kbps * 2}k', '-x264-params', 'nal-hrd=cbr']) + [
            '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-an', '-movflags', '+faststart', path]
     pr = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     for i in range(nf):
@@ -247,12 +272,83 @@ def render(path, scenes, cat_label, title, accent, kbps=1500, preview=None):
     return total
 
 
+# ---------------------------------------------------------------- tall fold for wide-only scenes
+# Later-grade scenes (graphs, pies, circles...) are still laid out wide. On a phone they are drawn
+# wide, then folded: the left part (picture/graph) on top, the right part (notes) underneath.
+LEGACY = {'sc_graph', 'sc_iline', 'sc_fracbars', 'sc_percent', 'sc_angle', 'sc_area_rect', 'sc_pie', 'sc_bars', 'sc_box',
+          'sc_ratio', 'sc_square', 'sc_seq', 'sc_circle', 'sc_dice', 'sc_pyth', 'sc_ineq', 'sc_trig', 'sc_unitcircle',
+          'sc_tangent', 'sc_riemann', 'sc_matmul', 'sc_vectors'}
+WW, WH_ = 1920, 1080
+
+
+_PLANS = {}
+_BLANK = [Image.new('RGB', (WW * S, WH_ * S), BG)]
+
+
+def _is_legacy(fn): return TALL and getattr(fn, '__qualname__', '').split('.<locals>')[0] in LEGACY
+
+
+def _wide(fn, t, blank):
+    g = fn.__globals__
+    old = {k: g.get(k) for k in ('W', 'H', 'CX', 'CY', 'TALL')}
+    g.update(W=WW, H=WH_, CX=WW / 2, CY=WH_ / 2, TALL=False)
+    try:
+        fr = Frame(blank); fn(fr, t)
+    finally:
+        g.update(old)
+    return fr.im
+
+
+def fold_plan(d, fn, blank):
+    """where this scene's drawing is (wide 1x coords): one box, or a left and a right box"""
+    occ = None
+    for k in range(12):
+        im = _wide(fn, d * (0.05 + 0.08 * k), blank).reduce(S)
+        m = ImageChops.difference(im, blank.reduce(S)).convert('L').point(lambda v: 255 if v > 10 else 0)
+        occ = m if occ is None else ImageChops.lighter(occ, m)
+    bb = occ.getbbox() or (0, 0, WW, WH_)
+    cols = [occ.crop((x, 0, x + 20, WH_)).getbbox() is not None for x in range(0, WW, 20)]
+    gut = next((x * 20 for x in range(50, 72) if not cols[x] and any(cols[:x]) and any(cols[x + 1:])), None)
+    if gut:
+        lb = occ.crop((0, 0, gut, WH_)).getbbox(); rb = occ.crop((gut, 0, WW, WH_)).getbbox()
+        if lb and rb: return [lb, (rb[0] + gut, rb[1], rb[2] + gut, rb[3])]
+    return [bb]
+
+
+def _fold(fn, t, plan, blank, base):
+    wide = _wide(fn, t, blank)
+    mask = ImageChops.difference(wide, blank).convert('L').point(lambda v: 255 if v > 6 else v * 40)
+    out = base.copy()
+    pad, top, bot = 60, 200, H - 160
+    hs = []
+    for b in plan:
+        bw, bh = b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad
+        hs.append((bw, bh, min((W - 40) / bw, 1.8)))
+    need = sum(bh * k for bw, bh, k in hs) + 40 * (len(hs) - 1)
+    shrink = min(1.0, (bot - top) / need)
+    y = top + ((bot - top) - need * shrink) / 2
+    for b, (bw, bh, k) in zip(plan, hs):
+        k *= shrink
+        box = tuple(int(v * S) for v in (b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad))
+        sz = (max(1, int(bw * k * S)), max(1, int(bh * k * S)))
+        x = (W - bw * k) / 2
+        out.paste(wide.crop(box).resize(sz, Image.LANCZOS), (int(x * S), int(y * S)), mask.crop(box).resize(sz, Image.LANCZOS))
+        y += bh * k + 40
+    fr = Frame.__new__(Frame); fr.im = out; fr.d = ImageDraw.Draw(out)
+    return fr
+
+
 def _frame(base, scenes, t, total, accent):
     fr = Frame(base)
     acc = 0.0
     for d, fn in scenes:
         if t < acc + d or (d, fn) == scenes[-1]:
-            fn(fr, t - acc)
+            if _is_legacy(fn):
+                key = id(fn)
+                if key not in _PLANS: _PLANS[key] = fold_plan(d, fn, _BLANK[0])
+                fr = _fold(fn, t - acc, _PLANS[key], _BLANK[0], base)
+            else:
+                fn(fr, t - acc)
             break
         acc += d
     # progress bar

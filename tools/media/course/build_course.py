@@ -1,29 +1,38 @@
 """Install the rendered course into the app.
 usage: python3 build_course.py <project root> <rendered dir>
- - copies <id>.mp4 into app/src/main/assets/media/lessons/ and makes a 640x360 poster <id>.jpg next to it
+       python3 build_course.py <project root> --tall <rendered tall dir>   (phone versions only: <id>-tall.mp4)
+ - copies <id>.mp4 into vids_pack/src/main/assets/vids/<id>/ (the videos' asset pack) and makes a 640x360 poster <id>.jpg next to it (one folder per lesson)
  - writes the @@COURSE@@ block in app/src/main/assets/js/matix-course.js (grades, lessons, quizzes)"""
 import os, sys, json, re, shutil, subprocess
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import curriculum as Cu
 from pkit import ffmpeg_exe
 ROOT, SRC = os.path.abspath(sys.argv[1]), sys.argv[2]
-DST = ROOT + '/app/src/main/assets/media/lessons'
-os.makedirs(DST, exist_ok=True)
+VIDS = ROOT + '/vids_pack/src/main/assets/vids'
+os.makedirs(VIDS, exist_ok=True)
+if SRC == '--tall':  # install the tall phone versions next to the wide ones
+    n = 0
+    for l in Cu.LESSONS:
+        src = f'{sys.argv[3]}/{l["id"]}.mp4'
+        if os.path.exists(src): os.makedirs(f'{VIDS}/{l["id"]}', exist_ok=True); shutil.copyfile(src, f'{VIDS}/{l["id"]}/{l["id"]}-tall.mp4'); n += 1
+        else: print('missing tall', l['id'])
+    print(n, 'tall videos installed'); sys.exit(0)
 FF = ffmpeg_exe()
 out, tot, keep = [], 0, set()
 for l in Cu.LESSONS:
     lid = l['id']; src = f'{SRC}/{lid}.mp4'
     if not os.path.exists(src): print('missing', lid); continue
+    DST = f'{VIDS}/{lid}'; os.makedirs(DST, exist_ok=True)
     shutil.copyfile(src, f'{DST}/{lid}.mp4')
     sc = Cu.build(l); dur = sum(d for d, _ in sc)
     at = sc[0][0] + sc[1][0] * 0.75
     subprocess.run([FF, '-y', '-v', 'error', '-ss', f'{at:.2f}', '-i', src, '-frames:v', '1', '-vf', 'scale=640:360:flags=lanczos', '-q:v', '5', f'{DST}/{lid}.jpg'], check=True)
-    keep |= {lid + '.mp4', lid + '.jpg'}
+    keep.add(lid)
     tot += os.path.getsize(f'{DST}/{lid}.mp4') + os.path.getsize(f'{DST}/{lid}.jpg')
-    out.append({'id': lid, 'grade': l['grade'], 'title': l['title'], 'sub': l['sub'], 'file': f'media/lessons/{lid}.mp4',
-                'poster': f'media/lessons/{lid}.jpg', 'dur': round(dur, 1), 'quiz': [[q, a, w] for q, a, w in l['quiz']]})
-for f in os.listdir(DST):
-    if f not in keep: os.remove(f'{DST}/{f}'); print('removed', f)
+    out.append({'id': lid, 'grade': l['grade'], 'title': l['title'], 'sub': l['sub'], 'file': f'vids/{lid}/{lid}.mp4',
+                'poster': f'vids/{lid}/{lid}.jpg', 'dur': round(dur, 1), 'quiz': [[q, a, w] for q, a, w in l['quiz']]})
+for f in os.listdir(VIDS):
+    if f not in keep: shutil.rmtree(f'{VIDS}/{f}', ignore_errors=True); print('removed', f)
 data = {'grades': [list(g) for g in Cu.GRADES if any(x['grade'] == g[0] for x in out)], 'lessons': out}
 js = ROOT + '/app/src/main/assets/js/matix-course.js'
 s = open(js, encoding='utf-8').read()
