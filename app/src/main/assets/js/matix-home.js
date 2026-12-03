@@ -10,6 +10,25 @@ function T(s){try{return typeof W.tr==='function'?W.tr(s):s;}catch(e){return s;}
 function E(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function course(){try{return JSON.parse(localStorage.getItem('mx_ml5_'+(W.ME||'guest'))||'null')||{};}catch(e){return {};}}
 
+var UNITS=[['Basics of math','🔢',['arith','neg','ops'],'#ec4899'],['Fractions & decimals','🍕',['frac','dec'],'#f59e0b'],['Algebra & powers','🔍',['alg','pow'],'#6366f1'],['Shapes & data','📐',['geo','stat'],'#14b8a6']];
+var TIPS=['To add 9, add 10 and take 1 away.','A fraction’s bottom number says how many equal parts there are.','Multiply or divide both sides of an equation by the same number.','Area is in square units, perimeter in plain units.','Subtracting a negative is the same as adding.','Brackets first, then × and ÷, then + and −.','The mean is the total divided by how many numbers there are.','Any number to the power 0 is 1.'];
+function unitsHtml(S){
+  var nodes=S.course||[];
+  return '<h2 class="mh-h">📚 '+E(T('Your units'))+'</h2><div class="mh-units">'+UNITS.map(function(u,i){
+    var un=nodes.filter(function(n){return n.unit===i;}),d=un.filter(function(n){return (S.done||{})[n.id];}).length,p=un.length?Math.round(100*d/un.length):0;
+    return '<button type="button" class="mh-unit" data-unit="'+i+'" style="--uc:'+u[3]+'"><span class="mh-uic">'+u[1]+'</span><small>'+E(T('Unit'))+' '+(i+1)+'</small><b>'+E(T(u[0]))+'</b>'
+      +'<span class="mh-ubar"><i style="width:'+p+'%"></i></span><small>'+p+'%</small></button>';}).join('')+'</div>';
+}
+function gamesHtml(){
+  var G=(W.mxRunner&&W.mxRunner.games)||{},order=['arith','frac','dec','neg','ops','alg','geo','pow','stat'];
+  return order.map(function(k){var g=G[k]||{icon:'🎮',name:'Path Runner'},th=(W.mxRunner&&W.mxRunner.themes[k])||{sky:['#333','#555']};
+    return '<button type="button" class="mh-game" data-game="'+k+'" style="background:linear-gradient(160deg,'+th.sky[0]+','+th.sky[1]+')"><span>'+g.icon+'</span><b>'+E(T(g.name))+'</b></button>';}).join('');
+}
+function vidsHtml(){
+  var L=(W.mxCourse&&W.mxCourse.data&&W.mxCourse.data.lessons)||[],pick=[],n=L.length;if(!n)return '';
+  var start=new Date().getDate()*7%n;for(var i=0;i<10;i++)pick.push(L[(start+i*11)%n]);
+  return pick.map(function(l){return '<button type="button" class="mh-vid" data-vid="'+E(l.id)+'"><img loading="lazy" alt="" src="'+E(l.poster)+'"><b>'+E(T(l.title))+'</b></button>';}).join('');
+}
 function render(c){
   var S=course(),steps=(S.course||[]).length,done=Object.keys(S.done||{}).length,placed=!!S.placed&&steps>0;
   var pct=steps?Math.round(100*done/steps):0,greet='';try{greet=W.lbGreeting();}catch(e){}
@@ -23,8 +42,16 @@ function render(c){
         +'<div class="mh-stats"><span>⭐ <b>'+(S.xp||0)+'</b> '+E(T('points'))+'</span><span>🔥 <b>'+((S.streak&&S.streak.n)||0)+'</b> '+E(T('day streak'))+'</span></div>'
         :'<p>'+E(T('A few quick questions, then your own course with a game for every chapter.'))+'</p>')
       +'<button type="button" class="mh-go" id="mhGo">'+(placed?'🦉 '+E(T('Continue my course')):'🧭 '+E(T('Find my level')))+' →</button></section>'
+    +unitsHtml(S)
+    +'<h2 class="mh-h">🎮 '+E(T('Chapter games'))+'</h2><div class="mh-row" id="mhGames">'+gamesHtml()+'</div>'
+    +'<h2 class="mh-h">🎬 '+E(T('Watch a lesson'))+'</h2><div class="mh-row" id="mhVids">'+vidsHtml()+'</div>'
+    +'<div class="mh-tip"><span>💡</span><div><b>'+E(T('Tip of the day'))+'</b><p>'+E(T(TIPS[new Date().getDate()%TIPS.length]))+'</p></div></div>'
+    +'<h2 class="mh-h">🧭 '+E(T('Everything else'))+'</h2>'
     +'<div class="mh-tiles">'+tiles.map(function(t){return '<button type="button" class="mh-tile" data-k="'+t[0]+'"><span class="mh-ic">'+t[1]+'</span><b>'+E(T(t[2]))+'</b><small>'+E(T(t[3]))+'</small></button>';}).join('')+'</div>'
     +'<p class="mh-foot">'+E(T('Made with'))+' ❤️ '+E(T('by'))+' <b>Matix the Math Club</b></p></div>';
+  c.querySelectorAll('[data-game]').forEach(function(b){b.onclick=function(){try{W.mxRunner.start({topic:b.dataset.game,L:1});}catch(e){}};});
+  c.querySelectorAll('[data-vid]').forEach(function(b){b.onclick=function(){try{W.mxCourse.open(b.dataset.vid);}catch(e){}};});
+  c.querySelectorAll('[data-unit]').forEach(function(b){b.onclick=function(){W.openTab({kind:'learn'});};});
   D.getElementById('mhGo').onclick=function(){W.openTab({kind:'learn'});};
   c.querySelectorAll('.mh-tile').forEach(function(b){b.onclick=function(){W.openTab({kind:b.dataset.k});};});
 }
@@ -42,9 +69,28 @@ css.textContent='.mh{max-width:760px;margin:0 auto;padding:16px 16px 120px}'
  +'.mh-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;border-radius:22px;border:1px solid var(--border,rgba(0,0,0,.08));background:var(--card,#fff);color:var(--text,inherit);font:inherit;text-align:left;cursor:pointer;transition:transform .18s cubic-bezier(.3,1.4,.5,1),box-shadow .2s}'
  +'.mh-tile:hover{transform:translateY(-3px);box-shadow:0 12px 24px -14px rgba(0,0,0,.35)}.mh-tile:active{transform:scale(.97)}'
  +'.mh-ic{font-size:2rem}.mh-tile small{opacity:.65}.mh-foot{text-align:center;opacity:.6;margin-top:22px}';
+css.textContent+='.mh-h{margin:26px 4px 10px;font-size:1.2rem}'
+ +'.mh-units{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}'
+ +'.mh-unit{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;border:0;border-radius:22px;color:#fff;font:inherit;text-align:left;cursor:pointer;background:var(--uc);box-shadow:0 10px 22px -14px var(--uc);transition:transform .18s cubic-bezier(.3,1.4,.5,1)}'
+ +'.mh-unit:hover{transform:translateY(-3px)}.mh-uic{font-size:1.8rem}.mh-unit small{opacity:.85}.mh-ubar{width:100%;height:8px;border-radius:99px;background:rgba(255,255,255,.3);overflow:hidden;margin-top:6px}.mh-ubar i{display:block;height:100%;background:#fff}'
+ +'.mh-row{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x mandatory;scrollbar-width:none}.mh-row::-webkit-scrollbar{display:none}'
+ +'.mh-game{flex:0 0 140px;height:150px;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:space-between;padding:14px;border:0;border-radius:22px;color:#fff;font:inherit;text-align:left;cursor:pointer;transition:transform .18s cubic-bezier(.3,1.4,.5,1)}'
+ +'.mh-game span{font-size:2.4rem}.mh-game:hover{transform:translateY(-3px) rotate(-1deg)}'
+ +'.mh-vid{flex:0 0 220px;scroll-snap-align:start;padding:0;border:0;border-radius:20px;overflow:hidden;background:var(--card,#fff);color:var(--text,inherit);font:inherit;text-align:left;cursor:pointer;box-shadow:0 8px 20px -14px rgba(0,0,0,.4);transition:transform .18s}'
+ +'.mh-vid img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}.mh-vid b{display:block;padding:10px 12px}.mh-vid:hover{transform:translateY(-3px)}'
+ +'.mh-tip{display:flex;gap:14px;align-items:flex-start;margin-top:22px;padding:18px;border-radius:22px;background:linear-gradient(135deg,rgba(250,204,21,.25),rgba(249,115,22,.18))}.mh-tip>span{font-size:2rem}.mh-tip p{margin:4px 0 0;opacity:.85}'
+ /* modern look for every page */
+ +'#content .card,#content .lx-card,#content .mlv-card,#content .ds-card,#content .pg-card{border-radius:22px!important;box-shadow:0 10px 30px -18px rgba(0,0,0,.35)}'
+ +'#content button,#content .btn,.mxm-btn{transition:transform .18s cubic-bezier(.3,1.4,.5,1),box-shadow .2s,background-color .2s,filter .2s}'
+ +'#content .btn:hover,.mxm-btn:hover{transform:translateY(-2px)}#content button:active,#content .btn:active,.mxm-btn:active{transform:scale(.97)}'
+ +'#content .btn,.mxm-btn{border-radius:999px}'
+ +'#content input:not([type=checkbox]):not([type=radio]),#content textarea,#content select{border-radius:14px}'
+ +'#content input:focus,#content textarea:focus,#content select:focus{outline:none;box-shadow:0 0 0 3px rgba(249,115,22,.35)}'
+ +'#content h1{letter-spacing:-.02em}'
+ +'#content{animation:mhIn .25s ease}@keyframes mhIn{from{opacity:.6;transform:translateY(6px)}}';
 D.head.appendChild(css);
 if(W.trAdd)W.trAdd({'Ready for today’s math?':'Prêt pour les maths du jour ?','Let’s find your level':'Trouvons ton niveau','steps':'étapes','day streak':'jours de suite',
   'A few quick questions, then your own course with a game for every chapter.':'Quelques questions rapides, puis ton propre parcours avec un jeu pour chaque chapitre.',
   'Continue my course':'Continuer mon parcours','Your course':'Ton parcours','Step-by-step help':'Aide étape par étape','Talk with friends':'Parle avec tes amis',
-  'Add and see friends':'Ajoute et vois tes amis','News and replies':'Nouvelles et réponses','Profile and settings':'Profil et réglages','Classes and homework':'Classes et devoirs'});
+  'Add and see friends':'Ajoute et vois tes amis','News and replies':'Nouvelles et réponses','Profile and settings':'Profil et réglages','Classes and homework':'Classes et devoirs','Chapter games':'Jeux des chapitres','Watch a lesson':'Regarde une leçon','Tip of the day':'Astuce du jour','Everything else':'Tout le reste','Your units':'Tes unités'});
 })();
