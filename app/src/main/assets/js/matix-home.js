@@ -67,14 +67,15 @@ W.renderHome=render;
 
 /* ---------- 🎮 3D avatar builder (My User); Math Learn chests unlock new parts ---------- */
 function A3(){return W.mxAvatar3D;}
-var START={skin:[0,1,2,3,4,5],hair:[0,1,2],hairColor:[0,1,2],shirt:[0,1,2],pants:[0,1],hat:[0],extra:[0]};
+var START={skin:[0,1,2,3,4,5],hair:[0,1,2,7,8],hairColor:[0,1,2],shirt:[0,1,2],shirtStyle:[0,1],pants:[0,1],pantsStyle:[0,1],shoes:[0,1],hat:[0],extra:[0]};
 var AV={b:null,own:null};
 function cfg(){return AV.b||(A3()?JSON.parse(JSON.stringify(A3().DEF)):{});}
 function ownedDefault(){return JSON.parse(JSON.stringify(START));}
 function loadAv(){
   if(!W.ME||typeof W.fbGet!=='function')return;
   W.fbGet('/profiles/'+encodeURIComponent(W.ME)).then(function(pr){pr=pr||{};
-    if(pr.avatar3d)AV.b=pr.avatar3d;AV.own=pr.avatarItems3d||ownedDefault();
+    if(pr.avatar3d)AV.b=Object.assign({},A3()?A3().DEF:{},pr.avatar3d);AV.own=pr.avatarItems3d||ownedDefault();
+    Object.keys(START).forEach(function(k){if(!AV.own[k])AV.own[k]=START[k].slice();});
     var c=D.getElementById('content'),card=c&&c.querySelector('#mhAvCard');if(card){card.remove();addCard(c);}
     var cb=D.getElementById('mhCBody');if(cb&&cb.querySelector('#mhAvp')){cb.querySelector('#mhAvp').remove();addPicker(cb);}
   });
@@ -82,10 +83,10 @@ function loadAv(){
 W.mxGameAvatar=function(){var src=A3()?A3().snapshot(cfg()):'';return src?{html:'<img class="mh-av3" alt="" src="'+src+'">',img:src}:{e:'🦉'};};
 function save(){try{W.fbPatch('/profiles/'+encodeURIComponent(W.ME),{avatar3d:cfg(),avatarItems3d:AV.own});}catch(e){}}
 var lastU=null;setInterval(function(){if(W.ME!==lastU){lastU=W.ME;loadAv();}},2000);
-var CAT=[['skin','🧑','Skin'],['hair','💇','Hair'],['hairColor','🎨','Hair colour'],['shirt','👕','Shirt'],['pants','👖','Pants'],['hat','🎩','Hat'],['extra','🕶️','Extra']],cur='hair',VIEW=null;
-var NAMES={none:'None',short:'Short',spiky:'Spiky',long:'Long',bun:'Bun',curly:'Curly',mohawk:'Mohawk',cap:'Cap',tophat:'Top hat',crown:'Crown',party:'Party',wizard:'Wizard',beanie:'Beanie',helmet:'Helmet',glasses:'Glasses',headphones:'Headphones',cape:'Cape',backpack:'Backpack',star:'Star'};
+var CAT=[['skin','🧑','Skin'],['hair','💇','Hair'],['hairColor','🎨','Hair colour'],['shirtStyle','🧥','Top'],['shirt','👕','Top colour'],['pantsStyle','👖','Bottoms'],['pants','🎨','Bottoms colour'],['shoes','👟','Shoes'],['hat','🎩','Hat'],['extra','🕶️','Extra']],cur='hair',VIEW=null;
+var NAMES={none:'None',short:'Short',spiky:'Spiky',long:'Long',bun:'Bun',curly:'Curly',mohawk:'Mohawk',cap:'Cap',tophat:'Top hat',crown:'Crown',party:'Party',wizard:'Wizard',beanie:'Beanie',helmet:'Helmet',glasses:'Glasses',headphones:'Headphones',cape:'Cape',backpack:'Backpack',star:'Star',afro:'Afro',ponytail:'Ponytail',pigtails:'Pigtails',buzz:'Buzz cut',sidepart:'Side part',tshirt:'T-shirt',hoodie:'Hoodie',jacket:'Jacket',striped:'Striped',tank:'Tank top',sweater:'Sweater',long:'Long',shorts:'Shorts',skirt:'Skirt',cowboy:'Cowboy',pirate:'Pirate',headband:'Headband',bunny:'Bunny ears',scarf:'Scarf',wings:'Wings',sunglasses:'Sunglasses',bowtie:'Bow tie'};
 function pickerHtml(){
-  var own=AV.own||ownedDefault(),opts=A3()?A3().OPT[cur]:[],c=cfg();
+  var own=AV.own||(AV.own=ownedDefault()),opts=A3()?A3().OPT[cur]:[],c=cfg();
   return '<div class="mh-avp" id="mhAvp"><div class="mh-avtop"><div class="mh-3d" id="mh3d"></div><div><h3>🎮 '+E(T('Your avatar'))+'</h3><p>'+E(T('You in every Matix game. Win 🎁 chests in Math Learn to unlock more.'))+'</p><small>'+E(T('Drag to turn it around'))+'</small></div></div>'
     +'<div class="mh-cats">'+CAT.map(function(k){return '<button type="button" data-cat="'+k[0]+'" class="'+(k[0]===cur?'on':'')+'">'+k[1]+' '+E(T(k[2]))+'</button>';}).join('')+'</div>'
     +'<div class="mh-avs">'+opts.map(function(v,i){var have=own[cur].indexOf(i)>-1,col=v.charAt(0)==='#';
