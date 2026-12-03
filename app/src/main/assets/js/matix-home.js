@@ -75,7 +75,8 @@ function loadAv(){
   if(!W.ME||typeof W.fbGet!=='function')return;
   W.fbGet('/profiles/'+encodeURIComponent(W.ME)).then(function(pr){pr=pr||{};
     if(pr.avatar3d)AV.b=pr.avatar3d;AV.own=pr.avatarItems3d||ownedDefault();
-    var c=D.getElementById('content');if(c&&c.querySelector('#mhAvp')){c.querySelector('#mhAvp').remove();addPicker(c);}
+    var c=D.getElementById('content'),card=c&&c.querySelector('#mhAvCard');if(card){card.remove();addCard(c);}
+    var cb=D.getElementById('mhCBody');if(cb&&cb.querySelector('#mhAvp')){cb.querySelector('#mhAvp').remove();addPicker(cb);}
   });
 }
 W.mxGameAvatar=function(){var src=A3()?A3().snapshot(cfg()):'';return src?{html:'<img class="mh-av3" alt="" src="'+src+'">',img:src}:{e:'🦉'};};
@@ -90,6 +91,19 @@ function pickerHtml(){
     +'<div class="mh-avs">'+opts.map(function(v,i){var have=own[cur].indexOf(i)>-1,col=v.charAt(0)==='#';
       return '<button type="button" data-i="'+i+'" class="'+(c[cur]===i?'on':'')+(have?'':' lock')+(col?' sw':'')+'"'+(col?' style="background:'+v+'"':'')+'>'+(have?(col?'':E(T(NAMES[v]||v))):'🔒')+'</button>';}).join('')+'</div></div>';
 }
+function addCard(c){
+  if(!c||c.querySelector('#mhAvCard')||!A3())return;
+  var d=D.createElement('div');d.innerHTML='<div class="mh-avcard" id="mhAvCard"><img alt="" src="'+A3().snapshot(cfg())+'"><div><h3>🎮 '+E(T('Your avatar'))+'</h3><p>'+E(T('You in every Matix game.'))+'</p></div><button type="button" class="mh-go" id="mhCust">🎨 '+E(T('Customize'))+'</button></div>';
+  var card=d.firstChild;c.insertBefore(card,c.firstChild);card.querySelector('#mhCust').onclick=openCustom;
+}
+function openCustom(){
+  var pg=D.getElementById('mhCustom');if(pg)pg.remove();
+  pg=D.createElement('div');pg.id='mhCustom';pg.className='mh-custom';
+  pg.innerHTML='<div class="mh-ctop"><button type="button" class="mh-back" id="mhBack">← '+E(T('My User'))+'</button><b>🎨 '+E(T('Customize'))+'</b></div><div class="mh-cbody" id="mhCBody"></div>';
+  D.body.appendChild(pg);addPicker(pg.querySelector('#mhCBody'));
+  pg.querySelector('#mhBack').onclick=function(){if(VIEW){VIEW.stop();VIEW=null;}pg.remove();var c=D.getElementById('content'),old=c&&c.querySelector('#mhAvCard');if(old){old.remove();addCard(c);}};
+}
+W.mxOpenCustomize=openCustom;
 function addPicker(c){
   if(!c||c.querySelector('#mhAvp')||!A3())return;
   var d=D.createElement('div');d.innerHTML=pickerHtml();var box=d.firstChild;c.insertBefore(box,c.firstChild);
@@ -117,7 +131,7 @@ W.mxChest=function(){
 };
 var rc=W.renderContent;
 if(typeof rc==='function'){W.renderContent=function(){var r=rc.apply(this,arguments);var t=null;try{t=W.activeTab();}catch(e){}
-  if(t&&t.kind==='myuser'&&W.ME)setTimeout(function(){addPicker(D.getElementById('content'));},50);return r;};}
+  if(t&&t.kind==='myuser'&&W.ME)setTimeout(function(){addCard(D.getElementById('content'));},50);return r;};}
 
 var css=D.createElement('style');
 css.textContent='.mh{max-width:760px;margin:0 auto;padding:16px 16px 120px}'
@@ -131,7 +145,10 @@ css.textContent='.mh{max-width:760px;margin:0 auto;padding:16px 16px 120px}'
  +'.mh-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;border-radius:22px;border:1px solid var(--border,rgba(0,0,0,.08));background:var(--card,#fff);color:var(--text,inherit);font:inherit;text-align:left;cursor:pointer;transition:transform .18s cubic-bezier(.3,1.4,.5,1),box-shadow .2s}'
  +'.mh-tile:hover{transform:translateY(-3px);box-shadow:0 12px 24px -14px rgba(0,0,0,.35)}.mh-tile:active{transform:scale(.97)}'
  +'.mh-ic{font-size:2rem}.mh-tile small{opacity:.65}.mh-foot{text-align:center;opacity:.6;margin-top:22px}';
-css.textContent+='.mh-3d{width:180px;height:180px;flex:none;border-radius:24px;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.7),rgba(139,92,246,.15));touch-action:none}.mh-avs button.sw{border:3px solid rgba(255,255,255,.7)}.mh-avs button.sw.on{border-color:#8b5cf6}.mh-avs button{font-size:.85rem!important;font-weight:800}.mh-av3{width:100%;height:100%;object-fit:contain}'
+css.textContent+='.mh-avcard{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 16px;padding:16px;border-radius:24px;background:linear-gradient(135deg,rgba(139,92,246,.18),rgba(236,72,153,.14))}.mh-avcard img{width:96px;height:96px}.mh-avcard h3{margin:0}.mh-avcard p{margin:4px 0 0;opacity:.75}.mh-avcard .mh-go{width:auto;margin-left:auto;padding:0 24px;min-height:52px;background:linear-gradient(135deg,#f97316,#ec4899);color:#fff}'
+ +'.mh-custom{position:fixed;inset:0;z-index:100006;overflow:auto;background:var(--bg,#f8f6f2);color:var(--text,#14151a);padding:calc(12px + env(safe-area-inset-top,0px)) 16px 40px}.mh-ctop{display:flex;align-items:center;gap:12px;max-width:760px;margin:0 auto 12px}.mh-ctop b{font-size:1.3rem}.mh-back{border:0;border-radius:999px;padding:10px 16px;background:var(--card,#fff);font:inherit;font-weight:800;cursor:pointer}.mh-cbody{max-width:760px;margin:0 auto}'
+ +'.mh-custom .mh-3d{width:min(320px,80vw);height:min(320px,80vw)}.mh-custom .mh-avtop{flex-direction:column;text-align:center}'
+ +'.mh-3d{width:180px;height:180px;flex:none;border-radius:24px;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.7),rgba(139,92,246,.15));touch-action:none}.mh-avs button.sw{border:3px solid rgba(255,255,255,.7)}.mh-avs button.sw.on{border-color:#8b5cf6}.mh-avs button{font-size:.85rem!important;font-weight:800}.mh-av3{width:100%;height:100%;object-fit:contain}'
  +'.mh-av{position:relative;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex:none;transform-style:preserve-3d;animation:mhTilt 4s ease-in-out infinite;background-image:radial-gradient(circle at 32% 26%,rgba(255,255,255,.75) 0,rgba(255,255,255,.18) 22%,transparent 45%),radial-gradient(circle at 70% 85%,rgba(0,0,0,.35),transparent 60%)!important;box-shadow:inset -6px -10px 18px rgba(0,0,0,.35),inset 6px 8px 14px rgba(255,255,255,.35),0 14px 18px -8px rgba(0,0,0,.45);text-shadow:0 4px 6px rgba(0,0,0,.3)}'
  +'.mh-av::after{content:"";position:absolute;left:15%;right:15%;bottom:-18%;height:12%;border-radius:50%;background:rgba(0,0,0,.25);filter:blur(4px);transform:translateZ(-1px)}'
  +'.mh-av i{text-shadow:0 3px 4px rgba(0,0,0,.35)}@keyframes mhTilt{0%,100%{transform:perspective(300px) rotateY(-10deg) rotateX(4deg)}50%{transform:perspective(300px) rotateY(10deg) rotateX(-4deg)}}'+'.mh-av i{position:absolute;font-style:normal;font-size:.55em}.mh-av i.h{top:-.35em;left:50%;transform:translateX(-50%)}.mh-av i.a{right:-.15em;bottom:-.1em}'
@@ -172,5 +189,5 @@ D.head.appendChild(css);
 if(W.trAdd)W.trAdd({'Ready for today’s math?':'Prêt pour les maths du jour ?','Let’s find your level':'Trouvons ton niveau','steps':'étapes','day streak':'jours de suite',
   'A few quick questions, then your own course with a game for every chapter.':'Quelques questions rapides, puis ton propre parcours avec un jeu pour chaque chapitre.',
   'Continue my course':'Continuer mon parcours','Your course':'Ton parcours','Step-by-step help':'Aide étape par étape','Talk with friends':'Parle avec tes amis',
-  'Add and see friends':'Ajoute et vois tes amis','News and replies':'Nouvelles et réponses','Profile and settings':'Profil et réglages','Classes and homework':'Classes et devoirs','Chapter games':'Jeux des chapitres','Watch a lesson':'Regarde une leçon','Tip of the day':'Astuce du jour','Everything else':'Tout le reste','Your units':'Tes unités','Game avatar':'Avatar de jeu','This is you in every Matix game.':'C’est toi dans tous les jeux Matix.','My picture':'Ma photo','Your avatar':'Ton avatar','Drag to turn it around':'Glisse pour le tourner','Skin':'Peau','Hair':'Cheveux','Hair colour':'Couleur des cheveux','Shirt':'T-shirt','Pants':'Pantalon','None':'Aucun','Short':'Courts','Spiky':'En pics','Long':'Longs','Bun':'Chignon','Curly':'Bouclés','Cap':'Casquette','Top hat':'Haut-de-forme','Crown':'Couronne','Party':'Fête','Wizard':'Sorcier','Beanie':'Bonnet','Helmet':'Casque','Glasses':'Lunettes','Headphones':'Casque audio','Cape':'Cape','Backpack':'Sac à dos','Star':'Étoile','You in every Matix game. Win 🎁 chests in Math Learn to unlock more.':'Toi dans tous les jeux Matix. Gagne des 🎁 coffres dans Math Learn pour en débloquer plus.','Color':'Couleur','Face':'Visage','Hat':'Chapeau','Extra':'Extra','Win a chest in Math Learn to unlock this':'Gagne un coffre dans Math Learn pour débloquer ça','Chest!':'Coffre !','Open':'Ouvrir','Wear it':'Le porter','Keep for later':'Garder pour plus tard','New':'Nouveau','You have everything!':'Tu as tout !','Learn, play and chat math':'Apprends, joue et parle maths','Ask AI':'Demande à l’IA','Points':'Points','Featured':'À la une','picked by the owner':'choisi par le propriétaire','The club':'Le club','Discussions':'Discussions','Your math chats with the club':'Tes discussions maths avec le club','Ideas':'Idées','Suggest what Matix builds next':'Propose la suite de Matix','Leaderboard':'Classement','Earn points, climb the ranks':'Gagne des points, monte au classement','Theme':'Thème','Make Matix yours':'Personnalise Matix'});
+  'Add and see friends':'Ajoute et vois tes amis','News and replies':'Nouvelles et réponses','Profile and settings':'Profil et réglages','Classes and homework':'Classes et devoirs','Chapter games':'Jeux des chapitres','Watch a lesson':'Regarde une leçon','Tip of the day':'Astuce du jour','Everything else':'Tout le reste','Your units':'Tes unités','Game avatar':'Avatar de jeu','This is you in every Matix game.':'C’est toi dans tous les jeux Matix.','My picture':'Ma photo','Your avatar':'Ton avatar','Customize':'Personnaliser','You in every Matix game.':'Toi dans tous les jeux Matix.','Drag to turn it around':'Glisse pour le tourner','Skin':'Peau','Hair':'Cheveux','Hair colour':'Couleur des cheveux','Shirt':'T-shirt','Pants':'Pantalon','None':'Aucun','Short':'Courts','Spiky':'En pics','Long':'Longs','Bun':'Chignon','Curly':'Bouclés','Cap':'Casquette','Top hat':'Haut-de-forme','Crown':'Couronne','Party':'Fête','Wizard':'Sorcier','Beanie':'Bonnet','Helmet':'Casque','Glasses':'Lunettes','Headphones':'Casque audio','Cape':'Cape','Backpack':'Sac à dos','Star':'Étoile','You in every Matix game. Win 🎁 chests in Math Learn to unlock more.':'Toi dans tous les jeux Matix. Gagne des 🎁 coffres dans Math Learn pour en débloquer plus.','Color':'Couleur','Face':'Visage','Hat':'Chapeau','Extra':'Extra','Win a chest in Math Learn to unlock this':'Gagne un coffre dans Math Learn pour débloquer ça','Chest!':'Coffre !','Open':'Ouvrir','Wear it':'Le porter','Keep for later':'Garder pour plus tard','New':'Nouveau','You have everything!':'Tu as tout !','Learn, play and chat math':'Apprends, joue et parle maths','Ask AI':'Demande à l’IA','Points':'Points','Featured':'À la une','picked by the owner':'choisi par le propriétaire','The club':'Le club','Discussions':'Discussions','Your math chats with the club':'Tes discussions maths avec le club','Ideas':'Idées','Suggest what Matix builds next':'Propose la suite de Matix','Leaderboard':'Classement','Earn points, climb the ranks':'Gagne des points, monte au classement','Theme':'Thème','Make Matix yours':'Personnalise Matix'});
 })();
