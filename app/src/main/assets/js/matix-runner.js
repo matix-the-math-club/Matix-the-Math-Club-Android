@@ -58,7 +58,7 @@ function start(opt){
     +'<div class="mxrn-hp" id="mxrnHp" aria-label="'+E(T('Hearts'))+'"></div><div class="mxrn-sc">⭐ <b id="mxrnSc">0</b></div></div>'
     +'<div class="mxrn-q" id="mxrnQ" aria-live="polite"></div>'
     +'<div class="mxrn-track" id="mxrnTrack"><div class="mxrn-lane" data-l="0"></div><div class="mxrn-lane" data-l="1"></div><div class="mxrn-lane" data-l="2"></div>'
-    +'<div class="mxrn-gate" id="mxrnGate"></div><div class="mxrn-boss" id="mxrnBoss" hidden>'+th.boss+'</div><div class="mxrn-me" id="mxrnMe">🦉</div></div>'
+    +'<div class="mxrn-gate" id="mxrnGate"></div><div class="mxrn-boss" id="mxrnBoss" hidden>'+th.boss+'</div><div class="mxrn-me" id="mxrnMe">'+(function(){var a=W.mxGameAvatar?W.mxGameAvatar():{e:'🦉'};return a.img?'<img src="'+E(a.img)+'" alt="" style="width:1.3em;height:1.3em;border-radius:50%;object-fit:cover">':E(a.e||'🦉');})()+'</div></div>'
     +'<div class="mxrn-help">'+E(T('Tap a lane (or use ↑ ↓) to run through the right answer.'))+'</div>'
     +'<div class="mxrn-msg" id="mxrnMsg" hidden></div>';
   D.body.appendChild(ov);D.body.classList.add('mxrn-on');

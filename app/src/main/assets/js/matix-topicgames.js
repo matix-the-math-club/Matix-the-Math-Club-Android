@@ -55,6 +55,7 @@ function frame(opt,topic,game,help){
     if(G.busy||G.done)return;G.busy=true;cancelAnimationFrame(G.raf);
     if(ok){G.right++;G.score+=10+G.L*5;flash('✅ '+E(T('Yes!'))+' +'+(10+G.L*5),'ok');}
     else{G.hearts--;flash('❌ '+E(T('It was'))+' <b>'+E(rightText)+'</b>','no');}
+    if(G.me){G.me.classList.remove('hop','oops');void G.me.offsetWidth;G.me.classList.add(ok?'hop':'oops');}
     G.round++;paint();
     G.later(function(){
       G.busy=false;
@@ -80,7 +81,17 @@ function frame(opt,topic,game,help){
   }
   G.$('tgX').onclick=function(){var f=G.onDone;G.onDone=null;close();if(f)f(null);};
   ov.addEventListener('keydown',function(e){if(e.key==='Escape')G.$('tgX').click();else if(G.key)G.key(e);});
-  paint();next();
+  paint();
+  /* the player's own avatar (from My User), reacting to every answer */
+  G.me=D.createElement('div');G.me.className='tg-me';var av=W.mxGameAvatar?W.mxGameAvatar():{e:'🦉'};
+  if(av.img)G.me.style.backgroundImage='url('+av.img+')';else G.me.textContent=av.e||'🦉';
+  ov.appendChild(G.me);
+  var lore=LORE[game.id];
+  if(lore){
+    var st=D.createElement('div');st.className='mxrn-end tg-story';
+    st.innerHTML='<div class="mxrn-big">'+game.icon+'</div><h2>'+E(T(lore[0]))+'</h2><p class="tg-lore">'+E(T(lore[1]))+'</p><div class="mxrn-bt"><button type="button" class="mxrn-b pri" id="tgStart">▶ '+E(T('Start'))+'</button></div>';
+    ov.appendChild(st);G.$('tgStart').onclick=function(){st.remove();next();};try{G.$('tgStart').focus();}catch(e){}
+  }else next();
   return G;
 }
 var CUR=null;
@@ -220,7 +231,11 @@ var LAVA={id:'lava',icon:'🌋',name:'Lava Jump',help:'Rocks pop out of the lava
     var free=hs.filter(function(h){return h.firstChild.hidden;});if(!free.length)return G.later(pop,400);
     var h=pick(free),b=h.firstChild,val=k%3===2?q.a:ch[k%ch.length];k++;
     b.textContent=val;b.hidden=false;b.className='tg-rock up';
-    b.onclick=function(){if(b.hidden)return;b.className='tg-rock hit';G.answer(same(val,q.a),q.a);};
+    b.onclick=function(){if(b.hidden)return;b.className='tg-rock hit';
+      if(G.me){var r=b.getBoundingClientRect(),o=G.ov.getBoundingClientRect();G.me.style.left=(r.left-o.left+r.width/2)+'px';G.me.style.top=(r.top-o.top-30)+'px';G.me.classList.add('jumped');}
+      var ok=same(val,q.a);G.answer(ok,q.a);
+      if(!ok&&G.me)setTimeout(function(){G.me.classList.add('sink');},300);
+      setTimeout(function(){if(G.me){G.me.classList.remove('jumped','sink');G.me.style.left='';G.me.style.top='';}},1300);};
     G.later(function(){b.hidden=true;},Math.max(1300,2100-G.round*60));
     G.later(pop,Math.max(500,900-G.round*30));
   }
@@ -248,6 +263,15 @@ var SPACE={id:'space',icon:'🚀',name:'Asteroid Blaster',help:'Tap the asteroid
   })(t0);
 }};
 
+var LORE={
+  catch:['The Number Jungle','The monkeys of the jungle dropped their bananas, and only the right numbers keep them strong. Catch the banana with the right answer before it hits the ground!'],
+  pizza:['Pizza Land','Chef Tony’s pizzeria is packed tonight. Every order asks for a different fraction of toppings. Top it exactly right and the customers cheer!'],
+  till:['Market Street','You run the busiest shop on Market Street. Customers are waiting: ring up the right total, sale price or change before the queue gets too long!'],
+  thermo:['The Frozen Lake','A storm is freezing the lake. The penguins need the exact temperature to know when it is safe to skate. Slide the thermometer to save them!'],
+  scale:['The Castle of X','The wizard locked the castle gate with a magic scale. Only the weight that makes both sides equal opens it. Find x and walk in!'],
+  grid:['Shape City','Shape City needs new buildings. The mayor tells you the area or perimeter, and you draw the plan on the grid. Build the city!'],
+  lava:['Volcano Peak','You are climbing Volcano Peak and the lava is rising! Rocks pop up out of the lava. Jump only onto the rock with the right answer, or you will fall in!'],
+  space:['The Space Station','Asteroids are heading for the Matix space station. Each one carries a number. Blast the one with the right answer to keep the station safe!']};
 var GAMES={arith:CATCH,frac:PIZZA,dec:TILL,neg:THERMO,alg:SCALE,geo:GRID,pow:LAVA,stat:SPACE};
 function start(opt){
   opt=opt||{};
@@ -260,7 +284,11 @@ var stop0=W.mxRunner.stop;W.mxRunner.stop=function(){close();stop0();};
 W.mxRunner.games=GAMES;
 
 var css=D.createElement('style');
-css.textContent='.mxtg-stage{position:relative;flex:1;min-height:260px;margin-top:6px;display:flex;align-items:center;justify-content:center;touch-action:none}'
+css.textContent='.tg-me{position:absolute;left:14px;bottom:calc(30px + env(safe-area-inset-bottom,0px));z-index:3;width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2.4rem;background:#fff center/cover no-repeat;box-shadow:0 6px 16px rgba(0,0,0,.35);transition:left .35s cubic-bezier(.3,1.4,.5,1),top .35s cubic-bezier(.3,1.4,.5,1)}'
+ +'.tg-me.hop{animation:tgHop .5s ease}.tg-me.oops{animation:tgOops .5s ease}.tg-me.jumped{transform:translate(-50%,0)}.tg-me.sink{transition:top .6s ease-in;top:110%!important;opacity:.4}'
+ +'@keyframes tgHop{40%{transform:translateY(-40px) scale(1.1)}}@keyframes tgOops{20%,60%{transform:translateX(-10px) rotate(-8deg)}40%,80%{transform:translateX(10px) rotate(8deg)}}'
+ +'.tg-story{z-index:5}.tg-lore{max-width:460px;line-height:1.55;font-size:1.05rem;opacity:.95}'
+ +'.mxtg-stage{position:relative;flex:1;min-height:260px;margin-top:6px;display:flex;align-items:center;justify-content:center;touch-action:none}'
  +'.tg-col{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}.tg-row{display:flex;align-items:center;justify-content:center;gap:28px;width:100%}.tg-row .tg-col{width:auto}'
  /* catch */
  +'.tg-fall{position:absolute;top:-12%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;font-size:2.2rem;pointer-events:none}.tg-fall b{font-size:1.15rem;background:#fde047;color:#3f2d00;border-radius:12px;padding:2px 10px;box-shadow:0 3px 0 rgba(0,0,0,.25)}'
