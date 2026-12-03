@@ -87,11 +87,7 @@ function frame(opt,topic,game,help){
   if(av.html){G.me.innerHTML=av.html;G.me.style.background='none';G.me.style.boxShadow='none';}else if(av.img)G.me.style.backgroundImage='url('+av.img+')';else G.me.textContent=av.e||'🦉';
   ov.appendChild(G.me);
   var lore=LORE[game.id];
-  if(lore){
-    var st=D.createElement('div');st.className='mxrn-end tg-story';
-    st.innerHTML='<div class="mxrn-big">'+game.icon+'</div><h2>'+E(T(lore[0]))+'</h2><p class="tg-lore">'+E(T(lore[1]))+'</p><div class="mxrn-bt"><button type="button" class="mxrn-b pri" id="tgStart">▶ '+E(T('Start'))+'</button></div>';
-    ov.appendChild(st);G.$('tgStart').onclick=function(){st.remove();next();};try{G.$('tgStart').focus();}catch(e){}
-  }else next();
+  if(lore)playScenes(G,game.id,lore,next);else next();
   return G;
 }
 var CUR=null;
@@ -272,6 +268,49 @@ var LORE={
   grid:['Shape City','Shape City needs new buildings. The mayor tells you the area or perimeter, and you draw the plan on the grid. Build the city!'],
   lava:['Volcano Peak','You are climbing Volcano Peak and the lava is rising! Rocks pop up out of the lava. Jump only onto the rock with the right answer, or you will fall in!'],
   space:['The Space Station','Asteroids are heading for the Matix space station. Each one carries a number. Blast the one with the right answer to keep the station safe!']};
+var SCENES={
+  catch:[['Deep in the Number Jungle…',[['🌴',15,40,'sway',5,0],['🌴',85,35,'sway',5,.3],['🐒',50,55,'bounce',4,.2]]],
+         ['A storm shakes the trees. Bananas everywhere!',[['🌩️',50,20,'flash',4,0],['🍌',25,30,'fall',3,.2],['🍌',55,25,'fall',3,.5],['🍌',80,35,'fall',3,.8]]],
+         ['Catch the right ones in your basket!',[['@',50,50,'bounce',4,0],['🧺',50,75,'slide',4,.3],['🍌',50,25,'fall',3,.6]]]],
+  pizza:[['Pizza Land opens for dinner…',[['🏠',50,45,'rise',6,0],['🌙',80,20,'drift',3,.3]]],
+         ['The orders pile up for Chef Tony!',[['👨‍🍳',30,55,'bounce',5,0],['🧾',60,35,'flyin',3,.3],['🧾',75,45,'flyin',3,.6],['🧾',65,60,'flyin',3,.9]]],
+         ['Top each pizza with the exact fraction!',[['@',25,55,'bounce',4,0],['🍕',60,50,'spin',6,.3],['🍅',72,35,'fall',2.5,.7]]]],
+  till:[['Morning on Market Street…',[['🏪',50,45,'rise',6,0],['☀️',80,20,'drift',3,.3]]],
+        ['The queue is getting long!',[['🧍',20,60,'slide',3.5,0],['🧍',35,60,'slide',3.5,.2],['🧍',50,60,'slide',3.5,.4],['🛒',70,62,'slide',3,.6]]],
+        ['Ring up the right amount!',[['@',30,55,'bounce',4,0],['🧾',65,50,'flyin',5,.3],['💰',80,35,'spin',3,.7]]]],
+  thermo:[['The Frozen Lake…',[['🧊',30,60,'drift',4,0],['🐧',60,58,'bounce',4,.3],['🐧',75,60,'bounce',3,.5]]],
+          ['A storm is freezing everything!',[['❄️',20,20,'fall',3,0],['❄️',50,15,'fall',3,.3],['❄️',80,25,'fall',3,.6],['🌬️',50,50,'slide',5,.4]]],
+          ['Find the exact temperature to save them!',[['@',30,55,'bounce',4,0],['🌡️',65,50,'rise',6,.3]]]],
+  scale:[['The Castle of X…',[['🏰',50,45,'rise',7,0],['🦇',75,20,'drift',2.5,.4]]],
+         ['The wizard locks the gate with magic!',[['🧙',35,55,'bounce',5,0],['✨',60,40,'spin',3,.3],['🔒',70,55,'flash',4,.6]]],
+         ['Balance the scale to find x and walk in!',[['@',25,55,'bounce',4,0],['⚖️',62,50,'sway',6,.3]]]],
+  grid:[['Shape City is growing…',[['🏙️',50,45,'rise',7,0],['🏗️',80,40,'sway',4,.4]]],
+        ['The mayor needs new buildings!',[['🧑‍💼',35,55,'bounce',5,0],['📐',65,40,'spin',3.5,.3],['📏',75,55,'flyin',3,.6]]],
+        ['Draw each plan on the grid!',[['@',25,55,'bounce',4,0],['🏢',62,52,'rise',6,.3]]]],
+  lava:[['You reach Volcano Peak…',[['🌋',50,50,'rise',8,0],['☁️',20,20,'drift',3,.2],['☁️',80,25,'drift',3,.5]]],
+        ['The ground shakes. The lava is rising!',[['🌋',50,55,'shake',7,0],['🔥',30,75,'rise',4,.2],['🔥',50,80,'rise',4,.4],['🔥',70,75,'rise',4,.6]]],
+        ['Jump onto the rock with the right answer!',[['🪨',30,65,'rise',4,0],['🪨',70,65,'rise',4,.2],['@',30,40,'jump',4,.5]]]],
+  space:[['The Matix Space Station…',[['🛰️',50,45,'drift',6,0],['⭐',20,20,'flash',2,.2],['⭐',80,30,'flash',2,.5]]],
+         ['Asteroids incoming!',[['☄️',20,20,'flyin',4,0],['☄️',75,15,'flyin',4,.3],['☄️',50,30,'flyin',4,.6]]],
+         ['Blast the one with the right answer!',[['@',30,60,'bounce',4,0],['🚀',55,50,'flyin',5,.3],['💥',75,30,'flash',4,.8]]]]};
+function playScenes(G,id,lore,done){
+  var sc=SCENES[id]||[[lore[1],[]]],k=0,box=D.createElement('div');box.className='tg-cut';
+  box.innerHTML='<div class="tg-cut-stage" id="tgCut"></div><div class="tg-cut-cap" id="tgCap"></div><div class="tg-cut-bt"><button type="button" class="mxrn-b" id="tgSkip">'+E(T('Skip'))+'</button><button type="button" class="mxrn-b pri" id="tgNext">'+E(T('Next'))+' ▶</button></div><div class="tg-cut-dots" id="tgDots"></div>';
+  G.ov.appendChild(box);var tm=0;
+  function end(){clearTimeout(tm);box.remove();done();}
+  function show(){
+    if(k>=sc.length)return end();
+    var av=W.mxGameAvatar?W.mxGameAvatar():{e:'🦉'};
+    G.$('tgCut').innerHTML=sc[k][1].map(function(a){var em=a[0]==='@'?(av.html||av.e):a[0];
+      return '<span class="tg-act a-'+a[3]+'" style="left:'+a[1]+'%;top:'+a[2]+'%;font-size:'+a[4]+'rem;animation-delay:'+a[5]+'s">'+em+'</span>';}).join('');
+    var cap=G.$('tgCap'),txt=T(sc[k][0]),n=0;cap.textContent='';
+    (function type(){if(n<=txt.length){cap.textContent=txt.slice(0,n++);tm=setTimeout(type,28);}})();
+    G.$('tgDots').innerHTML=sc.map(function(_,i){return '<i class="'+(i===k?'on':'')+'"></i>';}).join('');
+    G.$('tgNext').textContent=k===sc.length-1?'▶ '+T('Start'):T('Next')+' ▶';
+  }
+  G.$('tgNext').onclick=function(){k++;show();};G.$('tgSkip').onclick=end;
+  show();
+}
 var GAMES={arith:CATCH,frac:PIZZA,dec:TILL,neg:THERMO,alg:SCALE,geo:GRID,pow:LAVA,stat:SPACE};
 function start(opt){
   opt=opt||{};
@@ -287,6 +326,20 @@ var css=D.createElement('style');
 css.textContent='.tg-me{position:absolute;left:14px;bottom:calc(30px + env(safe-area-inset-bottom,0px));z-index:3;width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2.4rem;background:#fff center/cover no-repeat;box-shadow:0 6px 16px rgba(0,0,0,.35);transition:left .35s cubic-bezier(.3,1.4,.5,1),top .35s cubic-bezier(.3,1.4,.5,1)}'
  +'.tg-me.hop{animation:tgHop .5s ease}.tg-me.oops{animation:tgOops .5s ease}.tg-me.jumped{transform:translate(-50%,0)}.tg-me.sink{transition:top .6s ease-in;top:110%!important;opacity:.4}'
  +'@keyframes tgHop{40%{transform:translateY(-40px) scale(1.1)}}@keyframes tgOops{20%,60%{transform:translateX(-10px) rotate(-8deg)}40%,80%{transform:translateX(10px) rotate(8deg)}}'
+ +'.tg-cut{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;background:linear-gradient(180deg,var(--sky1),var(--sky2) 70%,var(--ground) 70%)}'
+ +'.tg-cut-stage{position:relative;flex:1;overflow:hidden}.tg-act{position:absolute;transform:translate(-50%,-50%);opacity:0;animation-fill-mode:both;animation-duration:1s;line-height:1}'
+ +'.tg-act .mh-av{width:1.4em!important;height:1.4em!important;font-size:.7em!important}'
+ +'.a-rise{animation-name:aRise}.a-fall{animation-name:aFall;animation-duration:1.4s}.a-bounce{animation:aIn .5s both,aBounce .8s .5s infinite alternate}.a-sway{animation:aIn .5s both,aSway 2s .5s infinite alternate ease-in-out}'
+ +'.a-flash{animation:aIn .3s both,aFlash .9s .3s infinite}.a-drift{animation:aIn .6s both,aDrift 4s .6s infinite alternate ease-in-out}.a-slide{animation-name:aSlide}.a-flyin{animation-name:aFly}.a-spin{animation:aIn .5s both,aSpin 3s .5s infinite linear}'
+ +'.a-shake{animation:aIn .3s both,aShake .25s .3s infinite}.a-jump{animation:aIn .3s both,aJump 1.2s .3s infinite}'
+ +'@keyframes aIn{from{opacity:0;transform:translate(-50%,-50%) scale(.4)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}'
+ +'@keyframes aRise{from{opacity:0;transform:translate(-50%,30%)}to{opacity:1;transform:translate(-50%,-50%)}}@keyframes aFall{from{opacity:0;transform:translate(-50%,-300%) rotate(-30deg)}to{opacity:1;transform:translate(-50%,-50%) rotate(10deg)}}'
+ +'@keyframes aBounce{to{transform:translate(-50%,-70%)}}@keyframes aSway{from{transform:translate(-50%,-50%) rotate(-6deg)}to{transform:translate(-50%,-50%) rotate(6deg)}}@keyframes aFlash{50%{opacity:.3}}'
+ +'@keyframes aDrift{to{transform:translate(-30%,-50%)}}@keyframes aSlide{from{opacity:0;transform:translate(-250%,-50%)}to{opacity:1;transform:translate(-50%,-50%)}}@keyframes aFly{from{opacity:0;transform:translate(150%,-250%) scale(.6)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}'
+ +'@keyframes aSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}@keyframes aShake{0%,100%{transform:translate(-50%,-50%)}25%{transform:translate(-54%,-48%)}75%{transform:translate(-46%,-52%)}}'
+ +'@keyframes aJump{0%,100%{transform:translate(-50%,-50%)}40%{transform:translate(80%,-160%)}70%{transform:translate(150%,-30%)}}'
+ +'.tg-cut-cap{min-height:3.2em;margin:0 16px;padding:14px 18px;border-radius:18px;background:rgba(0,0,0,.6);color:#fff;font-weight:800;font-size:1.15rem;text-align:center}'
+ +'.tg-cut-bt{display:flex;justify-content:center;gap:10px;margin:12px 0 6px}.tg-cut-dots{display:flex;justify-content:center;gap:6px;margin-bottom:calc(14px + env(safe-area-inset-bottom,0px))}.tg-cut-dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.4)}.tg-cut-dots i.on{background:#fff;width:22px;border-radius:99px}'
  +'.tg-story{z-index:5}.tg-lore{max-width:460px;line-height:1.55;font-size:1.05rem;opacity:.95}'
  +'.mxtg-stage{position:relative;flex:1;min-height:260px;margin-top:6px;display:flex;align-items:center;justify-content:center;touch-action:none}'
  +'.tg-col{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}.tg-row{display:flex;align-items:center;justify-content:center;gap:28px;width:100%}.tg-row .tg-col{width:auto}'
@@ -319,7 +372,7 @@ css.textContent='.tg-me{position:absolute;left:14px;bottom:calc(30px + env(safe-
  +'.tg-ast{position:absolute;display:flex;flex-direction:column;align-items:center;border:0;background:none;color:#fff;cursor:pointer;font-family:inherit;padding:0}.tg-ast span{font-size:3rem}.tg-ast b{margin-top:-14px;font-size:1.15rem;background:rgba(15,23,42,.85);border:2px solid #93c5fd;border-radius:12px;padding:2px 10px}'
  +'.tg-ast.boom span{transform:scale(1.6);opacity:.3}.tg-ship{position:absolute;bottom:6%;left:50%;transform:translateX(-50%) rotate(-45deg);font-size:2.8rem}';
 D.head.appendChild(css);
-if(W.trAdd)W.trAdd({'Banana Catch':'Attrape-banane','Pizza Maker':'Pizzaïolo','Cash Register':'Caisse','Thermometer':'Thermomètre','Balance Scale':'Balance','Grid Builder':'Bâtisseur','Lava Jump':'Saut de lave','Asteroid Blaster':'Chasse aux astéroïdes',
+if(W.trAdd)W.trAdd({'Banana Catch':'Attrape-banane','Pizza Maker':'Pizzaïolo','Cash Register':'Caisse','Thermometer':'Thermomètre','Balance Scale':'Balance','Grid Builder':'Bâtisseur','Lava Jump':'Saut de lave','Asteroid Blaster':'Chasse aux astéroïdes','Skip':'Passer','Next':'Suivant',
   'Round':'Manche','You won!':'Gagné !','Serve!':'Servir !','slices':'parts','Check':'Vérifier','Build':'Construire','Tap two corners':'Touche deux coins','area':'aire','perimeter':'périmètre','Area':'Aire','and perimeter':'et périmètre',
   'Put toppings on':'Garnis','of the pizza':'de la pizza','This pizza has':'Cette pizza a','slices. Top':'parts. Garnis','of it':'de celle-ci','Top':'Garnis','off':'de réduction','New price?':'Nouveau prix ?','It costs':'Ça coûte','You pay':'Tu paies','Change?':'Monnaie ?',
   'It is':'Il fait','It gets':'Il fait','warmer':'de plus','colder':'de moins','Now?':'Maintenant ?','Day':'Jour','night':'nuit','How many degrees colder is the night?':'De combien de degrés la nuit est-elle plus froide ?',
