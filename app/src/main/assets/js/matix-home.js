@@ -37,14 +37,19 @@ function render(c){
   try{if(W.STATIC&&W.STATIC.some(function(s){return s.kind==='teacher';}))tiles.push(['teacher','🍎','Teacher','Classes and homework']);}catch(e){}
   c.innerHTML='<div class="mh">'
     +'<section class="mh-hero"><div class="mh-hi">'+E(greet||T('Hi!'))+'</div>'
-      +'<h1>'+E(placed?T('Ready for today’s math?'):T('Let’s find your level'))+'</h1>'
+      +'<h1>'+E(T('Learn, play and chat math'))+'</h1>'
       +(placed?'<div class="mh-prog"><div class="mh-bar"><i style="width:'+pct+'%"></i></div><span>'+done+' / '+steps+' '+E(T('steps'))+'</span></div>'
         +'<div class="mh-stats"><span>⭐ <b>'+(S.xp||0)+'</b> '+E(T('points'))+'</span><span>🔥 <b>'+((S.streak&&S.streak.n)||0)+'</b> '+E(T('day streak'))+'</span></div>'
         :'<p>'+E(T('A few quick questions, then your own course with a game for every chapter.'))+'</p>')
       +'<button type="button" class="mh-go" id="mhGo">'+(placed?'🦉 '+E(T('Continue my course')):'🧭 '+E(T('Find my level')))+' →</button></section>'
+    +'<div class="mh-quick">'+[['ai','✨','Ask AI','#8b5cf6'],['chat','🧮','Math Chat','#0ea5e9'],['friends','🤝','Friends','#22c55e'],['points','⭐','Points','#f59e0b']].map(function(q){
+        return '<button type="button" class="mh-q" data-k="'+q[0]+'" style="--qc:'+q[3]+'"><span>'+q[1]+'</span><b>'+E(T(q[2]))+'</b></button>';}).join('')+'</div>'
     +unitsHtml(S)
     +'<h2 class="mh-h">🎮 '+E(T('Chapter games'))+'</h2><div class="mh-row" id="mhGames">'+gamesHtml()+'</div>'
     +'<h2 class="mh-h">🎬 '+E(T('Watch a lesson'))+'</h2><div class="mh-row" id="mhVids">'+vidsHtml()+'</div>'
+    +'<h2 class="mh-h">⭐ '+E(T('Featured'))+' <small>'+E(T('picked by the owner'))+'</small>'+(W.isOwner&&W.isOwner()?' <button type="button" class="mh-add" id="lbFeatAdd">➕</button>':'')+'</h2><div class="lb-feat" id="lbFeat"></div>'
+    +'<h2 class="mh-h">🤝 '+E(T('The club'))+'</h2><div class="mh-club">'+[['discussions','💬','Discussions','Your math chats with the club'],['ideas','💡','Ideas','Suggest what Matix builds next'],['points','🏆','Leaderboard','Earn points, climb the ranks'],['theme','🎨','Theme','Make Matix yours']].map(function(t){
+        return '<button type="button" class="mh-tile" data-k="'+t[0]+'"><span class="mh-ic">'+t[1]+'</span><b>'+E(T(t[2]))+'</b><small>'+E(T(t[3]))+'</small></button>';}).join('')+'</div>'
     +'<div class="mh-tip"><span>💡</span><div><b>'+E(T('Tip of the day'))+'</b><p>'+E(T(TIPS[new Date().getDate()%TIPS.length]))+'</p></div></div>'
     +'<h2 class="mh-h">🧭 '+E(T('Everything else'))+'</h2>'
     +'<div class="mh-tiles">'+tiles.map(function(t){return '<button type="button" class="mh-tile" data-k="'+t[0]+'"><span class="mh-ic">'+t[1]+'</span><b>'+E(T(t[2]))+'</b><small>'+E(T(t[3]))+'</small></button>';}).join('')+'</div>'
@@ -53,6 +58,9 @@ function render(c){
   c.querySelectorAll('[data-vid]').forEach(function(b){b.onclick=function(){try{W.mxCourse.open(b.dataset.vid);}catch(e){}};});
   c.querySelectorAll('[data-unit]').forEach(function(b){b.onclick=function(){W.openTab({kind:'learn'});};});
   D.getElementById('mhGo').onclick=function(){W.openTab({kind:'learn'});};
+  try{W.lbPaintFeatured();}catch(e){}
+  if(D.getElementById('lbFeatAdd'))D.getElementById('lbFeatAdd').onclick=function(){try{W.lbFeatModal();}catch(e){}};
+  c.querySelectorAll('.mh-q').forEach(function(b){b.onclick=function(){W.openTab({kind:b.dataset.k});};});
   c.querySelectorAll('.mh-tile').forEach(function(b){b.onclick=function(){W.openTab({kind:b.dataset.k});};});
 }
 W.renderHome=render;
@@ -69,7 +77,10 @@ css.textContent='.mh{max-width:760px;margin:0 auto;padding:16px 16px 120px}'
  +'.mh-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;border-radius:22px;border:1px solid var(--border,rgba(0,0,0,.08));background:var(--card,#fff);color:var(--text,inherit);font:inherit;text-align:left;cursor:pointer;transition:transform .18s cubic-bezier(.3,1.4,.5,1),box-shadow .2s}'
  +'.mh-tile:hover{transform:translateY(-3px);box-shadow:0 12px 24px -14px rgba(0,0,0,.35)}.mh-tile:active{transform:scale(.97)}'
  +'.mh-ic{font-size:2rem}.mh-tile small{opacity:.65}.mh-foot{text-align:center;opacity:.6;margin-top:22px}';
-css.textContent+='.mh-h{margin:26px 4px 10px;font-size:1.2rem}'
+css.textContent+='.mh-h{margin:26px 4px 10px;font-size:1.2rem;display:flex;align-items:center;gap:8px}.mh-h small{font-size:.8rem;opacity:.6;font-weight:600}.mh-add{margin-left:auto;border:0;background:var(--card,#fff);border-radius:999px;width:36px;height:36px;cursor:pointer}'
+ +'.mh-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}.mh-q{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border:0;border-radius:20px;background:var(--card,#fff);color:var(--text,inherit);font:inherit;cursor:pointer;box-shadow:inset 0 0 0 2px var(--qc);transition:transform .18s cubic-bezier(.3,1.4,.5,1)}'
+ +'.mh-q span{width:48px;height:48px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:1.6rem;background:var(--qc)}.mh-q b{font-size:.85rem;text-align:center}.mh-q:hover{transform:translateY(-3px)}'
+ +'.mh-club{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}'
  +'.mh-units{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}'
  +'.mh-unit{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;border:0;border-radius:22px;color:#fff;font:inherit;text-align:left;cursor:pointer;background:var(--uc);box-shadow:0 10px 22px -14px var(--uc);transition:transform .18s cubic-bezier(.3,1.4,.5,1)}'
  +'.mh-unit:hover{transform:translateY(-3px)}.mh-uic{font-size:1.8rem}.mh-unit small{opacity:.85}.mh-ubar{width:100%;height:8px;border-radius:99px;background:rgba(255,255,255,.3);overflow:hidden;margin-top:6px}.mh-ubar i{display:block;height:100%;background:#fff}'
@@ -92,5 +103,5 @@ D.head.appendChild(css);
 if(W.trAdd)W.trAdd({'Ready for today’s math?':'Prêt pour les maths du jour ?','Let’s find your level':'Trouvons ton niveau','steps':'étapes','day streak':'jours de suite',
   'A few quick questions, then your own course with a game for every chapter.':'Quelques questions rapides, puis ton propre parcours avec un jeu pour chaque chapitre.',
   'Continue my course':'Continuer mon parcours','Your course':'Ton parcours','Step-by-step help':'Aide étape par étape','Talk with friends':'Parle avec tes amis',
-  'Add and see friends':'Ajoute et vois tes amis','News and replies':'Nouvelles et réponses','Profile and settings':'Profil et réglages','Classes and homework':'Classes et devoirs','Chapter games':'Jeux des chapitres','Watch a lesson':'Regarde une leçon','Tip of the day':'Astuce du jour','Everything else':'Tout le reste','Your units':'Tes unités'});
+  'Add and see friends':'Ajoute et vois tes amis','News and replies':'Nouvelles et réponses','Profile and settings':'Profil et réglages','Classes and homework':'Classes et devoirs','Chapter games':'Jeux des chapitres','Watch a lesson':'Regarde une leçon','Tip of the day':'Astuce du jour','Everything else':'Tout le reste','Your units':'Tes unités','Learn, play and chat math':'Apprends, joue et parle maths','Ask AI':'Demande à l’IA','Points':'Points','Featured':'À la une','picked by the owner':'choisi par le propriétaire','The club':'Le club','Discussions':'Discussions','Your math chats with the club':'Tes discussions maths avec le club','Ideas':'Idées','Suggest what Matix builds next':'Propose la suite de Matix','Leaderboard':'Classement','Earn points, climb the ranks':'Gagne des points, monte au classement','Theme':'Thème','Make Matix yours':'Personnalise Matix'});
 })();
