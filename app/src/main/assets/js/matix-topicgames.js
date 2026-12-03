@@ -323,7 +323,7 @@ var stop0=W.mxRunner.stop;W.mxRunner.stop=function(){close();stop0();};
 W.mxRunner.games=GAMES;
 
 var css=D.createElement('style');
-css.textContent='.tg-me{position:absolute;left:14px;bottom:calc(30px + env(safe-area-inset-bottom,0px));z-index:3;width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2.4rem;background:#fff center/cover no-repeat;box-shadow:0 6px 16px rgba(0,0,0,.35);transition:left .35s cubic-bezier(.3,1.4,.5,1),top .35s cubic-bezier(.3,1.4,.5,1)}'
+css.textContent='.tg-me{position:absolute;left:14px;bottom:calc(30px + env(safe-area-inset-bottom,0px));z-index:3;width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2.4rem;background:#fff center/cover no-repeat;box-shadow:0 6px 16px rgba(0,0,0,.35);transition:left .35s cubic-bezier(.3,1.4,.5,1),top .35s cubic-bezier(.3,1.4,.5,1)}'
  +'.tg-me.hop{animation:tgHop .5s ease}.tg-me.oops{animation:tgOops .5s ease}.tg-me.jumped{transform:translate(-50%,0)}.tg-me.sink{transition:top .6s ease-in;top:110%!important;opacity:.4}'
  +'@keyframes tgHop{40%{transform:translateY(-40px) scale(1.1)}}@keyframes tgOops{20%,60%{transform:translateX(-10px) rotate(-8deg)}40%,80%{transform:translateX(10px) rotate(8deg)}}'
  +'.tg-cut{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;background:linear-gradient(180deg,var(--sky1),var(--sky2) 70%,var(--ground) 70%)}'
