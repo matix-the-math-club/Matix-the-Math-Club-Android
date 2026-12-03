@@ -16527,7 +16527,7 @@ var MXML5=(function(){
       next:function(i,hist,seen){return MX.makeFresh(n.topic,i<3?Math.max(1,L-1):L,seen);},
       onDone:function(res){
         var pass=res.right>=6,S=ML.S;
-        if(pass){recordRun(n,res);S.levels[n.topic]=Math.max(S.levels[n.topic]||0,L);badgeGive('first');save();}
+        if(pass){recordRun(n,res);S.levels[n.topic]=Math.max(S.levels[n.topic]||0,L);badgeGive('first');save();setTimeout(function(){try{window.mxChest&&window.mxChest('chapter');}catch(e){}},900);}
         var nx=nextNode();
         show('<div class="mlv-card mlv-result">'+(pass?starsHtml(res.right===8?3:res.right===7?2:1):'<div class="mlv-big">💪</div>')
           +'<h2>'+(pass?tr('Chapter done!')+' 🎉':tr('Almost! You need 6 of 8.'))+'</h2>'

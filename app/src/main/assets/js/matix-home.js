@@ -65,35 +65,62 @@ function render(c){
 }
 W.renderHome=render;
 
-/* ---------- 🎮 game avatar: picked in My User, used in every game ---------- */
-var AVS=['🦉','🐱','🐶','🦊','🐼','🐸','🦄','🐯','🐧','🤖','👾','🚀'];
-var AV={e:null,img:null,choice:null};
+/* ---------- 🎮 avatar builder: you build your avatar in My User; Math Learn chests unlock new parts ---------- */
+var PARTS={
+  bg:['#f97316','#8b5cf6','#22c55e','#0ea5e9','#ec4899','#facc15','#ef4444','#14b8a6','#1e293b','#a3e635'],
+  face:['🦉','🐱','🐶','🦊','🐼','🐸','🦄','🐯','🐧','🤖','👾','🐲','🦁','🐨','🐵','👽'],
+  hat:['','🎩','👑','🧢','🎓','⛑️','🪖','🎀','🌸','🔥','⭐','🪄'],
+  acc:['','🕶️','🎧','⚽','🍕','🚀','📐','🏆','💎','🌈','⚡','🎮']};
+var START={bg:[0,1,2,3],face:[0,1,2],hat:[0],acc:[0]};
+var AV={b:{bg:0,face:0,hat:0,acc:0},own:null};
+function ownedDefault(){return JSON.parse(JSON.stringify(START));}
 function loadAv(){
   if(!W.ME||typeof W.fbGet!=='function')return;
-  W.fbGet('/profiles/'+encodeURIComponent(W.ME)).then(function(pr){
-    pr=pr||{};AV.choice=pr.gameAvatar||null;
-    var img='';try{img=W.profileImg(pr);}catch(e){}
-    AV.img=(AV.choice==='photo'&&img)?img:null;
-    AV.e=AV.choice&&AV.choice!=='photo'?AV.choice:(img?null:(pr.emoji||'🦉'));
-    if(!AV.choice&&img)AV.img=img;
+  W.fbGet('/profiles/'+encodeURIComponent(W.ME)).then(function(pr){pr=pr||{};
+    if(pr.avatarBuild)AV.b=pr.avatarBuild;AV.own=pr.avatarItems||ownedDefault();
+    var c=D.getElementById('content');if(c&&c.querySelector('#mhAvp')){c.querySelector('#mhAvp').remove();addPicker(c);}
   });
 }
-W.mxGameAvatar=function(){return {e:AV.e||'🦉',img:AV.img};};
+function avHtml(b,size){b=b||AV.b;size=size||64;
+  return '<span class="mh-av" style="width:'+size+'px;height:'+size+'px;background:'+PARTS.bg[b.bg]+';font-size:'+(size*0.55)+'px">'+PARTS.face[b.face]
+    +(PARTS.hat[b.hat]?'<i class="h">'+PARTS.hat[b.hat]+'</i>':'')+(PARTS.acc[b.acc]?'<i class="a">'+PARTS.acc[b.acc]+'</i>':'')+'</span>';}
+W.mxAvatarHtml=avHtml;
+W.mxGameAvatar=function(){return {html:avHtml(AV.b,64),e:PARTS.face[AV.b.face]};};
+function save(){try{W.fbPatch('/profiles/'+encodeURIComponent(W.ME),{avatarBuild:AV.b,avatarItems:AV.own});}catch(e){}}
 var lastU=null;setInterval(function(){if(W.ME!==lastU){lastU=W.ME;loadAv();}},2000);
+var CAT=[['bg','🎨','Color'],['face','😀','Face'],['hat','🎩','Hat'],['acc','🕶️','Extra']],cur='face';
 function pickerHtml(){
-  return '<div class="mh-avp" id="mhAvp"><h3>🎮 '+E(T('Game avatar'))+'</h3><p>'+E(T('This is you in every Matix game.'))+'</p><div class="mh-avs">'
-    +'<button type="button" data-av="photo" class="'+(AV.choice==='photo'?'on':'')+'">🖼️<small>'+E(T('My picture'))+'</small></button>'
-    +AVS.map(function(a){return '<button type="button" data-av="'+a+'" class="'+(AV.choice===a?'on':'')+'">'+a+'</button>';}).join('')+'</div></div>';
+  var own=AV.own||ownedDefault();
+  return '<div class="mh-avp" id="mhAvp"><div class="mh-avtop">'+avHtml(AV.b,96)+'<div><h3>🎮 '+E(T('Your avatar'))+'</h3><p>'+E(T('You in every Matix game. Win 🎁 chests in Math Learn to unlock more.'))+'</p></div></div>'
+    +'<div class="mh-cats">'+CAT.map(function(c){return '<button type="button" data-cat="'+c[0]+'" class="'+(c[0]===cur?'on':'')+'">'+c[1]+' '+E(T(c[2]))+'</button>';}).join('')+'</div>'
+    +'<div class="mh-avs">'+PARTS[cur].map(function(v,i){var have=own[cur].indexOf(i)>-1;
+      return '<button type="button" data-i="'+i+'" class="'+(AV.b[cur]===i?'on':'')+(have?'':' lock')+'"'+(cur==='bg'?' style="background:'+v+'"':'')+'>'+(have?(cur==='bg'?'':(v||'∅')):'🔒')+'</button>';}).join('')+'</div></div>';
 }
 function addPicker(c){
   if(!c||c.querySelector('#mhAvp'))return;
   var d=D.createElement('div');d.innerHTML=pickerHtml();var box=d.firstChild;c.insertBefore(box,c.firstChild);
-  box.querySelectorAll('[data-av]').forEach(function(b){b.onclick=function(){
-    var v=b.dataset.av;AV.choice=v;box.querySelectorAll('[data-av]').forEach(function(x){x.classList.toggle('on',x===b);});
-    try{W.fbPatch('/profiles/'+encodeURIComponent(W.ME),{gameAvatar:v});}catch(e){}
-    loadAv();try{W.toast('🎮 '+T('Game avatar saved'));}catch(e){}
-  };});
+  box.querySelectorAll('[data-cat]').forEach(function(b){b.onclick=function(){cur=b.dataset.cat;box.remove();addPicker(c);};});
+  box.querySelectorAll('[data-i]').forEach(function(b){b.onclick=function(){
+    if(b.classList.contains('lock')){try{W.toast('🔒 '+T('Win a chest in Math Learn to unlock this'));}catch(e){}return;}
+    AV.b[cur]=+b.dataset.i;save();box.remove();addPicker(c);};});
 }
+/* 🎁 a chest: unlocks one new part (called by Math Learn when you pass a chapter or unit test) */
+W.mxChest=function(why){
+  if(!W.ME)return;var own=AV.own||(AV.own=ownedDefault()),locked=[];
+  Object.keys(PARTS).forEach(function(k){PARTS[k].forEach(function(v,i){if(own[k].indexOf(i)<0)locked.push([k,i]);});});
+  var ov=D.createElement('div');ov.className='mh-chest';
+  if(!locked.length){ov.innerHTML='<div class="mh-chbox"><div class="mh-chi">🎁</div><h2>'+E(T('You have everything!'))+'</h2><button type="button" class="mh-go">OK</button></div>';}
+  else{var it=locked[Math.floor(Math.random()*locked.length)];own[it[0]].push(it[1]);save();
+    var prev=JSON.parse(JSON.stringify(AV.b));prev[it[0]]=it[1];
+    ov.innerHTML='<div class="mh-chbox"><div class="mh-chi shake">🎁</div><h2>'+E(T('Chest!'))+'</h2><div class="mh-reveal" hidden>'+avHtml(prev,110)+'<p>'+E(T('New'))+' '+E(T(CAT.filter(function(c){return c[0]===it[0];})[0][2]))+(it[0]==='bg'?'':' '+PARTS[it[0]][it[1]])+'</p></div>'
+      +'<button type="button" class="mh-go" id="mhOpen">'+E(T('Open'))+'</button></div>';}
+  D.body.appendChild(ov);
+  var o=ov.querySelector('#mhOpen'),done=function(){ov.remove();};
+  if(o)o.onclick=function(){ov.querySelector('.mh-chi').textContent='✨';ov.querySelector('.mh-reveal').hidden=false;try{W.lxConfetti();}catch(e){}
+    o.textContent=T('Wear it');o.onclick=function(){AV.b[it[0]]=it[1];save();done();};
+    var k=D.createElement('button');k.type='button';k.className='mh-later';k.textContent=T('Keep for later');k.onclick=done;o.parentNode.appendChild(k);};
+  else ov.querySelector('.mh-go').onclick=done;
+};
 var rc=W.renderContent;
 if(typeof rc==='function'){W.renderContent=function(){var r=rc.apply(this,arguments);var t=null;try{t=W.activeTab();}catch(e){}
   if(t&&t.kind==='myuser'&&W.ME)setTimeout(function(){addPicker(D.getElementById('content'));},50);return r;};}
@@ -110,7 +137,12 @@ css.textContent='.mh{max-width:760px;margin:0 auto;padding:16px 16px 120px}'
  +'.mh-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;border-radius:22px;border:1px solid var(--border,rgba(0,0,0,.08));background:var(--card,#fff);color:var(--text,inherit);font:inherit;text-align:left;cursor:pointer;transition:transform .18s cubic-bezier(.3,1.4,.5,1),box-shadow .2s}'
  +'.mh-tile:hover{transform:translateY(-3px);box-shadow:0 12px 24px -14px rgba(0,0,0,.35)}.mh-tile:active{transform:scale(.97)}'
  +'.mh-ic{font-size:2rem}.mh-tile small{opacity:.65}.mh-foot{text-align:center;opacity:.6;margin-top:22px}';
-css.textContent+='.mh-avp{margin:0 0 16px;padding:18px;border-radius:22px;background:linear-gradient(135deg,rgba(139,92,246,.16),rgba(236,72,153,.14))}.mh-avp h3{margin:0}.mh-avp p{margin:4px 0 12px;opacity:.75}'
+css.textContent+='.mh-av{position:relative;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex:none;box-shadow:inset 0 -6px 0 rgba(0,0,0,.15)}.mh-av i{position:absolute;font-style:normal;font-size:.55em}.mh-av i.h{top:-.35em;left:50%;transform:translateX(-50%)}.mh-av i.a{right:-.15em;bottom:-.1em}'
+ +'.mh-avtop{display:flex;gap:16px;align-items:center;margin-bottom:12px}.mh-cats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.mh-cats button{border:0;border-radius:999px;padding:8px 14px;background:var(--card,#fff);font:inherit;font-weight:800;cursor:pointer}.mh-cats button.on{background:#8b5cf6;color:#fff}'
+ +'.mh-avs button.lock{opacity:.45}'
+ +'.mh-chest{position:fixed;inset:0;z-index:100005;display:flex;align-items:center;justify-content:center;background:rgba(10,8,30,.7);padding:16px}.mh-chbox{width:min(380px,100%);padding:26px;border-radius:28px;text-align:center;background:linear-gradient(160deg,#fde68a,#f97316);color:#3b1a00}'
+ +'.mh-chi{font-size:5rem}.mh-chi.shake{animation:tgOops .8s ease infinite}.mh-reveal{display:flex;flex-direction:column;align-items:center;gap:8px;margin:8px 0}.mh-later{display:block;margin:10px auto 0;border:0;background:none;font:inherit;font-weight:800;cursor:pointer;color:#3b1a00}'
+ +'.mh-avp{margin:0 0 16px;padding:18px;border-radius:22px;background:linear-gradient(135deg,rgba(139,92,246,.16),rgba(236,72,153,.14))}.mh-avp h3{margin:0}.mh-avp p{margin:4px 0 12px;opacity:.75}'
  +'.mh-avs{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}.mh-avs button{height:64px;border-radius:18px;border:2px solid transparent;background:var(--card,#fff);font-size:1.8rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .15s}'
  +'.mh-avs button small{font-size:.6rem;font-weight:800}.mh-avs button.on{border-color:#8b5cf6;transform:scale(1.06)}'
  /* Math Learn: the "Find your level" screen, modern */
@@ -143,5 +175,5 @@ D.head.appendChild(css);
 if(W.trAdd)W.trAdd({'Ready for today’s math?':'Prêt pour les maths du jour ?','Let’s find your level':'Trouvons ton niveau','steps':'étapes','day streak':'jours de suite',
   'A few quick questions, then your own course with a game for every chapter.':'Quelques questions rapides, puis ton propre parcours avec un jeu pour chaque chapitre.',
   'Continue my course':'Continuer mon parcours','Your course':'Ton parcours','Step-by-step help':'Aide étape par étape','Talk with friends':'Parle avec tes amis',
-  'Add and see friends':'Ajoute et vois tes amis','News and replies':'Nouvelles et réponses','Profile and settings':'Profil et réglages','Classes and homework':'Classes et devoirs','Chapter games':'Jeux des chapitres','Watch a lesson':'Regarde une leçon','Tip of the day':'Astuce du jour','Everything else':'Tout le reste','Your units':'Tes unités','Game avatar':'Avatar de jeu','This is you in every Matix game.':'C’est toi dans tous les jeux Matix.','My picture':'Ma photo','Game avatar saved':'Avatar de jeu enregistré','Learn, play and chat math':'Apprends, joue et parle maths','Ask AI':'Demande à l’IA','Points':'Points','Featured':'À la une','picked by the owner':'choisi par le propriétaire','The club':'Le club','Discussions':'Discussions','Your math chats with the club':'Tes discussions maths avec le club','Ideas':'Idées','Suggest what Matix builds next':'Propose la suite de Matix','Leaderboard':'Classement','Earn points, climb the ranks':'Gagne des points, monte au classement','Theme':'Thème','Make Matix yours':'Personnalise Matix'});
+  'Add and see friends':'Ajoute et vois tes amis','News and replies':'Nouvelles et réponses','Profile and settings':'Profil et réglages','Classes and homework':'Classes et devoirs','Chapter games':'Jeux des chapitres','Watch a lesson':'Regarde une leçon','Tip of the day':'Astuce du jour','Everything else':'Tout le reste','Your units':'Tes unités','Game avatar':'Avatar de jeu','This is you in every Matix game.':'C’est toi dans tous les jeux Matix.','My picture':'Ma photo','Your avatar':'Ton avatar','You in every Matix game. Win 🎁 chests in Math Learn to unlock more.':'Toi dans tous les jeux Matix. Gagne des 🎁 coffres dans Math Learn pour en débloquer plus.','Color':'Couleur','Face':'Visage','Hat':'Chapeau','Extra':'Extra','Win a chest in Math Learn to unlock this':'Gagne un coffre dans Math Learn pour débloquer ça','Chest!':'Coffre !','Open':'Ouvrir','Wear it':'Le porter','Keep for later':'Garder pour plus tard','New':'Nouveau','You have everything!':'Tu as tout !','Learn, play and chat math':'Apprends, joue et parle maths','Ask AI':'Demande à l’IA','Points':'Points','Featured':'À la une','picked by the owner':'choisi par le propriétaire','The club':'Le club','Discussions':'Discussions','Your math chats with the club':'Tes discussions maths avec le club','Ideas':'Idées','Suggest what Matix builds next':'Propose la suite de Matix','Leaderboard':'Classement','Earn points, climb the ranks':'Gagne des points, monte au classement','Theme':'Thème','Make Matix yours':'Personnalise Matix'});
 })();

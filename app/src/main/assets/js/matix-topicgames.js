@@ -84,7 +84,7 @@ function frame(opt,topic,game,help){
   paint();
   /* the player's own avatar (from My User), reacting to every answer */
   G.me=D.createElement('div');G.me.className='tg-me';var av=W.mxGameAvatar?W.mxGameAvatar():{e:'🦉'};
-  if(av.img)G.me.style.backgroundImage='url('+av.img+')';else G.me.textContent=av.e||'🦉';
+  if(av.html){G.me.innerHTML=av.html;G.me.style.background='none';G.me.style.boxShadow='none';}else if(av.img)G.me.style.backgroundImage='url('+av.img+')';else G.me.textContent=av.e||'🦉';
   ov.appendChild(G.me);
   var lore=LORE[game.id];
   if(lore){
