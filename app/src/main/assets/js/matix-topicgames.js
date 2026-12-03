@@ -42,6 +42,7 @@ function frame(opt,topic,game,help){
     +'<div class="mxrn-hp" id="tgHp"></div><div class="mxrn-sc">⭐ <b id="tgSc">0</b></div></div>'
     +'<div class="mxrn-q" id="tgQ" aria-live="polite"></div><div class="mxtg-stage" id="tgStage"></div>'
     +'<div class="mxrn-help">'+E(T(help))+'</div><div class="mxrn-msg" id="tgMsg" hidden></div>';
+  if(ART[game.id]){ov.style.background='linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.45)),url(arcade/img/'+ART[game.id]+') center/cover';ov.dataset.art=ART[game.id];}
   D.body.appendChild(ov);D.body.classList.add('mxrn-on');ov.tabIndex=-1;try{ov.focus();}catch(e){}
   var G={ov:ov,stage:ov.querySelector('#tgStage'),round:0,hearts:HEARTS,score:0,right:0,busy:false,timers:[],raf:0,done:false,onDone:opt.onDone,L:Math.max(1,Math.min(3,opt.L||1)),topic:topic};
   CUR=G;
@@ -296,13 +297,15 @@ var SCENES={
 function playScenes(G,id,lore,done){
   var sc=SCENES[id]||[[lore[1],[]]],k=0,box=D.createElement('div');box.className='tg-cut';
   box.innerHTML='<div class="tg-cut-stage" id="tgCut"></div><div class="tg-cut-cap" id="tgCap"></div><div class="tg-cut-bt"><button type="button" class="mxrn-b" id="tgSkip">'+E(T('Skip'))+'</button><button type="button" class="mxrn-b pri" id="tgNext">'+E(T('Next'))+' ▶</button></div><div class="tg-cut-dots" id="tgDots"></div>';
+  if(G.ov.dataset.art)box.style.background='linear-gradient(rgba(0,0,0,.1),rgba(0,0,0,.35)),url(arcade/img/'+G.ov.dataset.art+') center/cover';
   G.ov.appendChild(box);var tm=0;
   function end(){clearTimeout(tm);box.remove();done();}
   function show(){
     if(k>=sc.length)return end();
     var av=W.mxGameAvatar?W.mxGameAvatar():{e:'🦉'};
     G.$('tgCut').innerHTML=sc[k][1].map(function(a){var em=a[0]==='@'?(av.html||av.e):a[0];
-      return '<span class="tg-act a-'+a[3]+'" style="left:'+a[1]+'%;top:'+a[2]+'%;font-size:'+a[4]+'rem;animation-delay:'+a[5]+'s">'+em+'</span>';}).join('');
+      var sz=a[4];if(PIC[em]){em='<img alt="" src="arcade/img/'+PIC[em]+'" style="width:1em;height:1em;object-fit:contain">';sz*=1.8;}
+      return '<span class="tg-act a-'+a[3]+'" style="left:'+a[1]+'%;top:'+a[2]+'%;font-size:'+sz+'rem;animation-delay:'+a[5]+'s">'+em+'</span>';}).join('');
     var cap=G.$('tgCap'),txt=T(sc[k][0]),n=0;cap.textContent='';
     (function type(){if(n<=txt.length){cap.textContent=txt.slice(0,n++);tm=setTimeout(type,28);}})();
     G.$('tgDots').innerHTML=sc.map(function(_,i){return '<i class="'+(i===k?'on':'')+'"></i>';}).join('');
@@ -311,6 +314,10 @@ function playScenes(G,id,lore,done){
   G.$('tgNext').onclick=function(){k++;show();};G.$('tgSkip').onclick=end;
   show();
 }
+/* real game art instead of emojis in the cutscenes, and a picture background for every world */
+var PIC={'🐒':'sp_jungle.png','🧺':'basket.png','🍌':'fruit_lemon.png','🍕':'pizza.png','💰':'coin.png','🛒':'fruit_watermelon.png','🐧':'sp_arctic.png','🏰':'castle.png','🔒':'gate.png',
+  '🏗️':'sp_robot.png','🌋':'sp_volcano.png','🪨':'stone.png','☄️':'asteroid0.png','🚀':'ship.png','🛰️':'ship.png','🌴':'sp_jungle.png','⭐':'star.png','🔥':'bolt.png','💥':'bomb.png'};
+var ART={catch:'bg_jungle_s.jpg',pizza:'bg_table.jpg',till:'bg_market.jpg',thermo:'bg_arctic_s.jpg',scale:'bg_haunted_s.jpg',grid:'bg_road.jpg',lava:'bg_volcano_s.jpg',space:'bg_space.jpg'};
 var GAMES={arith:CATCH,frac:PIZZA,dec:TILL,neg:THERMO,alg:SCALE,geo:GRID,pow:LAVA,stat:SPACE};
 function start(opt){
   opt=opt||{};
