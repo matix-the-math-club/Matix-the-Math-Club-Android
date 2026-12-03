@@ -1642,7 +1642,8 @@ body.reduce-motion #mxBootBar{animation:none;width:100%}
 #gate.lg-snap::-webkit-scrollbar{width:0;height:0}
 #gate.lg-snap{scrollbar-width:none}
 
-#gate #gateWelcome{display:block;position:relative;min-height:100%;padding:0}
+#gate #gateWelcome{display:none!important}
+.lb-cta{display:flex;justify-content:center;margin:18px 0 6px}.lb-course{min-height:64px;padding:0 34px;border:0;border-radius:999px;background:linear-gradient(135deg,#f97316,#ec4899);color:#fff;font:inherit;font-size:1.25rem;font-weight:900;cursor:pointer;box-shadow:0 8px 24px -8px rgba(249,115,22,.7)}.lb-course:hover{transform:translateY(-2px)}#gBackWelcome{display:none!important}
 #gate #gateWelcome .gate-welcome-inner{display:block;width:100%;max-width:none;
   margin:0;padding:0;text-align:center}
 /* the old blanket stagger would animate whole sections — handled per-section now */
@@ -9453,13 +9454,9 @@ function renderHome(c){
        +'<div class="lb-word">MATIX</div>'
        +'<div class="lb-greet">'+esc(typeof lbGreeting==='function'?lbGreeting():'')+'</div>'
        +'<div class="lb-sub">'+esc(tr('Your math.'))+' <em>'+esc(tr('Free learning platform.'))+'</em></div>'
-       +'<div class="lb-tag">'+esc(tr('Learn anything in math — explained for beginners, checked from trusted sources, with exercises.'))+'</div>'
-       +'<div class="lb-ask"><div class="lb-ask-ring"></div><div class="lb-ask-in">'
-         +'<span class="ic">\uD83E\uDDE0</span>'
-         +'<input id="lbAsk" placeholder="'+esc(tr('What do you want to learn today?'))+'" autocomplete="off">'
-         +'<button class="go" id="lbAskGo">'+esc(tr('Learn it'))+' \u2192</button>'
-       +'</div></div>'
-       +'<div class="lb-chips" id="lbChips"></div>'
+       +'<div class="lb-tag">'+esc(tr('Your math course: units, chapters and small lessons, with a game for every chapter.'))+'</div>'
+       +(function(){var placed=false;try{var st=JSON.parse(lsGet('mx_ml5_'+(window.ME||'guest'))||'null');placed=!!(st&&st.placed);}catch(e){}
+         return '<div class="lb-cta"><button type="button" class="lb-course" id="lbCourse">'+(placed?'\uD83E\uDD89 '+esc(tr('Open my course')):'\uD83E\uDDED '+esc(tr('Find my level')))+' \u2192</button></div>';})()
      +'</div>'
      +'<div class="lb-secwrap">'
        +'<div class="lb-sechead"><h2>'+esc(tr('Featured'))+'</h2><span>'+esc(tr('picked by the owner'))+'</span>'
@@ -9471,17 +9468,8 @@ function renderHome(c){
        +'<div class="lb-foot">'+esc(tr('Made with'))+' \u2764\uFE0F '+esc(tr('by'))+' <b>Matix the Math Club</b> — '+esc(tr('free, forever.'))+'</div>'
      +'</div>'
    +'</div>';
-  /* hero ask → straight into Math Learn */
-  var ask=$('lbAsk');
-  function go(){var v=ask.value.trim();if(!v)return;LX_PENDING_TOPIC=v;openTab({kind:'learn'});}
-  $('lbAskGo').onclick=go;
-  ask.addEventListener('keydown',function(e){if(e.key==='Enter')go();});
-  var chips=$('lbChips');
-  suggestions.forEach(function(s){
-    var b=el('button','lb-chip',esc(tr(s)));
-    b.onclick=function(){LX_PENDING_TOPIC=s;openTab({kind:'learn'});};
-    chips.appendChild(b);
-  });
+  /* 1.2.2: one big button into the course (Find my level first if not placed yet) */
+  $('lbCourse').onclick=function(){openTab({kind:'learn'});};
   lbPaintFeatured();
   lbPaintGrid();
   if(isOwner()&&$('lbFeatAdd'))$('lbFeatAdd').onclick=lbFeatModal;
@@ -14025,7 +14013,9 @@ window.mxOpenInside=openInside;
 window.mxCloseInside=closeInside;
 
 /* ---------------------------- screen switching ---------------------------- */
-function showGateWelcome(){
+/* 1.2.2: no welcome page before sign in any more: the app opens straight on the sign-in card */
+function showGateWelcome(){ return showGateAuth(); }
+function showGateWelcomeOld(){
   var g=$id('gate'), w=$id('gateWelcome'), a=$id('gateAuth');
   if(g){ g.style.display='block'; g.classList.add('lg-snap'); }
   if(a) a.style.display='none';
