@@ -13,13 +13,13 @@ android {
         minSdk = 26
         targetSdk = 37 // Retained as explicitly requested; raise for a new Play submission.
         // Two Play builds from the same code:
-        //   production (default)          -> versionCode 29, "1.2.2"
-        //   open testing  -PmatixTrack=beta -> versionCode 30, "1.2.2-beta"
+        //   production (default)          -> versionCode 31, "1.3.0"
+        //   open testing  -PmatixTrack=beta -> versionCode 32, "1.3.0-beta"
         // The beta needs the higher code so open testers get it instead of the production build.
         val matixTrack = (project.findProperty("matixTrack") as String?) ?: "production"
-        val baseCode = 29
+        val baseCode = 31
         versionCode = if (matixTrack == "beta") baseCode + 1 else baseCode
-        versionName = if (matixTrack == "beta") "1.2.2-beta" else "1.2.2"
+        versionName = if (matixTrack == "beta") "1.3.0-beta" else "1.3.0"
         buildConfigField("String", "MATIX_TRACK", "\"$matixTrack\"")
     }
 

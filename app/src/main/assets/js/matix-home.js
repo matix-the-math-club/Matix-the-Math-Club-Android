@@ -24,10 +24,12 @@ function lockedHtml(ic,title){
   return '<h2 class="mh-h">'+ic+' '+E(T(title))+'</h2><div class="mh-lock"><span>🔒</span><div><b>'+E(T('Find your level first'))+'</b><p>'+E(T('Take the quick level check in Math Learn to unlock this.'))+'</p></div><button type="button" class="mh-go" data-findlevel>🧭 '+E(T('Find my level'))+'</button></div>';
 }
 function gamesHtml(){
-  var G=(W.mxRunner&&W.mxRunner.games)||{},order=['arith','frac','dec','neg','ops','alg','geo','pow','stat'];
-  return order.map(function(k){var g=G[k]||{icon:'🎮',name:'Path Runner'},th=(W.mxRunner&&W.mxRunner.themes[k])||{sky:['#333','#555']};
-    return '<button type="button" class="mh-game" data-game="'+k+'" style="background:linear-gradient(160deg,'+th.sky[0]+','+th.sky[1]+')"><span>'+g.icon+'</span><b>'+E(T(g.name))+'</b></button>';}).join('');
+  /* 1.3.0: every story game, the chapter games first */
+  var list=(W.mxRunner&&W.mxRunner.list)||[];
+  return list.map(function(g){var th=(W.mxRunner.themes[g.topic])||{sky:['#333','#555']};
+    return '<button type="button" class="mh-game" data-play="'+E(g.id)+'" data-topic="'+E(g.topic)+'" style="background:linear-gradient(160deg,'+th.sky[0]+','+th.sky[1]+')"><span>'+g.icon+'</span><b>'+E(T(g.name))+'</b></button>';}).join('');
 }
+function topicLevel(t){var S=course();var v=(S.levels||{})[t];return Math.max(1,Math.min(3,v||1));}
 function vidsHtml(){
   var L=(W.mxCourse&&W.mxCourse.data&&W.mxCourse.data.lessons)||[],pick=[],n=L.length;if(!n)return '';
   var start=new Date().getDate()*7%n;for(var i=0;i<10;i++)pick.push(L[(start+i*11)%n]);
@@ -49,7 +51,7 @@ function render(c){
     +'<div class="mh-quick">'+[['ai','✨','Ask AI','#8b5cf6'],['chat','🧮','Math Chat','#0ea5e9'],['friends','🤝','Friends','#22c55e'],['points','⭐','Points','#f59e0b']].map(function(q){
         return '<button type="button" class="mh-q" data-k="'+q[0]+'" style="--qc:'+q[3]+'"><span>'+q[1]+'</span><b>'+E(T(q[2]))+'</b></button>';}).join('')+'</div>'
     +(placed?unitsHtml(S):lockedHtml('📚','Your units'))
-    +(placed?'<h2 class="mh-h">🎮 '+E(T('Chapter games'))+'</h2><div class="mh-row" id="mhGames">'+gamesHtml()+'</div>':lockedHtml('🎮','Chapter games'))
+    +(placed?'<h2 class="mh-h">🎮 '+E(T('Games'))+'</h2><div class="mh-row" id="mhGames">'+gamesHtml()+'</div>':lockedHtml('🎮','Chapter games'))
     +'<h2 class="mh-h">🎬 '+E(T('Watch a lesson'))+'</h2><div class="mh-row" id="mhVids">'+vidsHtml()+'</div>'
     +'<h2 class="mh-h">⭐ '+E(T('Featured'))+' <small>'+E(T('picked by the owner'))+'</small>'+(W.isOwner&&W.isOwner()?' <button type="button" class="mh-add" id="lbFeatAdd">➕</button>':'')+'</h2><div class="lb-feat" id="lbFeat"></div>'
     +'<h2 class="mh-h">🤝 '+E(T('The club'))+'</h2><div class="mh-club">'+[['discussions','💬','Discussions','Your math chats with the club'],['ideas','💡','Ideas','Suggest what Matix builds next'],['points','🏆','Leaderboard','Earn points, climb the ranks'],['theme','🎨','Theme','Make Matix yours']].map(function(t){
@@ -58,7 +60,7 @@ function render(c){
     +'<h2 class="mh-h">🧭 '+E(T('Everything else'))+'</h2>'
     +'<div class="mh-tiles">'+tiles.map(function(t){return '<button type="button" class="mh-tile" data-k="'+t[0]+'"><span class="mh-ic">'+t[1]+'</span><b>'+E(T(t[2]))+'</b><small>'+E(T(t[3]))+'</small></button>';}).join('')+'</div>'
     +'<p class="mh-foot">'+E(T('Made with'))+' ❤️ '+E(T('by'))+' <b>Matix the Math Club</b></p></div>';
-  c.querySelectorAll('[data-game]').forEach(function(b){b.onclick=function(){try{W.mxRunner.start({topic:b.dataset.game,L:1});}catch(e){}};});
+  c.querySelectorAll('[data-play]').forEach(function(b){b.onclick=function(){try{W.mxRunner.play(b.dataset.play,{L:topicLevel(b.dataset.topic)});}catch(e){}};});
   c.querySelectorAll('[data-vid]').forEach(function(b){b.onclick=function(){try{W.mxCourse.open(b.dataset.vid);}catch(e){}};});
   c.querySelectorAll('[data-unit]').forEach(function(b){b.onclick=function(){W.openTab({kind:'learn'});};});
   D.getElementById('mhGo').onclick=function(){W.openTab({kind:'learn'});};

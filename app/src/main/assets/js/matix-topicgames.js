@@ -10,6 +10,7 @@
 'use strict';
 var W=window,D=document;
 if(!W.mxRunner)return;
+var IMGB=W.MX_IMG||'arcade/img/';
 var RUN=W.mxRunner.start,THEMES=W.mxRunner.themes,ROUNDS=10,HEARTS=3;
 function T(s){try{return typeof W.tr==='function'?W.tr(s):s;}catch(e){return s;}}
 function E(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -42,7 +43,7 @@ function frame(opt,topic,game,help){
     +'<div class="mxrn-hp" id="tgHp"></div><div class="mxrn-sc">⭐ <b id="tgSc">0</b></div></div>'
     +'<div class="mxrn-q" id="tgQ" aria-live="polite"></div><div class="mxtg-stage" id="tgStage"></div>'
     +'<div class="mxrn-help">'+E(T(help))+'</div><div class="mxrn-msg" id="tgMsg" hidden></div>';
-  if(ART[game.id]){ov.style.background='linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.45)),url(arcade/img/'+ART[game.id]+') center/cover';ov.dataset.art=ART[game.id];}
+  if(ART[game.id]){ov.style.background='linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.45)),url('+IMGB+ART[game.id]+') center/cover';ov.dataset.art=ART[game.id];}
   D.body.appendChild(ov);D.body.classList.add('mxrn-on');ov.tabIndex=-1;try{ov.focus();}catch(e){}
   var G={ov:ov,stage:ov.querySelector('#tgStage'),round:0,hearts:HEARTS,score:0,right:0,busy:false,timers:[],raf:0,done:false,onDone:opt.onDone,L:Math.max(1,Math.min(3,opt.L||1)),topic:topic};
   CUR=G;
@@ -260,6 +261,116 @@ var SPACE={id:'space',icon:'🚀',name:'Asteroid Blaster',help:'Tap the asteroid
   })(t0);
 }};
 
+
+/* =====================================================================
+   1.3.0: nine more story games, one more for every chapter. Same rules as the others:
+   a story first, then 10 rounds, 3 hearts, stars for the hearts you keep.
+   ===================================================================== */
+function pic(n,cls,st){return '<img class="'+(cls||'')+'" alt="" draggable="false" src="'+IMGB+n+'"'+(st?' style="'+st+'"':'')+'>';}
+function timer(G,ms,bar,onEnd){var t0=performance.now();(function tick(now){var p=(now-t0)/ms,el=G.$(bar);if(el)el.style.width=Math.max(0,100-p*100)+'%';if(p>=1)return onEnd();G.raf=requestAnimationFrame(tick);})(t0);}
+function lim(G,base){return Math.max(base*0.55,base-G.round*base*0.04-(G.L-1)*base*0.12);}
+
+/* 🎈 Balloon Party: balloons float up, pop the one with the right answer */
+var PARTY={id:'party',topic:'arith',icon:'🎈',name:'Balloon Party',help:'Tap the balloon with the right answer before they float away!',round:function(G){
+  var q=gen(G),ch=choices(q,G.L>=2?4:3),cols=['red','blue','green','yellow','purple','pink'],xs=shuffle([12,36,60,84]).slice(0,ch.length),t0=performance.now(),dur=lim(G,8000);
+  G.q(qHtml(q));
+  G.stage.innerHTML=ch.map(function(c,i){return '<button type="button" class="tg-bal" style="left:'+xs[i]+'%">'+pic('balloon_'+pick(cols)+'.png')+'<b>'+E(c)+'</b></button>';}).join('');
+  var bs=[].slice.call(G.stage.querySelectorAll('.tg-bal')),off=bs.map(function(){return Math.random()*18;});
+  bs.forEach(function(b,i){b.onclick=function(){b.classList.add('pop');G.answer(same(ch[i],q.a),q.a);};});
+  (function up(now){var p=(now-t0)/dur;bs.forEach(function(b,i){b.style.bottom=(-8+p*112-off[i]*.5)+'%';b.style.marginLeft=(Math.sin(now/600+i)*14)+'px';});
+    if(p>=1)return G.answer(false,q.a);G.raf=requestAnimationFrame(up);})(t0);
+}};
+
+/* 🐟 Fraction Fishing: fish swim past, catch the one with the right answer */
+var FISHING={id:'fishing',topic:'frac',icon:'🎣',name:'Fraction Fishing',help:'Tap the fish carrying the right answer to hook it!',round:function(G){
+  var q=gen(G),ch=choices(q,G.L>=2?4:3),n=ch.length,t0=performance.now(),dur=lim(G,10000),last=t0;
+  G.q(qHtml(q));
+  G.stage.innerHTML='<div class="tg-pond">'+ch.map(function(c,i){return '<button type="button" class="tg-fish">'+pic(i%2?'fish_blue.png':'fish_orange.png')+'<b>'+E(c)+'</b></button>';}).join('')+'</div><div class="tg-bar"><i id="tgTime"></i></div>';
+  var fish=[].slice.call(G.stage.querySelectorAll('.tg-fish')).map(function(el,i){var d=i%2?-1:1;return {el:el,x:d>0?ri(0,40):ri(55,90),y:8+i*(80/n),d:d,v:ri(5,9)/1000*(1+G.L*.25)};});
+  fish.forEach(function(f,i){f.el.classList.toggle('flip',f.d<0);f.el.onclick=function(){f.el.classList.add('hooked');G.answer(same(ch[i],q.a),q.a);};});
+  (function swim(now){var dt=Math.min(50,now-last);last=now;fish.forEach(function(f){f.x+=f.d*f.v*dt;if(f.x>92){f.x=92;f.d=-1;f.el.classList.add('flip');}if(f.x<0){f.x=0;f.d=1;f.el.classList.remove('flip');}f.el.style.left=f.x+'%';f.el.style.top=(f.y+Math.sin(now/400+f.y)*2)+'%';});
+    var p=(now-t0)/dur;G.$('tgTime').style.width=Math.max(0,100-p*100)+'%';if(p>=1)return G.answer(false,q.a);G.raf=requestAnimationFrame(swim);})(t0);
+}};
+
+/* 💎 Treasure Chests: open the chest whose lock shows the right answer */
+var CHESTS={id:'chests',topic:'dec',icon:'💎',name:'Treasure Chests',help:'Pick the chest with the right answer to find the gems!',round:function(G){
+  var q=gen(G),ch=choices(q,G.L>=2?4:3);
+  G.q(qHtml(q));
+  G.stage.innerHTML='<div class="tg-col"><div class="tg-chests">'+ch.map(function(c,i){return '<button type="button" class="tg-chest" style="animation-delay:'+(i*.15)+'s"><span class="lid"></span><span class="box"></span><b>'+E(c)+'</b>'+pic('gem.png','gem')+'</button>';}).join('')+'</div></div><div class="tg-bar"><i id="tgTime"></i></div>';
+  G.stage.querySelectorAll('.tg-chest').forEach(function(b,i){b.onclick=function(){var ok=same(ch[i],q.a);b.classList.add(ok?'open':'trap');G.stage.querySelectorAll('.tg-chest').forEach(function(x){x.disabled=true;});G.later(function(){G.answer(ok,q.a);},450);};});
+  timer(G,lim(G,12000),'tgTime',function(){G.answer(false,q.a);});
+}};
+
+/* ⛷️ Number Line Ski: ski the penguin to the right spot on the number line */
+var SKI={id:'ski',topic:'neg',icon:'⛷️',name:'Number Line Ski',help:'Tap the right spot on the number line to ski the penguin there.',round:function(G){
+  var ans,ask,t,k;
+  for(var tries=0;tries<20;tries++){
+    if(G.L===1){t=ri(-6,6);k=ri(1,6);var up=Math.random()<.5;ans=up?t+k:t-k;ask=T('Start at')+' '+t+'. '+T(up?'Go right':'Go left')+' '+k+'.';}
+    else if(G.L===2){var a=ri(-9,9),b=ri(-9,9),m=Math.random()<.5;ans=m?a-b:a+b;ask='('+a+') '+(m?'−':'+')+' ('+b+') = ?';}
+    else{var x=ri(-5,5),y=ri(-4,4);ans=x*2+y;ask='2 × ('+x+') + ('+y+') = ?';}
+    if(ans>=-10&&ans<=10)break;}
+  G.q('❄️ '+ask);
+  var ticks='';for(var v=-10;v<=10;v++)ticks+='<button type="button" class="tg-tick'+(v===0?' zero':'')+'" data-v="'+v+'" style="left:'+((v+10)*5)+'%"><i></i><span>'+v+'</span></button>';
+  G.stage.innerHTML='<div class="tg-slope"><div class="tg-line">'+ticks+'</div>'+pic('sp_arctic.png','tg-skier','left:50%')+'</div><div class="tg-bar"><i id="tgTime"></i></div>';
+  var sk=G.stage.querySelector('.tg-skier');
+  G.stage.querySelectorAll('.tg-tick').forEach(function(b){b.onclick=function(){var v=+b.dataset.v;sk.style.left=((v+10)*5)+'%';b.classList.add(v===ans?'good':'bad');G.stage.querySelectorAll('.tg-tick').forEach(function(x){x.disabled=true;});G.later(function(){G.answer(v===ans,String(ans));},600);};});
+  timer(G,lim(G,14000),'tgTime',function(){G.answer(false,String(ans));});
+}};
+
+/* 💣 Bomb Squad: cut the wire with the right answer before the timer runs out */
+var DEFUSE={id:'defuse',topic:'ops',icon:'💣',name:'Bomb Squad',help:'Cut the wire with the right answer before the clock hits zero!',round:function(G){
+  var q=gen(G),ch=choices(q,G.L>=2?4:3),cols=['#ef4444','#3b82f6','#22c55e','#eab308'];
+  G.q(qHtml(q));
+  G.stage.innerHTML='<div class="tg-col"><div class="tg-bombbox">'+pic('bomb.png','tg-bomb')+'<div class="tg-clock" id="tgClock">10</div></div><div class="tg-wires">'+ch.map(function(c,i){return '<button type="button" class="tg-wire" style="--wc:'+cols[i]+'"><i></i><b>'+E(c)+'</b></button>';}).join('')+'</div></div>';
+  var ms=lim(G,10000),t0=performance.now();
+  G.stage.querySelectorAll('.tg-wire').forEach(function(b,i){b.onclick=function(){var ok=same(ch[i],q.a);b.classList.add('cut');if(!ok)G.stage.querySelector('.tg-bombbox').classList.add('boom');G.answer(ok,q.a);};});
+  (function tick(now){var left=Math.max(0,(ms-(now-t0))/1000),c=G.$('tgClock');if(c){c.textContent=left.toFixed(1);c.classList.toggle('hot',left<3);}if(left<=0){G.stage.querySelector('.tg-bombbox').classList.add('boom');return G.answer(false,q.a);}G.raf=requestAnimationFrame(tick);})(t0);
+}};
+
+/* 🧙 Wizard Duel: cast the spell with the right answer at the monster */
+var WIZARD={id:'wizard',topic:'alg',icon:'🧙',name:'Wizard Duel',help:'Pick the spell with the right answer to zap the monster!',round:function(G){
+  var q=gen(G),ch=choices(q,4),mon='monster'+(Math.floor(G.round/4)%3)+'.png';
+  G.q(qHtml(q));
+  G.stage.innerHTML='<div class="tg-col"><div class="tg-arena"><div class="tg-zap" id="tgZap"></div>'+pic(mon,'tg-mon')+'</div><div class="tg-spells">'+ch.map(function(c){return '<button type="button" class="tg-spell">✦ '+E(c)+'</button>';}).join('')+'</div></div><div class="tg-bar"><i id="tgTime"></i></div>';
+  var mn=G.stage.querySelector('.tg-mon');
+  G.stage.querySelectorAll('.tg-spell').forEach(function(b,i){b.onclick=function(){var ok=same(ch[i],q.a);G.$('tgZap').className='tg-zap '+(ok?'hit':'miss');mn.classList.add(ok?'hurt':'attack');G.stage.querySelectorAll('.tg-spell').forEach(function(x){x.disabled=true;});G.later(function(){G.answer(ok,q.a);},450);};});
+  timer(G,lim(G,13000),'tgTime',function(){mn.classList.add('attack');G.answer(false,q.a);});
+}};
+
+/* 🦉 Owl Flight: fly the owl through the ring with the right answer */
+var OWL={id:'owlflight',topic:'geo',icon:'🦉',name:'Owl Flight',help:'Tap a ring (or use ↑ ↓) to fly the owl through the right answer.',round:function(G){
+  var q=gen(G),ch=choices(q,3),lane=1,t0=performance.now(),dur=lim(G,7500);
+  G.q(qHtml(q));
+  G.stage.innerHTML='<div class="tg-sky3">'+ch.map(function(c,i){return '<button type="button" class="tg-ring" data-l="'+i+'" style="top:'+(3+i*29)+'%"><b>'+E(c)+'</b></button>';}).join('')+pic('owl1.png','tg-owl')+'</div>';
+  var owl=G.stage.querySelector('.tg-owl'),rings=[].slice.call(G.stage.querySelectorAll('.tg-ring'));
+  function set(l){lane=Math.max(0,Math.min(2,l));owl.style.top=(3+lane*29)+'%';}
+  rings.forEach(function(r){r.onclick=function(){set(+r.dataset.l);};});
+  G.key=function(e){if(e.key==='ArrowUp'){set(lane-1);e.preventDefault();}if(e.key==='ArrowDown'){set(lane+1);e.preventDefault();}};
+  set(1);
+  (function fly(now){var p=(now-t0)/dur,x=95-p*80;rings.forEach(function(r){r.style.left=x+'%';});
+    if(p>=1){rings[lane].classList.add(same(ch[lane],q.a)?'pass':'miss');return G.answer(same(ch[lane],q.a),q.a);}G.raf=requestAnimationFrame(fly);})(t0);
+}};
+
+/* 🚀 Rocket Launch: fuel the rocket with the right answer to climb higher */
+var ROCKET={id:'rocket',topic:'pow',icon:'🚀',name:'Rocket Launch',help:'Pick the fuel can with the right answer. Every right one sends the rocket higher!',round:function(G){
+  var q=gen(G),ch=choices(q,G.L>=2?4:3),h=G.right||0;
+  G.q(qHtml(q));
+  G.stage.innerHTML='<div class="tg-row"><div class="tg-launch"><div class="tg-alt">'+(h*1000)+' m</div>'+pic('ship.png','tg-rk','bottom:'+(6+h*8)+'%')+'<div class="tg-pad"></div></div><div class="tg-cans">'+ch.map(function(c){return '<button type="button" class="tg-can"><i></i><b>'+E(c)+'</b></button>';}).join('')+'</div></div><div class="tg-bar"><i id="tgTime"></i></div>';
+  var rk=G.stage.querySelector('.tg-rk');
+  G.stage.querySelectorAll('.tg-can').forEach(function(b,i){b.onclick=function(){var ok=same(ch[i],q.a);rk.classList.add(ok?'boost':'fizzle');if(ok)rk.style.bottom=(6+(h+1)*8)+'%';G.stage.querySelectorAll('.tg-can').forEach(function(x){x.disabled=true;});G.later(function(){G.answer(ok,q.a);},550);};});
+  timer(G,lim(G,12000),'tgTime',function(){G.answer(false,q.a);});
+}};
+
+/* 🐍 Data Snake: guide the snake to the apple with the right answer */
+var SNAKE={id:'snake',topic:'stat',icon:'🐍',name:'Data Snake',help:'Tap the apple with the right answer and the snake will eat it!',round:function(G){
+  var q=gen(G),ch=choices(q,G.L>=2?4:3),spots=shuffle([[15,18],[50,12],[85,20],[15,78],[85,76],[50,84]]).slice(0,ch.length);
+  G.q(qHtml(q));
+  G.stage.innerHTML='<div class="tg-garden">'+ch.map(function(c,i){return '<button type="button" class="tg-apple" style="left:'+spots[i][0]+'%;top:'+spots[i][1]+'%">'+pic('fruit_apple.png')+'<b>'+E(c)+'</b></button>';}).join('')+pic('snake.png','tg-snake','left:50%;top:48%')+'</div><div class="tg-bar"><i id="tgTime"></i></div>';
+  var sn=G.stage.querySelector('.tg-snake');
+  G.stage.querySelectorAll('.tg-apple').forEach(function(b,i){b.onclick=function(){var ok=same(ch[i],q.a);sn.style.left=spots[i][0]+'%';sn.style.top=spots[i][1]+'%';G.stage.querySelectorAll('.tg-apple').forEach(function(x){x.disabled=true;});G.later(function(){b.classList.add(ok?'eaten':'bad');G.answer(ok,q.a);},500);};});
+  timer(G,lim(G,12000),'tgTime',function(){G.answer(false,q.a);});
+}};
+
 var LORE={
   catch:['The Number Jungle','The monkeys of the jungle dropped their bananas, and only the right numbers keep them strong. Catch the banana with the right answer before it hits the ground!'],
   pizza:['Pizza Land','Chef Tony’s pizzeria is packed tonight. Every order asks for a different fraction of toppings. Top it exactly right and the customers cheer!'],
@@ -268,7 +379,16 @@ var LORE={
   scale:['The Castle of X','The wizard locked the castle gate with a magic scale. Only the weight that makes both sides equal opens it. Find x and walk in!'],
   grid:['Shape City','Shape City needs new buildings. The mayor tells you the area or perimeter, and you draw the plan on the grid. Build the city!'],
   lava:['Volcano Peak','You are climbing Volcano Peak and the lava is rising! Rocks pop up out of the lava. Jump only onto the rock with the right answer, or you will fall in!'],
-  space:['The Space Station','Asteroids are heading for the Matix space station. Each one carries a number. Blast the one with the right answer to keep the station safe!']};
+  space:['The Space Station','Asteroids are heading for the Matix space station. Each one carries a number. Blast the one with the right answer to keep the station safe!'],
+  party:['Balloon Party','It is the Number Jungle’s birthday party! The monkeys tied a number to every balloon. Pop only the balloons with the right answer before they float away!'],
+  fishing:['The Fraction Pond','Grandpa Owl taught you to fish at the Fraction Pond. Every fish carries a number, but only one is the right catch. Hook it before they swim off!'],
+  chests:['Treasure Island','Pirates buried their gems on Treasure Island. Each chest is locked with a number, and the wrong ones are full of traps. Open the right one!'],
+  ski:['Frozen Mountain','The penguins are racing down Frozen Mountain. The finish flags are on a number line, below zero and above. Ski the penguin to the right spot!'],
+  defuse:['The Puzzle Temple','A trap in the Puzzle Temple started a countdown! Every wire has a number. Cut the one with the right answer before the clock hits zero!'],
+  wizard:['The Wizard’s Tower','Monsters guard the stairs of the Wizard’s Tower. Your spells only work when you pick the right answer. Zap them all and reach the top!'],
+  owlflight:['Shape Sky','Your owl friend is flying home through the clouds of Shape Sky. Rings float by with numbers on them. Fly through the right one!'],
+  rocket:['Launch Day','The Matix rocket is going to the Moon! Every right answer fills the tank and sends it higher. How high can you fly?'],
+  snake:['The Data Garden','A hungry snake lives in the Data Garden. Apples grow everywhere, each with a number. Feed it only the apple with the right answer!']};
 var SCENES={
   catch:[['Deep in the Number Jungle…',[['🌴',15,40,'sway',5,0],['🌴',85,35,'sway',5,.3],['🐒',50,55,'bounce',4,.2]]],
          ['A storm shakes the trees. Bananas everywhere!',[['🌩️',50,20,'flash',4,0],['🍌',25,30,'fall',3,.2],['🍌',55,25,'fall',3,.5],['🍌',80,35,'fall',3,.8]]],
@@ -293,18 +413,45 @@ var SCENES={
         ['Jump onto the rock with the right answer!',[['🪨',30,65,'rise',4,0],['🪨',70,65,'rise',4,.2],['@',30,40,'jump',4,.5]]]],
   space:[['The Matix Space Station…',[['🛰️',50,45,'drift',6,0],['⭐',20,20,'flash',2,.2],['⭐',80,30,'flash',2,.5]]],
          ['Asteroids incoming!',[['☄️',20,20,'flyin',4,0],['☄️',75,15,'flyin',4,.3],['☄️',50,30,'flyin',4,.6]]],
-         ['Blast the one with the right answer!',[['@',30,60,'bounce',4,0],['🚀',55,50,'flyin',5,.3],['💥',75,30,'flash',4,.8]]]]};
+         ['Blast the one with the right answer!',[['@',30,60,'bounce',4,0],['🚀',55,50,'flyin',5,.3],['💥',75,30,'flash',4,.8]]]],
+  party:[['A party in the Number Jungle…',[['🐒',30,55,'bounce',5,0],['🎈',60,40,'rise',4,.3],['🎈',75,35,'rise',4,.6]]],
+         ['Oh no, the balloons are floating away!',[['🎈',25,30,'drift',4,0],['🎈',50,20,'drift',4,.2],['🎈',75,28,'drift',4,.4]]],
+         ['Pop the one with the right answer!',[['@',35,60,'bounce',4,0],['🎈',65,40,'flash',5,.3]]]],
+  fishing:[['A calm morning at the Fraction Pond…',[['🦉',30,50,'bounce',5,0],['🌴',80,40,'sway',5,.2]]],
+           ['The fish are jumping!',[['🐟',30,60,'slide',4,0],['🐠',60,55,'slide',4,.3],['🐟',80,65,'slide',4,.6]]],
+           ['Hook the fish with the right answer!',[['@',30,50,'bounce',4,0],['🐠',65,60,'drift',5,.3]]]],
+  chests:[['You land on Treasure Island…',[['🏝️',50,50,'rise',7,0],['☀️',80,20,'drift',3,.3]]],
+          ['Pirates hid gems in locked chests!',[['🏴‍☠️',30,50,'sway',5,0],['💎',65,45,'spin',4,.3],['💎',78,55,'spin',3,.6]]],
+          ['Open only the right chest!',[['@',30,55,'bounce',4,0],['💎',65,45,'flash',5,.3]]]],
+  ski:[['The top of Frozen Mountain…',[['🏔️',50,45,'rise',8,0],['❄️',20,20,'fall',3,.2],['❄️',80,25,'fall',3,.5]]],
+       ['The penguin race is starting!',[['🐧',30,55,'bounce',4,0],['🐧',55,55,'bounce',4,.2],['🐧',78,55,'bounce',4,.4]]],
+       ['Ski to the right number!',[['@',30,55,'bounce',4,0],['🐧',65,55,'slide',5,.3]]]],
+  defuse:[['Deep inside the Puzzle Temple…',[['🏛️',50,45,'rise',7,0],['🗿',20,55,'sway',4,.3]]],
+          ['A trap starts ticking!',[['💣',50,50,'shake',6,0],['⏱️',75,30,'flash',3,.3]]],
+          ['Cut the right wire, fast!',[['@',30,55,'bounce',4,0],['✂️',65,50,'spin',4,.3]]]],
+  wizard:[['The Wizard’s Tower rises into the clouds…',[['🏰',50,45,'rise',7,0],['🦇',75,20,'drift',2.5,.4]]],
+          ['Monsters block the stairs!',[['👾',30,55,'bounce',5,0],['👾',65,50,'bounce',5,.3]]],
+          ['Cast the spell with the right answer!',[['@',25,55,'bounce',4,0],['✨',55,45,'spin',4,.3],['👾',78,52,'shake',5,.6]]]],
+  owlflight:[['High above Shape Sky…',[['☁️',25,30,'drift',4,0],['☁️',75,25,'drift',4,.3],['🦉',50,55,'bounce',5,.4]]],
+             ['Rings float through the clouds!',[['⭕',30,40,'flyin',4,0],['⭕',55,50,'flyin',4,.3],['⭕',80,45,'flyin',4,.6]]],
+             ['Fly through the right ring!',[['@',30,55,'bounce',4,0],['🦉',65,45,'flyin',5,.3]]]],
+  rocket:[['Launch day at Matix base…',[['🚀',50,55,'rise',7,0],['⭐',20,20,'flash',2,.3],['⭐',80,25,'flash',2,.6]]],
+          ['The tank is empty!',[['⛽',35,55,'bounce',5,0],['🚀',65,55,'shake',6,.3]]],
+          ['Every right answer is fuel. Blast off!',[['@',25,55,'bounce',4,0],['🚀',62,40,'rise',6,.3],['🔥',62,70,'flash',3,.6]]]],
+  snake:[['Welcome to the Data Garden…',[['🌳',25,45,'sway',6,0],['🌳',75,45,'sway',6,.3]]],
+         ['The snake is SO hungry!',[['🐍',45,55,'shake',6,0],['🍎',75,45,'bounce',3,.3]]],
+         ['Feed it the apple with the right answer!',[['@',25,55,'bounce',4,0],['🐍',55,55,'slide',5,.3],['🍎',78,50,'flash',3,.6]]]]};
 function playScenes(G,id,lore,done){
   var sc=SCENES[id]||[[lore[1],[]]],k=0,box=D.createElement('div');box.className='tg-cut';
   box.innerHTML='<div class="tg-cut-stage" id="tgCut"></div><div class="tg-cut-cap" id="tgCap"></div><div class="tg-cut-bt"><button type="button" class="mxrn-b" id="tgSkip">'+E(T('Skip'))+'</button><button type="button" class="mxrn-b pri" id="tgNext">'+E(T('Next'))+' ▶</button></div><div class="tg-cut-dots" id="tgDots"></div>';
-  if(G.ov.dataset.art)box.style.background='linear-gradient(rgba(0,0,0,.1),rgba(0,0,0,.35)),url(arcade/img/'+G.ov.dataset.art+') center/cover';
+  if(G.ov.dataset.art)box.style.background='linear-gradient(rgba(0,0,0,.1),rgba(0,0,0,.35)),url('+IMGB+G.ov.dataset.art+') center/cover';
   G.ov.appendChild(box);var tm=0;
   function end(){clearTimeout(tm);box.remove();done();}
   function show(){
     if(k>=sc.length)return end();
     var av=W.mxGameAvatar?W.mxGameAvatar():{e:'🦉'};
     G.$('tgCut').innerHTML=sc[k][1].map(function(a){var em=a[0]==='@'?(av.html||av.e):a[0];
-      var sz=a[4];if(PIC[em]){em='<img alt="" src="arcade/img/'+PIC[em]+'" style="width:1em;height:1em;object-fit:contain">';sz*=1.8;}
+      var sz=a[4];if(PIC[em]){em='<img alt="" src="'+IMGB+PIC[em]+'" style="width:1em;height:1em;object-fit:contain">';sz*=1.8;}
       return '<span class="tg-act a-'+a[3]+'" style="left:'+a[1]+'%;top:'+a[2]+'%;font-size:'+sz+'rem;animation-delay:'+a[5]+'s">'+em+'</span>';}).join('');
     var cap=G.$('tgCap'),txt=T(sc[k][0]),n=0;cap.textContent='';
     (function type(){if(n<=txt.length){cap.textContent=txt.slice(0,n++);tm=setTimeout(type,28);}})();
@@ -316,8 +463,9 @@ function playScenes(G,id,lore,done){
 }
 /* real game art instead of emojis in the cutscenes, and a picture background for every world */
 var PIC={'🐒':'sp_jungle.png','🧺':'basket.png','🍌':'fruit_lemon.png','🍕':'pizza.png','💰':'coin.png','🛒':'fruit_watermelon.png','🐧':'sp_arctic.png','🏰':'castle.png','🔒':'gate.png',
-  '🏗️':'sp_robot.png','🌋':'sp_volcano.png','🪨':'stone.png','☄️':'asteroid0.png','🚀':'ship.png','🛰️':'ship.png','🌴':'sp_jungle.png','⭐':'star.png','🔥':'bolt.png','💥':'bomb.png'};
-var ART={catch:'bg_jungle_s.jpg',pizza:'bg_table.jpg',till:'bg_market.jpg',thermo:'bg_arctic_s.jpg',scale:'bg_haunted_s.jpg',grid:'bg_road.jpg',lava:'bg_volcano_s.jpg',space:'bg_space.jpg'};
+  '🏗️':'sp_robot.png','🌋':'sp_volcano.png','🪨':'stone.png','☄️':'asteroid0.png','🚀':'ship.png','🛰️':'ship.png','🌴':'sp_jungle.png','⭐':'star.png','🔥':'bolt.png','💥':'bomb.png','🎈':'balloon_red.png','🐟':'fish_blue.png','🐠':'fish_orange.png','🦉':'owl1.png','💎':'gem.png','🐍':'snake.png','🍎':'fruit_apple.png','💣':'bomb.png','👾':'monster0.png','⛽':'coin.png'};
+var ART={catch:'bg_jungle_s.jpg',pizza:'bg_table.jpg',till:'bg_market.jpg',thermo:'bg_arctic_s.jpg',scale:'bg_haunted_s.jpg',grid:'bg_road.jpg',lava:'bg_volcano_s.jpg',space:'bg_space.jpg',
+  party:'bg_sky.jpg',fishing:'bg_ocean.jpg',chests:'bg_island_s.jpg',ski:'bg_arctic_s.jpg',defuse:'bg_robot_s.jpg',wizard:'bg_haunted_s.jpg',owlflight:'bg_forest.jpg',rocket:'bg_space.jpg',snake:'bg_jungle_s.jpg'};
 var GAMES={arith:CATCH,frac:PIZZA,dec:TILL,neg:THERMO,alg:SCALE,geo:GRID,pow:LAVA,stat:SPACE};
 function start(opt){
   opt=opt||{};
@@ -328,6 +476,12 @@ function start(opt){
 W.mxRunner.start=start;
 var stop0=W.mxRunner.stop;W.mxRunner.stop=function(){close();stop0();};
 W.mxRunner.games=GAMES;
+/* every story game (the chapter games first, then the 1.3.0 ones), for game lists in the app and on the website */
+var MORE=[PARTY,FISHING,CHESTS,SKI,DEFUSE,WIZARD,OWL,ROCKET,SNAKE],TOPIC_OF={catch:'arith',pizza:'frac',till:'dec',thermo:'neg',scale:'alg',grid:'geo',lava:'pow',space:'stat'};
+W.mxRunner.list=[CATCH,PIZZA,TILL,THERMO,{id:'runner',icon:'🧩',name:'Path Runner',topic:'ops'},SCALE,GRID,LAVA,SPACE].concat(MORE).map(function(g){var lo=LORE[g.id]||['Puzzle Temple','Run along the path and through the door with the right answer, then beat the boss!'];
+  return {id:g.id,icon:g.icon,name:g.name,topic:g.topic||TOPIC_OF[g.id],world:lo[0],story:lo[1],art:ART[g.id]||'bg_road.jpg'};});
+W.mxRunner.play=function(id,opt){opt=opt||{};var g=[CATCH,PIZZA,TILL,THERMO,SCALE,GRID,LAVA,SPACE].concat(MORE).filter(function(x){return x.id===id;})[0];
+  if(!g)return RUN({topic:'ops',L:opt.L,onDone:opt.onDone});var tp=g.topic||TOPIC_OF[g.id];close();frame({topic:tp,L:opt.L,onDone:opt.onDone},tp,g,g.help);};
 
 var css=D.createElement('style');
 css.textContent='.tg-me{position:absolute;left:14px;bottom:calc(30px + env(safe-area-inset-bottom,0px));z-index:3;width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2.4rem;background:#fff center/cover no-repeat;box-shadow:0 6px 16px rgba(0,0,0,.35);transition:left .35s cubic-bezier(.3,1.4,.5,1),top .35s cubic-bezier(.3,1.4,.5,1)}'
@@ -378,6 +532,22 @@ css.textContent='.tg-me{position:absolute;left:14px;bottom:calc(30px + env(safe-
  /* space */
  +'.tg-ast{position:absolute;display:flex;flex-direction:column;align-items:center;border:0;background:none;color:#fff;cursor:pointer;font-family:inherit;padding:0}.tg-ast span{font-size:3rem}.tg-ast b{margin-top:-14px;font-size:1.15rem;background:rgba(15,23,42,.85);border:2px solid #93c5fd;border-radius:12px;padding:2px 10px}'
  +'.tg-ast.boom span{transform:scale(1.6);opacity:.3}.tg-ship{position:absolute;bottom:6%;left:50%;transform:translateX(-50%) rotate(-45deg);font-size:2.8rem}';
+css.textContent+=''
+ /* 1.3.0 games */
+ +'.tg-bal{position:absolute;bottom:-30%;transform:translateX(-50%);border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center}.tg-bal img{width:clamp(64px,16vw,96px);height:auto;pointer-events:none}.tg-bal b{position:absolute;top:24%;font:900 1.15rem inherit;font-family:inherit;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.7)}.tg-bal.pop{transform:translateX(-50%) scale(1.5);opacity:0;transition:.25s}'
+ +'.tg-pond{position:absolute;inset:0 0 10px;border-radius:24px;background:linear-gradient(rgba(14,165,233,.15),rgba(3,105,161,.45))}.tg-fish{position:absolute;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:center;gap:4px}.tg-fish img{width:clamp(60px,14vw,90px);transition:transform .2s}.tg-fish.flip img{transform:scaleX(-1)}.tg-fish b{font:900 1.1rem inherit;font-family:inherit;background:#fff;color:#0c4a6e;border-radius:10px;padding:2px 8px}.tg-fish.hooked{transform:translateY(-40px);transition:.3s}'
+ +'.tg-chests{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}.tg-chest{position:relative;width:110px;height:100px;border:0;background:none;cursor:pointer;padding:0;animation:tgWob 1.6s ease-in-out infinite}.tg-chest .box{position:absolute;left:0;right:0;bottom:0;height:58%;border-radius:8px;background:linear-gradient(#a16207,#713f12);border:3px solid #fbbf24}.tg-chest .lid{position:absolute;left:0;right:0;top:8%;height:36%;border-radius:40px 40px 6px 6px;background:linear-gradient(#ca8a04,#854d0e);border:3px solid #fbbf24;transform-origin:10% 100%;transition:transform .35s}.tg-chest b{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);background:#fde047;color:#422006;border-radius:10px;padding:2px 8px;font:900 1.05rem inherit;font-family:inherit;white-space:nowrap}.tg-chest .gem{position:absolute;left:50%;top:10%;width:46px;transform:translate(-50%,20px) scale(.3);opacity:0;transition:.4s}.tg-chest.open .lid{transform:rotate(-70deg)}.tg-chest.open .gem{opacity:1;transform:translate(-50%,-40px) scale(1)}.tg-chest.trap{animation:tgOops .5s}.tg-chest:disabled{cursor:default}'
+ +'@keyframes tgWob{50%{transform:rotate(2deg)}}'
+ +'.tg-slope{position:relative;width:min(94vw,640px);height:200px}.tg-line{position:absolute;left:4%;right:4%;top:60%;height:6px;background:#e0f2fe;border-radius:3px}.tg-tick{position:absolute;top:-14px;transform:translateX(-50%);border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;color:#fff;font-weight:900;font-family:inherit}.tg-tick i{width:4px;height:32px;background:#fff;border-radius:2px}.tg-tick.zero i{height:42px;background:#fde047}.tg-tick span{font-size:.8rem;margin-top:4px;text-shadow:0 1px 3px #000}.tg-tick.good i{background:#22c55e;width:8px}.tg-tick.bad i{background:#ef4444;width:8px}.tg-skier{position:absolute;top:8%;width:64px;transform:translateX(-50%);transition:left .55s cubic-bezier(.3,1.4,.6,1);pointer-events:none;left:calc(4% + 46%)}'
+ +'.tg-bombbox{position:relative;display:flex;align-items:center;gap:12px}.tg-bomb{width:110px;animation:tgWob .5s infinite}.tg-clock{font:900 2.4rem/1 ui-monospace,monospace;background:#111;color:#4ade80;padding:8px 14px;border-radius:12px;border:3px solid #374151;min-width:96px;text-align:center}.tg-clock.hot{color:#f87171}.tg-bombbox.boom .tg-bomb{transform:scale(1.6);filter:brightness(2);transition:.2s}'
+ +'.tg-wires{display:flex;flex-direction:column;gap:10px;width:min(90vw,420px)}.tg-wire{display:flex;align-items:center;gap:10px;border:0;background:rgba(0,0,0,.35);border-radius:14px;padding:8px 12px;cursor:pointer;color:#fff;font:900 1.15rem inherit;font-family:inherit}.tg-wire i{flex:1;height:10px;border-radius:5px;background:var(--wc)}.tg-wire.cut i{background:linear-gradient(90deg,var(--wc) 45%,transparent 45% 55%,var(--wc) 55%)}'
+ +'.tg-arena{position:relative;height:170px;width:min(90vw,420px);display:flex;justify-content:center;align-items:flex-end}.tg-mon{width:140px;animation:mxrnBob .6s ease-in-out infinite alternate}.tg-mon.hurt{animation:tgOops .4s;filter:brightness(1.8) hue-rotate(-40deg)}.tg-mon.attack{animation:tgHop .5s}.tg-zap{position:absolute;left:10%;bottom:30%;width:24px;height:24px;border-radius:50%;opacity:0;background:radial-gradient(#fff,#a855f7)}.tg-zap.hit{animation:tgZap .4s forwards}.tg-zap.miss{animation:tgFizz .4s forwards;background:radial-gradient(#fff,#6b7280)}'
+ +'@keyframes tgZap{0%{opacity:1;transform:translate(0,0)}100%{opacity:1;transform:translate(220px,-20px) scale(2.5)}}@keyframes tgFizz{0%{opacity:1}100%{opacity:0;transform:translate(80px,40px) scale(.3)}}'
+ +'.tg-spells{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(90vw,420px)}.tg-spell{min-height:54px;border-radius:14px;border:3px solid #c4b5fd;background:linear-gradient(#6d28d9,#4c1d95);color:#fff;font:900 1.15rem inherit;font-family:inherit;cursor:pointer}'
+ +'.tg-sky3{position:absolute;inset:0}.tg-ring{position:absolute;width:96px;height:96px;margin-left:-48px;border-radius:50%;border:10px solid #fbbf24;background:rgba(255,255,255,.08);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}.tg-ring b{background:#fff;color:#1f2937;border-radius:10px;padding:2px 8px;font:900 1.05rem inherit;font-family:inherit}.tg-ring.pass{border-color:#22c55e}.tg-ring.miss{border-color:#ef4444}.tg-owl{position:absolute;left:12%;width:78px;transform:translateY(-50%);transition:top .2s;pointer-events:none;margin-top:48px}'
+ +'.tg-launch{position:relative;width:120px;height:min(48vh,330px);border-radius:16px;background:linear-gradient(rgba(255,255,255,.05),rgba(255,255,255,.15))}.tg-rk{position:absolute;left:50%;width:70px;transform:translateX(-50%) rotate(-45deg);transition:bottom .6s cubic-bezier(.3,1.3,.6,1)}.tg-rk.fizzle{animation:tgOops .5s}.tg-pad{position:absolute;left:10%;right:10%;bottom:0;height:10px;background:#9ca3af;border-radius:4px}.tg-alt{position:absolute;top:6px;left:0;right:0;text-align:center;font-weight:900}'
+ +'.tg-cans{display:flex;flex-direction:column;gap:10px}.tg-can{display:flex;align-items:center;gap:10px;border:0;border-radius:14px;padding:8px 14px;background:#fff;color:#1f2937;font:900 1.15rem inherit;font-family:inherit;cursor:pointer}.tg-can i{width:22px;height:30px;border-radius:5px;background:linear-gradient(#ef4444,#b91c1c)}'
+ +'.tg-garden{position:absolute;inset:0 0 10px;border-radius:24px;background:rgba(22,101,52,.35)}.tg-apple{position:absolute;transform:translate(-50%,-50%);border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center}.tg-apple img{width:58px}.tg-apple b{background:#fff;color:#14532d;border-radius:10px;padding:1px 8px;font:900 1.05rem inherit;font-family:inherit}.tg-apple.eaten{opacity:0;transition:.3s}.tg-apple.bad{animation:tgOops .5s}.tg-snake{position:absolute;width:80px;transform:translate(-50%,-50%);transition:left .45s ease,top .45s ease;pointer-events:none}';
 D.head.appendChild(css);
 if(W.trAdd)W.trAdd({'Banana Catch':'Attrape-banane','Pizza Maker':'Pizzaïolo','Cash Register':'Caisse','Thermometer':'Thermomètre','Balance Scale':'Balance','Grid Builder':'Bâtisseur','Lava Jump':'Saut de lave','Asteroid Blaster':'Chasse aux astéroïdes','Skip':'Passer','Next':'Suivant',
   'Round':'Manche','You won!':'Gagné !','Serve!':'Servir !','slices':'parts','Check':'Vérifier','Build':'Construire','Tap two corners':'Touche deux coins','area':'aire','perimeter':'périmètre','Area':'Aire','and perimeter':'et périmètre',
