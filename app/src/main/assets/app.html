@@ -16239,15 +16239,15 @@ var MXML5=(function(){
   }
   function renderIntro(){
     var d=ML.draft;
-    var lv=[['\uD83C\uDF31','Just starting','I\u2019m new or a bit rusty'],['\uD83C\uDF3F','The basics','Add, subtract, times tables'],['\uD83C\uDF33','Comfortable','Fractions, percents, order of operations'],['\uD83D\uDE80','Pretty advanced','Algebra, geometry, powers']];
+    var lv=[['\uD83C\uDF31','Grades 1\u20133','Adding, taking away, first times tables'],['\uD83C\uDF3F','Grades 4\u20136','Times tables, fractions, decimals'],['\uD83C\uDF33','Grades 7\u20139','Percents, negatives, order of operations, first algebra'],['\uD83D\uDE80','Grade 10 and up','Algebra, powers, geometry, statistics']];
     var h='<div class="mlv-hero"><div class="mlv-owl">\uD83E\uDD89</div><div><h1>\uD83E\uDDED '+E(tr('Find your level'))+'</h1><p>Hi '+E(userName())+'! '+E(tr('First let\u2019s find your level with a few quick questions. Every answer shows if it is correct or incorrect. Then you can start your course.'))+'</p></div></div>'
-      +'<div class="mlv-card"><h2>What do you know?</h2><p class="mlv-sub">Pick what sounds most like you:</p>'
+      +'<div class="mlv-card"><h2>Where are you in math?</h2><p class="mlv-sub">Pick the group that sounds most like you. You can retake this any time:</p>'
       +'<div class="mlv-lv" id="mlLv">'+lv.map(function(x,i){return '<button type="button" class="mlv-lvb'+(d.level===i?' on':'')+'" data-i="'+i+'"><span class="e">'+x[0]+'</span><b>'+x[1]+'</b><small>'+x[2]+'</small></button>';}).join('')+'</div>'
       +'<p class="mlv-sub">Anything you already enjoy? <small>(tap any \u2014 optional)</small></p>'
       +'<div class="mlv-chips" id="mlTp">'+TOP.map(function(t){return '<button type="button" class="mlv-chip'+(d.topics.indexOf(t.id)>=0?' on':'')+'" data-t="'+t.id+'">'+t.emoji+' '+E(t.name)+'</button>';}).join('')+'</div>'
       +'<textarea id="mlText" class="mlv-text" rows="2" maxlength="300" placeholder="\u2026or tell me in your own words, e.g. \u201CI\u2019m okay with fractions but algebra confuses me\u201D"></textarea>'
       +'<div class="mlv-actions"><button type="button" class="btn mlv-go" id="mlStart">\uD83E\uDDED '+E(tr('Find my level'))+'</button><button type="button" class="mlv-link" id="mlSkip">Skip \u2014 start from the beginning</button></div>'
-      +'<div class="mlv-note">\u2728 It\u2019s not a test! About 8 quick questions that help me build your course. Mistakes help me more than perfect answers.</div></div>'
+      +'<div class="mlv-note">\u2728 It\u2019s not a test! About 12 quick questions that help me build your course and unlock your units and games. Mistakes help me more than perfect answers.</div></div>'
       +'<div class="mlv-quick">Want a lesson on one specific topic instead? <button type="button" class="mlv-link" id="mlLegacy">Ask Matix to teach me anything \u2192</button></div>';
     show(h,'mlv-intro');
     var lvBox=$q('#mlLv'),tpBox=$q('#mlTp');
@@ -16371,7 +16371,7 @@ var MXML5=(function(){
     var claim=ML.S.claim,topics=planTopics(claim),startL=skipped?1:Math.max(1,Math.min(3,claim.level||1));
     var per={};topics.forEach(function(t){per[t]={lvls:[],oks:[]};});
     runQuiz({
-      mode:'place',title:tr('Find your level'),total:topics.length*2,
+      mode:'place',title:tr('Find your level'),total:topics.length*3,
       next:function(i,hist,seen){
         var t=topics[i%topics.length],p=per[t],L=startL;
         if(p.lvls.length){var k=p.lvls.length-1;L=p.oks[k]?Math.min(3,p.lvls[k]+1):Math.max(1,p.lvls[k]-1);}
@@ -16393,7 +16393,7 @@ var MXML5=(function(){
   function showMap(res){
     var tested=ML.S.tested||[];
     var h='<div class="mlv-hero tight"><div class="mlv-owl">\uD83C\uDF89</div><div><h1>'+E(tr('Your level is ready!'))+'</h1><p>'+E(tr('You got'))+' <b>'+res.right+' of '+res.total+'</b> '+E(tr('correct'))+'. Here\u2019s your starting map:</p></div></div>'
-      +'<div class="mlv-card"><div class="mlv-map">'+tested.map(function(t){var tp=BY[t],m=ML.S.levels[t]||0;return '<div class="mlv-mrow"><span class="n">'+tp.emoji+' '+E(tp.name)+'</span>'+pips(m)+'<small>'+MAP_LABEL[m]+'</small></div>';}).join('')+'</div>'
+      +'<div class="mlv-card"><div class="mlv-sum">'+(function(){var best=[],low=[];tested.forEach(function(t){var m=ML.S.levels[t]||0;if(m>=2)best.push(BY[t].emoji+' '+BY[t].name);else if(m<=1)low.push(BY[t].emoji+' '+BY[t].name);});return (best.length?'<p>\uD83D\uDCAA <b>Strong:</b> '+E(best.join(', '))+'</p>':'')+(low.length?'<p>\uD83C\uDF31 <b>Let\u2019s grow:</b> '+E(low.join(', '))+'</p>':'')+'<p>\uD83D\uDD13 <b>Unlocked:</b> your 4 units and a game for every chapter.</p>';})()+'</div><div class="mlv-map">'+tested.map(function(t){var tp=BY[t],m=ML.S.levels[t]||0;return '<div class="mlv-mrow"><span class="n">'+tp.emoji+' '+E(tp.name)+'</span>'+pips(m)+'<small>'+MAP_LABEL[m]+'</small></div>';}).join('')+'</div>'
       +'<div class="mlv-note">\uD83C\uDF31 Every topic starts somewhere. I\u2019ll spend more time on the sprouts and cheer you on through the rest.</div>'
       +'<div class="mlv-actions"><button type="button" class="btn mlv-go" id="mkBuild">\u25B6 '+E(tr('Start my course'))+'</button></div></div>';
     show(h,'mlv-map-screen');
