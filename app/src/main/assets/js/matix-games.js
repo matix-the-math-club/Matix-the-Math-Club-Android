@@ -19,7 +19,7 @@ function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(M
 function clamp(x,a,b){return x<a?a:(x>b?b:x);}
 /* ARCADE_VERSION: bump it whenever games change. The app compares it with the website's
    /arcade/version.json and loads the newer arcade straight from the website. */
-var ARCADE_VERSION=25;
+var ARCADE_VERSION=32;
 var IMG_DIR=(function(){try{var s=(D.currentScript&&D.currentScript.src)||'',m=s.match(/^(https?:\/\/[^\/]*matixthemathclub\.com)\//);if(m)return m[1]+'/arcade/img/';}catch(e){}
   return W.MX_ARCADE_IMG||'/arcade/img/';})();
 
@@ -1323,6 +1323,7 @@ function vsCheckBtn(g,ctx,side,y,txt){var h=vsHalf(g,side),bw=Math.min(220,h.w-4
 
 var CLASS_GAMES=[TUG,BUZZER,POTATO,TEAMRACE];
 
+
 var GAMES=[FISH,STARS,GEMS,DUEL,ASTEROIDS,TRUEFALSE,CASTLE,FLIGHT,BALLOONS,SNAKE,BOMB,RACE,STONES,CATCHER,FRUITS,RUNNER,MEMORY].concat(THEMED);
 var ALLG=GAMES;
 /* Each home game is made for certain grades, so every grade gets its own set of games.
@@ -1947,6 +1948,15 @@ if(W.trAdd)W.trAdd({'Topic Quest':'Quête du thème','Every question is about th
 
 ALLG.push(TQUEST);
 /* ---------- arcade page (replaces the old Games hub) ---------- */
+/* the games are the Matix app's story games (matix-topicgames.js), the same in the app and on the website.
+   The grade picker sets how hard they are: Grades 1-4 level 1, Grades 5-8 level 2, Grade 9 and up level 3. */
+function storyL(L){return L<=4?1:L<=8?2:3;}
+function storyGrid(L){var list=(W.mxRunner&&W.mxRunner.list)||[];if(!list.length)return '';
+  return '<h2 class="mxr-h">🎮 '+E(T('Games'))+'</h2><div class="mxr-filter"><span>'+list.length+' '+E(T('story games'))+'</span> <input type="search" id="mxaSearch" class="mxr-search" placeholder="'+E(T('Search games'))+'" aria-label="'+E(T('Search games'))+'"></div>'
+    +'<div class="mxr-grid">'+list.map(function(g){return '<button type="button" class="mxr-card mxs-card" data-play="'+E(g.id)+'" data-n="'+E((T(g.name)+' '+g.name+' '+g.world).toLowerCase())+'" aria-label="'+E(T(g.name)+'. '+T(g.story))+'">'
+      +'<span class="mxr-art"><img class="mxr-bg" loading="lazy" src="'+IMG_DIR+g.art+'" alt=""><span class="mxs-ic">'+(g.img?'<img alt="" src="'+g.img+'">':g.icon)+'</span></span>'
+      +'<span class="mxr-tx"><b>'+E(T(g.name))+'</b><small>📖 '+E(T(g.world))+' · '+E(T(g.story))+'</small></span></button>';}).join('')+'</div>';}
+function playStory(id){if(W.mxRunner&&W.mxRunner.play)W.mxRunner.play(id,{L:storyL(level())});}
 function renderArcade(c){
   var L=level(),WD=worldOf(L),shown=GAMES.filter(function(g){return forGrade(g,L);}),
     mine=shown.filter(function(g){return g.th;}),rest=shown.filter(function(g){return !g.th;});
@@ -1976,17 +1986,15 @@ function renderArcade(c){
   }
   var NEWIDS={};
   c.innerHTML='<div class="mxr-arcade">'
-    +'<div class="mxr-hero mxr-world" style="background-image:linear-gradient(120deg,rgba(18,10,60,.72),rgba(18,10,60,.25)),url('+IMG_DIR+'bg_'+WD[0]+'_w.jpg)"><img class="mxr-wsp" src="'+IMG_DIR+'sp_'+WD[0]+'.png" alt=""><div><span class="mxr-wtag">'+E(T(LEVELS[L-1][1]))+' · '+[0,1,2,3,4,5,6,7].map(function(j){return themeFor(L,j)[1];}).join(' ')+'</span><h1>🎮 '+E(T('Matix Arcade'))+'</h1><p>'+E(T('Real games, real maths. Pick your grade and the games and questions are made for it.'))+' '+GAMES.length+' '+E(T('games'))+', '+BOARD.length+' '+E(T('smart-board activities'))+'.</p></div></div>'
+    +'<div class="mxr-hero mxr-world" style="background-image:linear-gradient(120deg,rgba(18,10,60,.78),rgba(18,10,60,.3)),url('+IMG_DIR+'bg_space.jpg)"><div><span class="mxr-wtag">'+E(T(LEVELS[L-1][1]))+'</span><h1>🎮 '+E(T('Games'))+'</h1><p>'+E(T('The story games from the Matix app. Every game starts with a story, then 10 rounds and 3 hearts. Pick your grade to set how hard they are.'))+'</p></div></div>'
     +'<div class="mxr-modes" role="tablist" aria-label="'+E(T('Where are you playing?'))+'"><button type="button" role="tab" data-m="home" aria-selected="'+(!CLS.on)+'">🏠 '+E(T('At home'))+'</button><button type="button" role="tab" data-m="class" aria-selected="'+CLS.on+'">🏫 '+E(T('In class'))+'</button></div>'
     +'<label class="mxr-lv"><span>'+E(T(CLS.on?'Pick the class':'Difficulty'))+'</span><select id="mxaLv" aria-label="'+E(T('Grade'))+'">'+LEVELS.map(function(l){return '<option value="'+l[0]+'"'+(+l[0]===L?' selected':'')+'>'+E(T(l[1]))+'</option>';}).join('')+'</select></label>'
-    +(CLS.on?classHtml:'<div id="mxhw"></div><h2 class="mxr-h">📚 '+E(T('Learn with games'))+'</h2><p class="mxb-note">'+E(T('Pick a topic: an easy lesson, then a game about it.'))+'</p><div class="mxb-chips mxl-topics">'+LESSONS.filter(function(t){return L>=t.lv[0]&&L<=t.lv[1];}).map(function(t){return '<button type="button" class="mxb-chip" data-lt="'+LESSONS.indexOf(t)+'">'+t.icon+' '+E(lsnName(t))+'</button>';}).join('')+'</div>'
-      +'<div class="mxr-filter"><span>'+shown.length+' '+E(T('games for this grade'))+'</span> <input type="search" id="mxaSearch" class="mxr-search" placeholder="'+E(T('Search games'))+'" aria-label="'+E(T('Search games'))+'"></div>'
-      +(!mine.length?'<div class="mxr-grid">'+shown.map(function(g){return card(g,ALLG.indexOf(g),NEWIDS[g.id]);}).join('')+'</div>'
-      :'<h2 class="mxr-h">✨ '+E(T('Themed games for your class'))+'</h2><div class="mxr-grid">'+mine.map(function(g){return card(g,ALLG.indexOf(g),NEWIDS[g.id]);}).join('')+'</div>'
-       +'<h2 class="mxr-h">🎮 '+E(T('More games for this grade'))+'</h2><div class="mxr-grid">'+rest.map(function(g){return card(g,ALLG.indexOf(g),NEWIDS[g.id]);}).join('')+'</div>'))
+    +(CLS.on?classHtml:'<div id="mxhw"></div>'+storyGrid(L)+'<h2 class="mxr-h">📚 '+E(T('Learn with games'))+'</h2><p class="mxb-note">'+E(T('Pick a topic: an easy lesson, then a game about it.'))+'</p><div class="mxb-chips mxl-topics">'+LESSONS.filter(function(t){return L>=t.lv[0]&&L<=t.lv[1];}).map(function(t){return '<button type="button" class="mxb-chip" data-lt="'+LESSONS.indexOf(t)+'">'+t.icon+' '+E(lsnName(t))+'</button>';}).join('')+'</div>'
+      )
     +'</div>';
   $('mxaLv').onchange=function(){ls('mx_arcade_level',this.value);renderArcade(c);};
-  if($('mxaSearch'))$('mxaSearch').oninput=function(){var q=this.value.trim().toLowerCase();c.querySelectorAll('.mxr-card[data-i]').forEach(function(b){b.style.display=!q||b.dataset.n.indexOf(q)>=0?'':'none';});};
+  c.querySelectorAll('[data-play]').forEach(function(b){b.onclick=function(){playStory(b.dataset.play);};});
+  if($('mxaSearch'))$('mxaSearch').oninput=function(){var q=this.value.trim().toLowerCase();c.querySelectorAll('.mxr-card[data-i],.mxr-card[data-play]').forEach(function(b){b.style.display=!q||b.dataset.n.indexOf(q)>=0?'':'none';});};
   c.querySelectorAll('.mxr-modes button').forEach(function(b){b.onclick=function(){CLS.on=b.dataset.m==='class';saveCls();renderArcade(c);};});
   c.querySelectorAll('.mxr-sub button').forEach(function(b){b.onclick=function(){CLS.sub=b.dataset.s;saveCls();renderArcade(c);};});
   if(CLS.on&&sub==='board'){
