@@ -27,7 +27,7 @@ function gamesHtml(){
   /* 1.3.0: every story game, the chapter games first */
   var list=(W.mxRunner&&W.mxRunner.list)||[];
   return list.map(function(g){var th=(W.mxRunner.themes[g.topic])||{sky:['#333','#555']};
-    return '<button type="button" class="mh-game" data-play="'+E(g.id)+'" data-topic="'+E(g.topic)+'" style="background:linear-gradient(160deg,'+th.sky[0]+','+th.sky[1]+')"><span>'+g.icon+'</span><b>'+E(T(g.name))+'</b></button>';}).join('');
+    return '<button type="button" class="mh-game" data-play="'+E(g.id)+'" data-topic="'+E(g.topic)+'" style="background:linear-gradient(160deg,'+th.sky[0]+','+th.sky[1]+')"><span>'+(g.img?'<img alt="" src="'+g.img+'" style="width:1.3em;height:1.3em;object-fit:contain">':g.icon)+'</span><b>'+E(T(g.name))+'</b></button>';}).join('');
 }
 function topicLevel(t){var S=course();var v=(S.levels||{})[t];return Math.max(1,Math.min(3,v||1));}
 function vidsHtml(){
