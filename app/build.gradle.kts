@@ -13,8 +13,8 @@ android {
         minSdk = 26
         targetSdk = 37 // Retained as explicitly requested; raise for a new Play submission.
         // One build for open testing and production: upload the same AAB to both tracks.
-        versionCode = 32
-        versionName = "1.3.1"
+        versionCode = 33
+        versionName = "1.2.3"
     }
 
     // Release signing stays in Android Studio or your own CI environment.
@@ -32,8 +32,8 @@ android {
     buildTypes {
         debug { isDebuggable = true }
         release {
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
                 signingConfig = signingConfigs.getByName("release")

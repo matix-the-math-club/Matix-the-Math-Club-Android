@@ -1,3 +1,7 @@
-# Matix the Math Club keeps everything simple: no reflection-based libraries,
-# no code shrinking in release by default.
+# R8 is on for release (shrink + optimize + obfuscate).
+# The app talks to the website through androidx.webkit WebMessageListener (no reflection),
+# so no extra keep rules are needed beyond the defaults.
 -dontwarn org.json.**
+# Readable crash stack traces in Play Console
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
