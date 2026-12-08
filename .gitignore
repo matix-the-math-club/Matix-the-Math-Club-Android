@@ -43,3 +43,4 @@ Thumbs.db
 .qodo/
 tools/media/course/out/
 venv/
+.claude/
