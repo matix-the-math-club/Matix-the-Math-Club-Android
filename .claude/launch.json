@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "website",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": [
+        "-c",
+        "cd /Users/ghadi/Documents/GitHub/Gha15.github.io && exec python3 -m http.server 8765"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "app",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": [
+        "-c",
+        "cd /Users/ghadi/Documents/GitHub/Matix-the-Math-Club-Android/app/src/main && exec python3 -m http.server 8766"
+      ],
+      "port": 8766
+    }
+  ]
+}

@@ -15108,7 +15108,7 @@ body.dark .mlv-fb .plus{color:#6fe3a8}
 .mlv-path button.mlv-node{width:auto;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0;border:0;background:none;transform:translateX(var(--off,0));cursor:pointer;color:inherit;font:inherit}
 .mlv-node .dot{width:64px;height:64px;font-size:1.5rem;border-radius:50%;background:#d6d6e0;color:#555;box-shadow:0 6px 0 rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center}
 .mlv-node .lbl{font-size:.78rem;font-weight:700;max-width:150px;text-align:center;line-height:1.25}.mlv-node .lbl em{display:block;font-style:normal;color:var(--mxa-accent,#5b8def);font-weight:900}
-.mlv-node.done .dot{background:#20c07a;color:#fff}.mlv-node.skip .dot{background:#9ca3af}
+.mlv-node.done .dot{background:#20c07a;color:#fff}.mlv-node.open .dot{background:var(--mxa-accent,#5b8def);color:#fff}
 .mlv-node.cur .dot{background:var(--mxa-accent,#5b8def);color:#fff;width:76px;height:76px;font-size:1.9rem;animation:mlvPulse 1.4s ease-in-out infinite}
 .mlv-node.k-run.done .dot{background:#f97316}.mlv-node.k-test.done .dot{background:#8b5cf6}.mlv-node.k-boss .dot{width:84px;height:84px}
 .mlv-node.lock{opacity:.6}
@@ -16178,7 +16178,7 @@ var MXML5=(function(){
     s.course=s.course||[];s.done=s.done||{};s.xp=s.xp||0;s.streak=s.streak||{n:0,last:''};
     s.best=s.best||{blitz:0,pop:0};s.badges=s.badges||{};s.revise=s.revise||[];s.tested=s.tested||[];
     ML.S=s;
-    if(s.placed&&s.course.length&&s.cv!==3){buildCourse();s.done={};markPlaced();save();}
+    if(s.placed&&s.course.length&&s.cv!==4){buildCourse();markPlaced();save();}
     return s;
   }
   function save(){try{lsSet(key(),JSON.stringify(ML.S));}catch(e){}}
@@ -16416,11 +16416,22 @@ var MXML5=(function(){
   /* 1.2.2: UNITS are big areas (Basics of math, Fractions & decimals...), CHAPTERS are topics
      (Fractions, Algebra...), LESSONS are the small steps. Each chapter has 3 levels of 10 steps,
      about 300 steps in all: a few a day takes over 3 months. */
-  var UNITS=[['Basics of math',['arith','neg','ops']],['Fractions & decimals',['frac','dec']],['Algebra & powers',['alg','pow']],['Shapes & data',['geo','stat']]];
+  var UNITS=[['Basics of math',['arith','neg','ops']],['Fractions & decimals',['frac','dec']],['Algebra & powers',['alg','pow']],['Shapes & data',['geo','stat']],
+    /* video lessons: every lesson video is its own lesson, with the video's own questions */
+    ['Video lessons \u00B7 Grades 1\u20133',[],['g1','g2','g3']],['Video lessons \u00B7 Grades 4\u20136',[],['g4','g5','g6']],['Video lessons \u00B7 Grades 7\u20139',[],['g7','g8','g9']],['Video lessons \u00B7 Grade 10 and up',[],['g10','g11','g12','college']]];
   var LEVEL=[['a','lesson','a'],['b','lesson','b'],['p','blitz'],['q','lesson','a'],['r','run'],['s','lesson','b'],['u','blitz'],['v','run'],['w','lesson','b'],['t','test']];
+  function vidList(){try{return (window.mxCourse&&window.mxCourse.data&&window.mxCourse.data.lessons)||[];}catch(e){return [];}}
+  function vidGet(id){return vidList().filter(function(l){return l.id===id;})[0]||null;}
+  var VID_T=[['frac',/frac/],['dec',/dec|percent/],['neg',/negative|integers/],['ops',/order_ops/],['alg',/^eq_|linear|inequal|slope|algebra|function|quadratic/],['geo',/area|perimeter|shapes|angle|pythag|volume|circle|triang/],['pow',/exponent|square_roots|sci_notation|log/],['stat',/mean|median|probab|std_dev|data/]];
+  function vidTopic(l){for(var i=0;i<VID_T.length;i++)if(VID_T[i][1].test(l.id))return VID_T[i][0];return 'arith';}
   function buildCourse(){
-    var nodes=[];
+    var nodes=[],vids=vidList(),gname={};
+    try{window.mxCourse.data.grades.forEach(function(g){gname[g[0]]=g[1];});}catch(e){}
     UNITS.forEach(function(U,ui){
+      if(U[2]){
+        vids.forEach(function(l){if(U[2].indexOf(l.grade)>=0)nodes.push({id:'v_'+l.id,kind:'lesson',vid:l.id,topic:vidTopic(l),L:1,part:'a',unit:ui,head:gname[l.grade]||l.grade});});
+        return;
+      }
       U[1].forEach(function(tid){
         for(var L=1;L<=3;L++)LEVEL.forEach(function(st){
           var n={id:'u'+ui+tid+L+st[0],kind:st[1],topic:tid,L:L,unit:ui,chap:tid,ch:L};
@@ -16430,14 +16441,28 @@ var MXML5=(function(){
       });
       nodes.push({id:'u'+ui+'boss',kind:'boss',topics:U[1],unit:ui,ch:0});
     });
-    ML.S.course=nodes;ML.S.cv=3;
+    ML.S.course=nodes;ML.S.cv=vids.length?4:3;
   }
   /* tick off the chapters the warm-up says you already know */
+  /* A lesson is only ever finished (you did it), playable or locked. Lessons you placed out of
+     are playable, never ticked for you; this also clears the old automatic ticks. */
   function markPlaced(){
-    var S=ML.S;
-    S.course.forEach(function(n){if(n.kind!=='boss'&&n.L<=(S.levels[n.topic]||0)&&!S.done[n.id])S.done[n.id]={stars:1,best:0,skip:true};});
+    var S=ML.S;Object.keys(S.done).forEach(function(k){if(S.done[k]&&S.done[k].skip)delete S.done[k];});
+  }
+  function isPlaced(n){return !n.vid&&n.kind!=='boss'&&n.L<=(ML.S.levels[n.topic]||0);}
+  /* the next step of the main course, plus the next lesson of each video unit */
+  function openIds(){
+    var S=ML.S,o={},main=null,seen={};
+    S.course.forEach(function(n){
+      if(S.done[n.id])return;
+      if(n.vid){if(!seen[n.unit]){seen[n.unit]=1;o[n.id]=1;}}
+      else if(isPlaced(n))o[n.id]=1;
+      else if(!main){main=n;o[n.id]=1;}
+    });
+    return o;
   }
   function nodeTitle(n){
+    if(n.vid){var vl=vidGet(n.vid);return '\uD83C\uDFAC '+(vl?tr(vl.title):tr('Video lesson'));}
     if(n.kind==='lesson'){var t=BY[n.topic];return t.emoji+' '+t.name+' \u00B7 Part '+(n.part==='a'?1:2);}
     if(n.kind==='run'){var gm=window.mxRunner&&window.mxRunner.games&&window.mxRunner.games[n.topic];return (gm?gm.icon+' '+tr(gm.name):'\uD83C\uDFAE '+tr('Path Runner'));}
     if(n.kind==='test')return '\uD83C\uDFC1 '+tr('Chapter')+' '+n.L+' '+tr('test');
@@ -16446,6 +16471,7 @@ var MXML5=(function(){
     return '\uD83D\uDC51 Final Quest';
   }
   function nodeSub(n){
+    if(n.vid)return tr('Watch the video, then answer its questions');
     if(n.kind==='lesson')return (n.part==='a'?'Learn the trick, then try 5 questions':'Level-up round with speed bonuses')+' \u00B7 Level '+n.L;
     if(n.kind==='run')return tr('Run through the right answers and beat the boss');
     if(n.kind==='test')return tr('8 questions \u2014 get 6 right to finish the chapter');
@@ -16453,7 +16479,7 @@ var MXML5=(function(){
     if(n.kind==='game')return 'A minigame that replays what you just learned';
     return 'Mixed challenge \u2014 your big moment!';
   }
-  function nextNode(){var c=ML.S.course;for(var i=0;i<c.length;i++)if(!ML.S.done[c[i].id])return c[i];return null;}
+  function nextNode(){var c=ML.S.course,d=ML.S.done,i;for(i=0;i<c.length;i++)if(!d[c[i].id]&&!c[i].vid&&!isPlaced(c[i]))return c[i];for(i=0;i<c.length;i++)if(!d[c[i].id])return c[i];return null;}
   function nodeLevels(topics){var o={};topics.forEach(function(t){o[t]=Math.max(1,Math.min(3,ML.S.levels[t]||1));});return o;}
   function courseTopics(){var t=ML.S.tested.slice();ML.S.course.forEach(function(n){if(n.kind==='lesson'&&t.indexOf(n.topic)<0)t.push(n.topic);});return t.length?t:['arith','frac'];}
 
@@ -16476,7 +16502,7 @@ var MXML5=(function(){
     var go=$q('#mlGo');if(go)go.onclick=function(){openNode(nx);};
     $q('.mlv-path').onclick=function(e){
       var b=e.target.closest('button');if(!b)return;var n=S.course[+b.getAttribute('data-i')];
-      if(!S.done[n.id]&&(!nx||nx.id!==n.id)){try{toast('Finish the one before first \u2014 you\u2019ve got this! \uD83D\uDCAA','');}catch(x){}return;}
+      if(!S.done[n.id]&&(!nx||nx.id!==n.id)&&!openIds()[n.id]){try{toast('Finish the one before first \u2014 you\u2019ve got this! \uD83D\uDCAA','');}catch(x){}return;}
       openNode(n);
     };
     $q('#mlFreePop').onclick=function(){openNode({id:'free-pop',kind:'game',topics:courseTopics(),free:true});};
@@ -16490,18 +16516,19 @@ var MXML5=(function(){
   }
   var STEP_IC={lesson:'📖',blitz:'⚡',run:'🎮',test:'🏁',boss:'👑',game:'🫧'};
   function trailHtml(S,nx){
-    var h='',lastU=-1,lastT='',lastC=-1,k=0;
+    var h='',lastU=-1,lastT='',lastC=-1,k=0,open=openIds();
     S.course.forEach(function(n,i){
       if(n.unit!==lastU){
         lastU=n.unit;lastT='';var un=S.course.filter(function(x){return x.unit===n.unit;}),ud=un.filter(function(x){return S.done[x.id];}).length;
         h+='<div class="mlv-unit" style="--tc:'+['#ec4899','#f59e0b','#6366f1','#14b8a6'][n.unit%4]+'"><small>'+tr('Unit')+' '+(n.unit+1)+'</small><b>'+E(tr(UNITS[n.unit][0]))+'</b><span>'+ud+' / '+un.length+'</span></div>';
       }
+      if(n.head&&n.head!==lastT){lastT=n.head;h+='<div class="mlv-chap big">\uD83C\uDFAC '+E(tr(n.head))+'</div>';}
       if(n.chap&&n.chap!==lastT){lastT=n.chap;lastC=-1;var t=BY[n.chap];h+='<div class="mlv-chap big">'+tr('Chapter')+': '+t.emoji+' '+E(t.name)+'</div>';}
       if(n.kind==='boss')h+='<div class="mlv-chap">👑 '+tr('Unit test')+'</div>';
-      else if(n.ch!==lastC){lastC=n.ch;h+='<div class="mlv-chap">'+tr('Level')+' '+n.ch+'</div>';}
-      var d=S.done[n.id],cur=nx&&nx.id===n.id,off=Math.round(Math.sin(k++*0.9)*70);
-      h+='<button type="button" class="mlv-node k-'+n.kind+(d?' done':(cur?' cur':' lock'))+(d&&d.skip?' skip':'')+'" data-i="'+i+'" style="--off:'+off+'px"'+(cur?' id="mlCur"':'')+' aria-label="'+E(nodeTitle(n))+'">'
-        +'<span class="dot">'+(d?(d.skip?'⏩':'✓'):(cur?STEP_IC[n.kind]:'🔒'))+'</span>'
+      else if(!n.vid&&n.ch!==lastC){lastC=n.ch;h+='<div class="mlv-chap">'+tr('Level')+' '+n.ch+'</div>';}
+      var d=S.done[n.id],cur=nx&&nx.id===n.id,play=!d&&!cur&&open[n.id],off=Math.round(Math.sin(k++*0.9)*70);
+      h+='<button type="button" class="mlv-node k-'+n.kind+(d?' done':(cur?' cur':(play?' open':' lock')))+'" data-i="'+i+'" style="--off:'+off+'px"'+(cur?' id="mlCur"':'')+' aria-label="'+E(nodeTitle(n))+'">'
+        +'<span class="dot">'+(d?'✓':((cur||play)?STEP_IC[n.kind]:'🔒'))+'</span>'
         +'<span class="lbl">'+E(nodeTitle(n))+(cur?'<em>'+tr('Start')+'</em>':'')+'</span></button>';
     });
     return h;
@@ -16570,6 +16597,7 @@ var MXML5=(function(){
   }
   function lessonCards(n){
     var cards=lessonDeck(n),tp=BY[n.topic],k=0,vid=null;try{vid=window.mxCourse&&window.mxCourse.videoFor(n.topic,n.L,n.part);}catch(e){}
+    if(n.vid){vid=vidGet(n.vid);cards=vid?[{h:tr(vid.title),b:tr(vid.sub||'Watch the video, then try the questions.')}]:[];}
     if(!cards.length&&vid)cards=[{h:tp.name,b:tr('Watch the video, then try the questions.')}];
     function card(){
       var c=cards[k],last=k>=cards.length-1;
@@ -16588,6 +16616,17 @@ var MXML5=(function(){
   }
   function lessonQuiz(n){
     var tp=BY[n.topic],L=n.L,Lm=Math.max(1,L-1),Lh=Math.min(3,L+1);
+    var vl=n.vid?vidGet(n.vid):null;
+    if(vl&&vl.quiz&&vl.quiz.length){
+      /* a video lesson asks the video's own questions */
+      return runQuiz({
+        mode:'lesson',title:tr(vl.title),total:vl.quiz.length,speed:false,
+        next:function(i){var z=vl.quiz[i],ch=[z[1]].concat(z[2]||[]).map(String);ch.sort(function(){return Math.random()-.5;});
+          return {t:n.topic,lvl:1,p:'',q:tr(z[0]),type:'mc',ch:ch,a:String(z[1]),why:'',hint:tr('Think back to the video.')};},
+        onDone:function(res){finishLesson(n,res);},
+        onExit:function(){route();}
+      });
+    }
     var plan=n.part==='a'?[Lm,Lm,L,L,L]:[L,L,L,Lh,Lh];
     runQuiz({
       mode:'lesson',title:tp.name,total:plan.length,speed:n.part==='b',
