@@ -15027,6 +15027,7 @@ body.dark .mx5-eng{background:rgba(255,255,255,.1);color:#e8e8ee}body.dark .mx5-
 .mlv-chip.on{background:var(--mxa-accent,#5b8def);border-color:var(--mxa-accent,#5b8def);color:var(--mxa-accent-ink,#fff)}
 .mlv-text{width:100%;margin-top:12px;padding:12px;border-radius:14px;border:1.5px solid var(--mxa-line,rgba(0,0,0,.14));background:var(--mxa-panel2,#f6f6f9);color:var(--mxa-ink,#1c1d22);font:inherit;resize:vertical;min-height:64px}
 .mlv-text::placeholder,.mlv-input::placeholder{color:var(--mxa-dim2,#777)}
+button,.btn{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .mlv-actions{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:14px}
 .mlv .btn{min-height:46px;padding:10px 20px;border-radius:14px;font-size:1rem;color:#fff}
 .mlv-go{flex:0 0 auto}
@@ -16344,6 +16345,8 @@ var MXML5=(function(){
       if(ok)fb.innerHTML='<div class="mlv-verdict ok">\u2705 '+E(tr('Correct!'))+'</div><b>'+MX.pick(PRAISE)+'</b>'+(pts?' <span class="plus">+'+pts+'</span>':'')+'<div class="why">'+(q.why||'')+'</div>';
       else fb.innerHTML='<div class="mlv-verdict no">'+(timedOut?'\u23F0 '+E(tr('Time\u2019s up!'))+' \u2014 ':'')+'\u274C '+E(tr('Incorrect'))+'</div><b>'+(gentle?'No worries \u2014 that helps me find your level! \uD83C\uDF31':MX.pick(OOPS))+'</b><div class="why">'+E(tr('The correct answer is'))+' <b>'+E(fixNeg(q.a))+'</b>'+(btn||v==null?'':' ('+E(tr('you wrote'))+' '+E(fixNeg(String(v).trim()))+')')+'. '+(q.why||'')+'</div>';
       nextBtn.hidden=false;nextBtn.textContent=(i+1>=cfg.total)?'Finish \uD83C\uDF89':'Next \u2192';
+      /* keep the button above the floating dock when the explanation is long */
+      setTimeout(function(){try{var r=nextBtn.getBoundingClientRect();if(r.bottom>window.innerHeight-130)nextBtn.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}},80);
       setStats();setTimeout(function(){try{nextBtn.focus();}catch(e){}},30);
     }
     nextBtn.onclick=function(){

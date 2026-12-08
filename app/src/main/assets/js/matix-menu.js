@@ -72,8 +72,8 @@ function openSheet(from){
     +'<div class="mxmo-head"><h2>'+E(T('Menu'))+'</h2><button type="button" class="mxmo-x" data-close="1" aria-label="'+E(T('Close menu'))+'">✕</button></div>'
     +'<input type="search" class="mxmo-q" id="mxmoQ" placeholder="'+E(T('Find a section…'))+'" aria-label="'+E(T('Find a section'))+'">'
     +'<div class="mxmo-grid" id="mxmoGrid">'+SECTIONS.map(function(s){
-        return '<button type="button" class="mxmo-tile'+(cur&&cur.kind===s[0]?' on':'')+'" data-k="'+s[0]+'"'+(cur&&cur.kind===s[0]?' aria-current="page"':'')+'><span aria-hidden="true">'+s[1]+'</span>'+E(T(s[2]))+'</button>';
-      }).join('')+'<button type="button" class="mxmo-tile" data-k="search"><span aria-hidden="true">🔍</span>'+E(T('Search'))+'</button></div>'
+        return '<button type="button" class="mxmo-tile'+(cur&&cur.kind===s[0]?' on':'')+'" data-k="'+s[0]+'"'+(cur&&cur.kind===s[0]?' aria-current="page"':'')+'><span aria-hidden="true">'+s[1]+'</span><span class="mxmo-l">'+E(T(s[2]))+'</span></button>';
+      }).join('')+'<button type="button" class="mxmo-tile" data-k="search"><span aria-hidden="true">🔍</span><span class="mxmo-l">'+E(T('Search'))+'</span></button></div>'
     +'<h3>'+E(T('Easier to use'))+'</h3>'
     +'<div class="mxmo-set"><span>🔡 '+E(T('Text size'))+'</span><div class="mxmo-seg" role="radiogroup" aria-label="'+E(T('Text size'))+'">'
       +SIZES.map(function(v){return '<button type="button" role="radio" aria-checked="'+(v===ts)+'" class="'+(v===ts?'on':'')+'" data-ts="'+v+'" style="font-size:'+(v/100)+'rem">A</button>';}).join('')+'</div></div>'

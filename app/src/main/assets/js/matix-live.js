@@ -15,7 +15,7 @@
         var o={t:'live',on:true,
             title:(title&&title.textContent)||'Math Learn',
             progress:bar?(parseFloat(bar.style.width)||0)/100:0,
-            points:num('#qPts'),streak:num('#qStk b'),result:''};
+            points:num('#qPts'),streak:num('#qStk b'),stats:!!D.getElementById('qPts'),result:''};
         var fb=D.getElementById('qFb');
         if(fb&&!fb.hidden){if(fb.classList.contains('ok'))o.result='ok';else if(fb.classList.contains('no'))o.result='no';}
         var key=JSON.stringify(o);

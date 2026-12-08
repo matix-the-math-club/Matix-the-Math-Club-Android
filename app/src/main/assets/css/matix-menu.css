@@ -27,7 +27,9 @@ body.no-motion .mxmo-panel{animation:none}
 .mxmo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
 .mxmo-tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;min-height:84px;border-radius:16px;border:1px solid var(--border,rgba(0,0,0,.1));
   background:transparent;color:inherit;font:700 .82rem/1.2 inherit;font-family:inherit;cursor:pointer;text-align:center}
-.mxmo-tile span{font-size:1.6rem}
+/* only the emoji is big; the label (which can hold the Matix logo and a BETA badge) stays on one line at text size */
+.mxmo-tile>span:first-child{font-size:1.6rem}
+.mxmo-tile .mxmo-l{display:block;max-width:100%}
 .mxmo-tile.on{border-color:#8b5cf6;background:rgba(139,92,246,.12)}
 .mxmo-tile[hidden]{display:none}
 .mxmo-panel h3{margin:18px 0 8px;font-size:1rem}
