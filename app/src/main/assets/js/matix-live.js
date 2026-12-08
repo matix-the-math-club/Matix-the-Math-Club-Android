@@ -1,5 +1,5 @@
-/* Tells the native app how a Math Learn round is going, so the iPhone can show it in the
-   Dynamic Island. Android ignores these messages. It only reads what is already on screen. */
+/* Tells the native app how a Math Learn round is going, so the iPhone can show it (and whether the last
+   answer was correct) in the Dynamic Island. Android ignores these messages. It only reads what is already on screen. */
 (function(){
     'use strict';
     var W=window, D=document, last='', on=false;
@@ -15,7 +15,9 @@
         var o={t:'live',on:true,
             title:(title&&title.textContent)||'Math Learn',
             progress:bar?(parseFloat(bar.style.width)||0)/100:0,
-            points:num('#qPts'),streak:num('#qStk b')};
+            points:num('#qPts'),streak:num('#qStk b'),result:''};
+        var fb=D.getElementById('qFb');
+        if(fb&&!fb.hidden){if(fb.classList.contains('ok'))o.result='ok';else if(fb.classList.contains('no'))o.result='no';}
         var key=JSON.stringify(o);
         if(key!==last){last=key;on=true;send(o);}
     },1000);
