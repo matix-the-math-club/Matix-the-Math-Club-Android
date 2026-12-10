@@ -50,7 +50,7 @@
         {e:'🦉',h:'Math Learn',p:'Find your level, then follow your own course: a short video, exercises, and a game in every chapter.'},
         {e:'🎮',h:'Math games',p:'Jump over lava, fly rockets and race the clock. Every game is powered by math answers.'},
         {e:'💬',h:'Chat and friends',p:'Add friends and talk math in Math Chat. Messages are end-to-end encrypted, so only you and your friend can read them.'},
-        {e:'✨',h:'Matix AI',p:'Stuck on a question? Matix AI explains it step by step.'},
+        {e:'🆘',h:'Need help?',p:'Stuck in a lesson? A help button gives you the steps in words.'},
         {e:'🧑‍🎨',h:'Your 3D avatar',p:'Build your own avatar, and win new hair, hats and outfits from chests as you learn.'}
     ];
     function intro(done){

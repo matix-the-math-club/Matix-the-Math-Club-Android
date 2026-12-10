@@ -1,4 +1,4 @@
-/* Matix 1.2.5: "Need help?" inside Math Learn lessons (this replaces Matix AI).
+/* Matix 1.2.5: "Need help?" inside Math Learn lessons.
    window.mxHelp.about(q)  -> short words about what the question is asking
    window.mxHelp.steps(q)  -> the method in steps, in words only (never the numbers or the answer)
    window.mxHelp.simple(q) -> the idea said again more simply, for "I did not understand" */

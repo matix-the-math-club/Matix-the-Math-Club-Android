@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- Session/API-key storage persists across normal launches, but is not cloud-backed-up. -->
+    <!-- Session storage persists across normal launches, but is not cloud-backed-up. -->
     <exclude domain="root" path="app_webview/" />
 </full-backup-content>
