@@ -1,0 +1,201 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "learn": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "profiles": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "arcade": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "calls": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "hubprojects": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "points": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "learnai": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "notifications": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "point_requests": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "chatMeta": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "bugs": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "profile_comments": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "ideas": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "follows": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "lessons": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "home": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "changelog": {
+      ".read": "auth!=null",
+      ".write": "root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com','')).val()==='owner'"
+    },
+    "apppages": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "presence": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "member_notes": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "homework_done": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "hints": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "funny_memes": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "course": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "chatPing": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "call_invites": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "student_of": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "homework": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "exercises": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "classes": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "friendReq": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "friendSent": {
+      ".read": "auth!=null",
+      ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()"
+    },
+    "members": {
+      "$u": {
+        ".read": "auth.token.email.replace('@users.matixthemathclub.com','')===$u || root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com','')).val()==='owner'",
+        ".write": "(auth.token.email.replace('@users.matixthemathclub.com','')===$u && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists()) || root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com','')).val()==='owner'",
+        "password": {
+          ".validate": "false"
+        }
+      }
+    },
+    "roles": {
+      ".read": "auth!=null",
+      ".write": "root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com','')).val()==='owner'"
+    },
+    "bans": {
+      ".read": "auth!=null",
+      ".write": "root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com','')).val()==='owner'"
+    },
+    "teachers": {
+      ".read": "auth!=null",
+      ".write": "root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com','')).val()==='owner'"
+    },
+    "school_admins": {
+      ".read": "auth!=null",
+      ".write": "root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com','')).val()==='owner'"
+    },
+    "deletions": {
+      ".read": "root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com','')).val()==='owner'",
+      ".write": "root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com','')).val()==='owner'"
+    },
+    "deletion_backups": {
+      ".read": "root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com','')).val()==='owner'",
+      ".write": "root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com','')).val()==='owner'"
+    },
+    "config": {
+      ".read": "auth!=null",
+      ".write": "root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com','')).val()==='owner'"
+    },
+    "emailIndex": {
+      ".read": true,
+      ".write": "auth!=null"
+    },
+    "authCodes": {
+      "$u": {
+        ".read": true,
+        ".write": true
+      }
+    },
+    "friends": {
+      "$u": {
+        ".read": "auth.token.email.replace('@users.matixthemathclub.com','')===$u",
+        "$f": {
+          ".write": "auth.token.email.replace('@users.matixthemathclub.com','')===$u || auth.token.email.replace('@users.matixthemathclub.com','')===$f"
+        }
+      }
+    },
+    "e2eKeys": {
+      ".read": "auth!=null",
+      "$u": {
+        ".write": "auth.token.email.replace('@users.matixthemathclub.com','')===$u"
+      }
+    },
+    "chats": {
+      "$id": {
+        ".read": "auth!=null && ($id.beginsWith(auth.token.email.replace('@users.matixthemathclub.com','')+'__') || $id.endsWith('__'+auth.token.email.replace('@users.matixthemathclub.com','')))",
+        ".write": "auth!=null && !root.child('bans').child(auth.token.email.replace('@users.matixthemathclub.com','')).exists() && ($id.beginsWith(auth.token.email.replace('@users.matixthemathclub.com','')+'__') || $id.endsWith('__'+auth.token.email.replace('@users.matixthemathclub.com','')))"
+      }
+    }
+  }
+}

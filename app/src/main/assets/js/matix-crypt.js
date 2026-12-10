@@ -91,7 +91,7 @@ function recDec(r,F,upPath,base,cond){
     if(isEnc(v))r[f]=dec(v);
     if(old&&v&&upPath&&!migrated[upPath+'#'+f]){(up=up||{})[f]=enc(r[f]);migrated[upPath+'#'+f]=1;}
   });
-  if(up){try{fetch(base+upPath+'.json',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(up)})['catch'](function(){});}catch(e){}}
+  if(up){try{(W.mxDbUrl?W.mxDbUrl(base+upPath+'.json'):Promise.resolve(base+upPath+'.json')).then(function(u){return fetch(u,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(up)});})['catch'](function(){});}catch(e){}}
   return r;
 }
 function scalar(v,dir){return typeof v!=='string'?v:(dir==='enc'?enc(v):dec(v));}
@@ -109,7 +109,7 @@ function chatMap(map,dir,cid,base){
     if(isEnc(m.text))m.text=dec(m.text);
     if(old&&m.text&&cid&&!migrated['c'+cid+'/'+k]){(up=up||{})[k+'/text']=enc(m.text);migrated['c'+cid+'/'+k]=1;}
   });
-  if(up){try{fetch(base+'/chats/'+cid+'/messages.json',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(up)})['catch'](function(){});}catch(e){}}
+  if(up){try{(W.mxDbUrl?W.mxDbUrl(base+'/chats/'+cid+'/messages.json'):Promise.resolve(base+'/chats/'+cid+'/messages.json')).then(function(u){return fetch(u,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(up)});})['catch'](function(){});}catch(e){}}
   return map;
 }
 

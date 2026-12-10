@@ -14,7 +14,7 @@ var D=document,W=window,FBU='https://matix-1d538-default-rtdb.firebaseio.com',SI
 function $(id){return D.getElementById(id);}
 function T(s){try{return typeof W.tr==='function'?W.tr(s):s;}catch(e){return s;}}
 function E(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function raw(p){return fetch(FBU+p+'.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})['catch'](function(){return null;});}
+function raw(p){return (window.mxDbUrl?window.mxDbUrl(FBU+p+'.json'):Promise.resolve(FBU+p+'.json')).then(function(u){return fetch(u,{cache:'no-store'});}).then(function(r){return r.ok?r.json():null;})['catch'](function(){return null;});}
 function me(){return W.ME||null;}
 function owner(){try{return typeof W.isOwner==='function'&&W.isOwner();}catch(e){return false;}}
 

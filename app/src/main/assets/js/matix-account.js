@@ -26,7 +26,7 @@ function fb(path,method,data){
   var o={method:method||'GET'};
   if(data!==undefined){o.headers={'Content-Type':'application/json'};o.body=JSON.stringify(data);}
   if(data!==undefined&&typeof W.mxCryptXform==='function'){data=W.mxCryptXform(base(),path,data,'enc');o.body=JSON.stringify(data);}
-  return fetch(base()+path+'.json',o).then(function(r){if(!r.ok)throw new Error('db '+r.status);return r.json();}).then(function(d){return typeof W.mxCryptXform==='function'?W.mxCryptXform(base(),path,d,'dec'):d;});
+  return (window.mxDbUrl?window.mxDbUrl(base()+path+'.json'):Promise.resolve(base()+path+'.json')).then(function(u){return fetch(u,o);}).then(function(r){if(!r.ok)throw new Error('db '+r.status);return r.json();}).then(function(d){return typeof W.mxCryptXform==='function'?W.mxCryptXform(base(),path,d,'dec'):d;});
 }
 var get=function(p){return fb(p);},put=function(p,d){return fb(p,'PUT',d);},patch=function(p,d){return fb(p,'PATCH',d);},del=function(p){return fb(p,'DELETE');};
 function normU(u){return typeof W.normUser==='function'?W.normUser(u):String(u||'').toLowerCase().replace(/[^a-z0-9_]/g,'');}
@@ -162,6 +162,8 @@ async function doJoinEmail(rawU,pass,email){
   var ex=await get('/members/'+enc(u));
   if(ex)return 'taken';
   if(!(await emailFree(email,u)))return 'emailtaken';
+  if(typeof W.setUser==='function')W.setUser(u);
+  if(W.mxAuth&&W.mxAuth.on){try{await W.mxAuth.link(u,pass);}catch(e){}}
   await put('/members/'+enc(u),{passHash:await W.mxPassHash(u,pass),joinedAt:Date.now(),testUser:true,email:email,emailVerified:false});
   try{await put('/profiles/'+enc(u),{displayName:u,bio:'',updatedAt:Date.now()});}catch(e){}
   if(typeof W.setUser==='function')W.setUser(u);
@@ -471,6 +473,7 @@ function dlgPassword(u){
 }
 async function setPassword(u,p){
   var rev=Date.now();
+  if(W.mxAuth&&W.mxAuth.on){try{await W.mxAuth.changePassword(u,p);}catch(e){}}
   await patch('/members/'+enc(u),{passHash:await W.mxPassHash(u,p),password:null,passwordChangedAt:rev,sessionRev:rev});
   try{W.setLocalSessionRev(u,rev);}catch(e){}
 }

@@ -2278,6 +2278,7 @@ body.dark{--mxa-dot:rgba(255,255,255,.075)}
 <link rel="stylesheet" href="css/matix-account.css">
 <script src="js/matix-svg.js"></script>
 <script src="js/matix-crypt.js"></script>
+<script src="js/matix-auth.js"></script>
 <style id="mxPwEyeCss">
 /* top bar: one logo only (the wordmark next to the tabs) */
 #titlebar #tbLogo{display:none !important}
@@ -2694,11 +2695,13 @@ function fileToText(f){return new Promise(function(res,rej){var r=new FileReader
 function fileToDataURL(f){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(r.result);};r.onerror=rej;r.readAsDataURL(f);});}
 
 /* ---------- Firebase REST ---------- */
-function fbGet(path,base){return fetch((base||FB)+path+'.json').then(function(r){return r.json();}).then(function(d){return mxCryptXform(base||FB,path,d,'dec');})['catch'](function(){return null;});}
-function fbPut(path,data,base){return fetch((base||FB)+path+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(mxCryptXform(base||FB,path,data,'enc'))}).then(function(r){return r.json();}).then(function(d){return mxCryptXform(base||FB,path,d,'dec');})['catch'](function(){return null;});}
-function fbPost(path,data,base){return fetch((base||FB)+path+'.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(mxCryptXform(base||FB,path,data,'enc',true))}).then(function(r){return r.json();})['catch'](function(){return null;});}
-function fbPatch(path,data,base){return fetch((base||FB)+path+'.json',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(mxCryptXform(base||FB,path,data,'enc'))}).then(function(r){return r.json();}).then(function(d){return mxCryptXform(base||FB,path,d,'dec');})['catch'](function(){return null;});}
-function fbDel(path,base){return fetch((base||FB)+path+'.json',{method:'DELETE'})['catch'](function(){});}
+/* 1.2.5: every call carries the Firebase Auth token when there is one (js/matix-auth.js) */
+function fbU(path,base){var u=(base||FB)+path+'.json';return window.mxDbUrl?window.mxDbUrl(u):Promise.resolve(u);}
+function fbGet(path,base){return fbU(path,base).then(function(u){return fetch(u);}).then(function(r){return r.json();}).then(function(d){return mxCryptXform(base||FB,path,d,'dec');})['catch'](function(){return null;});}
+function fbPut(path,data,base){return fbU(path,base).then(function(u){return fetch(u,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(mxCryptXform(base||FB,path,data,'enc'))});}).then(function(r){return r.json();}).then(function(d){return mxCryptXform(base||FB,path,d,'dec');})['catch'](function(){return null;});}
+function fbPost(path,data,base){return fbU(path,base).then(function(u){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(mxCryptXform(base||FB,path,data,'enc',true))});}).then(function(r){return r.json();})['catch'](function(){return null;});}
+function fbPatch(path,data,base){return fbU(path,base).then(function(u){return fetch(u,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(mxCryptXform(base||FB,path,data,'enc'))});}).then(function(r){return r.json();}).then(function(d){return mxCryptXform(base||FB,path,d,'dec');})['catch'](function(){return null;});}
+function fbDel(path,base){return fbU(path,base).then(function(u){return fetch(u,{method:'DELETE'});})['catch'](function(){});}
 
 /* ---------- auth ---------- */
 function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
@@ -2732,12 +2735,12 @@ function bumpSessionRev(u){
   var rev=Date.now();
   return fbPatch('/members/'+encodeURIComponent(u),{sessionRev:rev}).then(function(){return rev;});
 }
-function doSignOut(){var u=ME||getUser();clearUser();lsDel(KEEP_KEY);if(u)clearLocalSessionRev(u);location.reload();}
+function doSignOut(){var u=ME||getUser();if(window.mxAuth)mxAuth.signOut(u);clearUser();lsDel(KEEP_KEY);if(u)clearLocalSessionRev(u);location.reload();}
 function doSignOutAll(){
   if(!ME&&!getUser()){toast('You are not signed in','err');return;}
   var u=ME||getUser();
   customConfirm('Sign out of all devices? Every phone, tablet, and browser will need to sign in again.',function(){
-    bumpSessionRev(u).then(function(){clearUser();lsDel(KEEP_KEY);clearLocalSessionRev(u);toast('Signed out everywhere');location.reload();});
+    bumpSessionRev(u).then(function(){if(window.mxAuth)mxAuth.signOut(u);clearUser();lsDel(KEEP_KEY);clearLocalSessionRev(u);toast('Signed out everywhere');location.reload();});
   });
 }
 var ROLE_OWNER=false;
@@ -2758,7 +2761,9 @@ function doSignIn(rawU,pass){
     if(!ok)return false;
     return fbGet('/bans/'+encodeURIComponent(u)).then(function(b){
       if(b){toast('This account has been suspended by the owner.','err');return false;}
-      setUser(u);return true;
+      setUser(u);
+      if(window.mxAuth&&mxAuth.on)return mxAuth.link(u,pass).then(function(){return true;},function(){return true;});
+      return true;
     });
   });
 }
@@ -2770,7 +2775,8 @@ function doJoin(rawU,pass){
   if(mxReservedName(u))return Promise.resolve('reserved');
   return fbGet('/members/'+encodeURIComponent(u)).then(function(ex){
     if(ex)return 'taken';
-    return mxPassHash(u,pass).then(function(h){return fbPut('/members/'+encodeURIComponent(u),{passHash:h,joinedAt:Date.now(),testUser:true});}).then(function(){
+    setUser(u);
+    return (window.mxAuth&&mxAuth.on?mxAuth.link(u,pass):Promise.resolve()).then(function(){return mxPassHash(u,pass);}).then(function(h){return fbPut('/members/'+encodeURIComponent(u),{passHash:h,joinedAt:Date.now(),testUser:true});}).then(function(){
       fbPut('/profiles/'+encodeURIComponent(u),{displayName:u,bio:'',updatedAt:Date.now()});
       setUser(u);return 'ok';
     });
