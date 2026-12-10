@@ -39,12 +39,14 @@ function addTab(){
   try{W.navPaint();}catch(e){}
 }
 function check(){
+  TEACH=false;ADMIN=false;
   var u=me();if(!u)return;
   if(owner()){TEACH=true;ADMIN=true;addTab();return;}
   raw('/teachers/'+encodeURIComponent(u)).then(function(t){if(t){TEACH=true;addTab();}});
   raw('/school_admins/'+encodeURIComponent(u)).then(function(a){if(a){ADMIN=true;addTab();}});
 }
 function page(c){
+  if(!TEACH&&!ADMIN){c.innerHTML='<div class="mxs-app"><div class="mxs-hero"><div class="mxs-ic">🍎</div><h1>'+E(T('Teacher'))+'</h1><p>'+E(T('This page is for teachers and school administrators.'))+'</p></div></div>';return;}
   c.innerHTML='<div class="mxs-app"><div class="mxs-hero"><div class="mxs-ic">🍎</div><h1>'+E(T('Teacher'))+'</h1>'
     +'<p>'+E(T('Make classes and student accounts, give homework with easy lessons, and run live quizzes on the smart board with Matix Present. It all happens on the Matix website.'))+'</p>'
     +'<a class="btn mxs-open" href="'+SITE+'/#/teacher" target="_blank" rel="noopener">🌐 '+E(T('Open the Teacher page on the website'))+'</a>'

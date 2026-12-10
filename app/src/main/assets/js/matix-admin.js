@@ -28,21 +28,22 @@ function loadRoles(force){
 function roleOf(u){var r=String(ROLES[u]||'').toLowerCase();if(LADDER.indexOf(r)>-1)return r;return (W.MC_CORE||[]).indexOf(u)>-1?'member':'user';}
 
 function setRole(u,role){
-  return W.fbPut('/roles/'+enc(u),role).then(function(){
+  return W.fbPut('/roles/'+enc(u),role).then(function(r){
+    if(r==null){toast('Not saved. Check your internet and try again.','err');throw new Error('offline');}
     ROLES[u]=role;
     W.fbPost('/notifications/'+enc(u),{type:'role',title:ICON[role]+' You are now '+(role==='admin'?'an':'a')+' '+role,body:'@'+me()+' changed your role in the club.',at:Date.now(),from:me()});
     toast(ICON[role]+' @'+u+' is now '+role,'ok');
   });
 }
 function deleteUser(u){
-  var p=['/members/','/profiles/','/roles/','/profile_comments/','/follows/'].map(function(x){return W.fbGet(x+enc(u));});
+  var p=['/members/','/profiles/','/roles/','/profile_comments/','/follows/','/friends/','/arcade/best/','/teachers/','/school_admins/'].map(function(x){return W.fbGet(x+enc(u));});
   return Promise.all(p).then(function(r){
-    var backup={member:r[0]||null,profile:r[1]||null,role:r[2]||null,comments:r[3]||null,follows:r[4]||null,at:Date.now(),by:me()};
+    var backup={member:r[0]||null,profile:r[1]||null,role:r[2]||null,comments:r[3]||null,follows:r[4]||null,friends:r[5]||null,arcadeBest:r[6]||null,teacher:r[7]||null,schoolAdmin:r[8]||null,at:Date.now(),by:me()};
     return W.fbPut('/deletion_backups/'+enc(u),backup).then(function(saved){
       if(saved==null)throw new Error('backup failed');
       return Promise.all([W.fbPut('/deletions/'+enc(u),{at:Date.now(),by:me()}),
         W.fbPut('/members/'+enc(u),null),W.fbPut('/profiles/'+enc(u),null),W.fbPut('/roles/'+enc(u),null),
-        W.fbPut('/profile_comments/'+enc(u),null),W.fbPut('/follows/'+enc(u),null),W.fbPut('/friends/'+enc(u),null)]);
+        W.fbPut('/profile_comments/'+enc(u),null),W.fbPut('/follows/'+enc(u),null),W.fbPut('/friends/'+enc(u),null),W.fbPut('/teachers/'+enc(u),null),W.fbPut('/school_admins/'+enc(u),null)]);
     });
   }).then(function(){
     /* also remove the player's arcade scores (and top-score entries) and saved exercise sets */

@@ -207,6 +207,8 @@
     .wrap{padding:26px 18px 70px}
     .page-title{font-size:1.7rem}
   }
+
+.mlv-keys{display:flex;gap:8px;width:100%;margin-top:8px}.mlv-keys button{flex:1;padding:10px 0;border-radius:12px;border:1px solid var(--line,#ddd);background:var(--card,#fff);font:700 1.1rem inherit;color:inherit}
 </style>
 <style>
 .gate-logo,.ws-logo{background:#fff!important;color:transparent!important;overflow:hidden}
@@ -2349,7 +2351,7 @@ body.dark{--mxa-dot:rgba(255,255,255,.075)}
       <div><span class="lb-eyebrow"><span class="dot"></span>Free math education platform</span></div>
       <div class="lb-word">MATIX</div>
       <h1 class="gate-welcome-h">Welcome to Matix</h1>
-      <p class="gate-welcome-lead">Matix is a free, educative math platform for the Math Club. Learn at your own pace, play member-made games, chat with AI tutors, and grow your skills — no paywall, ever.</p>
+      <p class="gate-welcome-lead">Matix is a free, educative math platform for the Math Club. Learn at your own pace, play member-made games, chat with friends, and grow your skills — no paywall, ever.</p>
       <div class="gate-goals">
         <div class="gate-goal"><div class="gi">🦉</div><b>Learn anything</b><span>AI lessons explain math from zero, with quizzes that check your understanding.</span></div>
         <div class="gate-goal"><div class="gi">🎮</div><b>Play &amp; create</b><span>Try club games or publish your own — a creative way to practice math.</span></div>
@@ -2630,7 +2632,20 @@ body.dark .tb-panel,body.dark .ws-menu{background:rgba(30,30,38,.9)}
    ===================================================================== */
 var FB='https://matix-1d538-default-rtdb.firebaseio.com';
 var IDEAS_FB='https://matix-the-math-club-views-default-rtdb.firebaseio.com';
-var VALID_MEMBERS={ghadi:'iamtheownerofmatix',dahlia:'cheeseflower',yara:'yara10yoyo20',jad:'ilikebatatameshwiyye',marwan:'ilikebeingnumberonebutiamnumbertwo',mak:'mak2130',hicham:'pwrbulleye'};
+/* 1.2.5: built-in accounts keep only a salted SHA-256 of their password, never the password itself. */
+var VALID_MEMBERS={ghadi:'cfa55941ac963e735fad8a4784c9bf89dc209af312c3aa8a0becc8e34cfe116c',dahlia:'031b84614eb20fbdd012ad394468a8ca047a8744f5c9e2f0fba25761e55a9b54',yara:'56132c7645a1fc3adcc29b38836fea63d9c5ce1d47c2ca59d9f1b20bd3107264',jad:'dee28f671b47771135eb341504bee1faf47858894761fb267505ff9c8dab3cfd',marwan:'686fe4a0acedb96af229ca61cf05658e3b665aea130f819bb35c2618d00225db',mak:'aaa67bb837dc6326cb583855f8b2495e79e406a82fc0b48fa0637362449f8f85',hicham:'569a6aff836d571f6bffd27e3d38fe14898470e29f04c87cffcc1575e9e7d579'};
+function mxHex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2);}).join('');}
+function mxPassHash(u,p){return crypto.subtle.digest('SHA-256',new TextEncoder().encode('matix:'+u+':'+p)).then(mxHex);}
+/* Checks a password. Old accounts that still hold a plain password are moved to a hash on their next sign-in. */
+function mxPassCheck(u,pass,m){
+  if(!pass)return Promise.resolve(false);
+  return mxPassHash(u,pass).then(function(h){
+    if(m&&m.passHash)return h===m.passHash;
+    if(m&&m.password){if(m.password!==pass)return false;fbPatch('/members/'+encodeURIComponent(u),{passHash:h,password:null});return true;}
+    return !!(VALID_MEMBERS[u]&&VALID_MEMBERS[u]===h);
+  });
+}
+function mxReservedName(u){return !!VALID_MEMBERS[u]||normUser(u)!==u;}
 var OWNERS=['ghadi','yara','marwan']; /* forever owners, same as the website */
 
 /* ---------- helpers ---------- */
@@ -2726,7 +2741,7 @@ function doSignOutAll(){
   });
 }
 var ROLE_OWNER=false;
-var LEARN_OWNER_ONLY=true; /* TEMPORARY: Math Learn is owner-only for now. Set this to false to open it back up for everyone. */
+var LEARN_OWNER_ONLY=false; /* Math Learn is open to everyone. */
 function canUseLearn(){return !LEARN_OWNER_ONLY||isOwner();}
 var OWNER_SECTIONS=[{kind:'changelog',icon:'📝',name:'Changelog'}];
 function findSection(k){var a=STATIC.concat(OWNER_SECTIONS);for(var i=0;i<a.length;i++)if(a[i].kind===k)return a[i];return null;}
@@ -2734,11 +2749,11 @@ function isOwner(u){return ROLE_OWNER||OWNERS.indexOf(normUser(u||ME))>=0;}
 var ME=null;
 
 function doSignIn(rawU,pass){
-  var u=(rawU||'').toLowerCase().replace(/\s+/g,'').trim();
+  var u=normUser(rawU);
   if(!u||!pass)return Promise.resolve(false);
+  if(navigator.onLine===false){toast('No internet connection. Connect and try again.','err');return Promise.resolve(false);}
   return fbGet('/members/'+encodeURIComponent(u)).then(function(data){
-    if(data&&data.password){return data.password===pass;}
-    return (VALID_MEMBERS[u]&&VALID_MEMBERS[u]===pass);
+    return mxPassCheck(u,pass,data);
   }).then(function(ok){
     if(!ok)return false;
     return fbGet('/bans/'+encodeURIComponent(u)).then(function(b){
@@ -2750,11 +2765,12 @@ function doSignIn(rawU,pass){
 function doJoin(rawU,pass){
   var u=(rawU||'').toLowerCase().replace(/[^a-z0-9_]/g,'');
   if(!u||u.length<2)return Promise.resolve('short');
-  if(!pass||pass.length<4)return Promise.resolve('shortpass');
-  if(VALID_MEMBERS[u])return Promise.resolve('reserved');
+  if(u.length>24)return Promise.resolve('long');
+  if(!pass||pass.length<6)return Promise.resolve('shortpass');
+  if(mxReservedName(u))return Promise.resolve('reserved');
   return fbGet('/members/'+encodeURIComponent(u)).then(function(ex){
     if(ex)return 'taken';
-    return fbPut('/members/'+encodeURIComponent(u),{password:pass,joinedAt:Date.now(),testUser:true}).then(function(){
+    return mxPassHash(u,pass).then(function(h){return fbPut('/members/'+encodeURIComponent(u),{passHash:h,joinedAt:Date.now(),testUser:true});}).then(function(){
       fbPut('/profiles/'+encodeURIComponent(u),{displayName:u,bio:'',updatedAt:Date.now()});
       setUser(u);return 'ok';
     });
@@ -2762,10 +2778,7 @@ function doJoin(rawU,pass){
 }
 function verifyPassword(u,pass){
   if(!pass)return Promise.resolve(false);
-  return fbGet('/members/'+encodeURIComponent(u)).then(function(m){
-    if(m&&m.password)return m.password===pass;
-    return VALID_MEMBERS[u]===pass;
-  });
+  return fbGet('/members/'+encodeURIComponent(u)).then(function(m){return mxPassCheck(u,pass,m);});
 }
 
 /* =====================================================================
@@ -2786,7 +2799,7 @@ $('gBtn').onclick=async function(){
   if(authMode==='join'){
     var r=await doJoin(u,p);
     if(r==='ok'){enterApp();}
-    else{e.textContent={short:'Username too short (min 2).',shortpass:'Password too short (min 4).',reserved:'That username is reserved.',taken:'That username is already taken.'}[r]||'Could not create account.';b.disabled=false;}
+    else{e.textContent={short:'Username needs at least 2 English letters or numbers (a-z, 0-9, _).',shortpass:'Password too short (min 6).',long:'Username can be up to 24 letters.',reserved:'That username is reserved.',taken:'That username is already taken.'}[r]||'Could not create account.';b.disabled=false;}
   }else{
     var ok=await doSignIn(u,p);
     if(ok){enterApp();}else{e.textContent='Wrong username or password.';b.disabled=false;}
@@ -2893,7 +2906,7 @@ function renderNav(){
   }
   function sectionSep(){return el('div','nav-sep');}
   function plainItem(s){
-    var it=el('div','nav-item','<span class="ic">'+s.icon+'</span><span class="nm">'+esc(tr(s.name))+'</span>');
+    var it=el('div','nav-item','<span class="ic">'+esc(s.icon)+'</span><span class="nm">'+esc(tr(s.name))+'</span>');
     it.dataset.kind=s.kind;
     it.onclick=s.external?function(){window.open(s.external,'_blank');}:function(){openTab({kind:s.kind});};
     return it;
@@ -2903,7 +2916,7 @@ function renderNav(){
   var homeS=findSection('home')||{icon:'🏠',name:'Home'};
   nav.appendChild(sectionLbl('🧭',tr('Workspace')));
   var homeGrp=el('div','nav-group');
-  var homeHead=el('div','nav-item nav-grouphead','<span class="ic">'+homeS.icon+'</span><span class="nm">'+esc(tr(homeS.name))+'</span>');
+  var homeHead=el('div','nav-item nav-grouphead','<span class="ic">'+esc(homeS.icon)+'</span><span class="nm">'+esc(tr(homeS.name))+'</span>');
   homeHead.dataset.kind='home';
   homeHead.setAttribute('data-grp-head','home');
   homeHead.onclick=function(){navOpenSection('home');openTab({kind:'home'});};
@@ -3047,7 +3060,7 @@ function drawTabs(){
   [$('tabstrip'),$('tbTabs')].forEach(function(h){if(h)h.querySelectorAll('.tab,.tab-add').forEach(function(n){n.remove();});});
   TABS.forEach(function(t){
     var tab=el('div','tab'+(t.id===ACTIVE?' active':''));
-    tab.innerHTML='<span class="ic">'+t.icon+'</span><span class="lb">'+esc(t.title)+'</span>';
+    tab.innerHTML='<span class="ic">'+esc(t.icon)+'</span><span class="lb">'+esc(t.title)+'</span>';
     if(canDeleteItem(t.kind)&&t.refId){
       var dl=el('button','tdel','🗑');dl.title='Delete this '+(t.kind==='game'?'game':'page')+' (owner)';
       dl.onclick=function(e){e.stopPropagation();deleteItem(t.kind,t.refId,t.title);};
@@ -3409,7 +3422,7 @@ function drawMsgList(c){
   });
 }
 function approvePoints(e,btn,c){btn.disabled=true;btn.textContent='Approving…';fbGet('/points/'+encodeURIComponent(e.targetUser)).then(function(cur){var prev=cur||0;var nv=(e.amount==='reset')?0:Math.max(0,prev+Number(e.amount));fbPut('/points/'+encodeURIComponent(e.targetUser),nv).then(function(){fbPut('/point_requests/'+encodeURIComponent(e.requestId)+'/status','approved');fbDel('/notifications/ghadi/'+encodeURIComponent(e.notifKey)).then(function(){renderMessages(c);});});});}
-function revertDeletion(username,btn,c){username=normUser(username);customConfirm('Restore @'+username+' and their data?',function(){btn.disabled=true;btn.textContent='Restoring…';fbGet('/deletion_backups/'+encodeURIComponent(username)).then(function(b){if(!b){customAlert('No backup found.');btn.disabled=false;btn.textContent='↩ Revert deletion';return;}var tasks=[];if(b.member)tasks.push(fbPut('/members/'+encodeURIComponent(username),b.member));if(b.profile)tasks.push(fbPut('/profiles/'+encodeURIComponent(username),b.profile));if(b.role)tasks.push(fbPut('/roles/'+encodeURIComponent(username),b.role));if(b.comments)tasks.push(fbPut('/profile_comments/'+encodeURIComponent(username),b.comments));if(b.follows)tasks.push(fbPut('/follows/'+encodeURIComponent(username),b.follows));Promise.all(tasks).then(function(){Promise.all([fbDel('/deletions/'+encodeURIComponent(username)),fbDel('/deletion_backups/'+encodeURIComponent(username))]).then(function(){toast('@'+username+' restored.','ok');renderMessages(c);});});});});}
+function revertDeletion(username,btn,c){username=normUser(username);customConfirm('Restore @'+username+' and their data?',function(){btn.disabled=true;btn.textContent='Restoring…';fbGet('/deletion_backups/'+encodeURIComponent(username)).then(function(b){if(!b){customAlert('No backup found.');btn.disabled=false;btn.textContent='↩ Revert deletion';return;}var tasks=[];if(b.member)tasks.push(fbPut('/members/'+encodeURIComponent(username),b.member));if(b.profile)tasks.push(fbPut('/profiles/'+encodeURIComponent(username),b.profile));if(b.role)tasks.push(fbPut('/roles/'+encodeURIComponent(username),b.role));if(b.comments)tasks.push(fbPut('/profile_comments/'+encodeURIComponent(username),b.comments));if(b.follows)tasks.push(fbPut('/follows/'+encodeURIComponent(username),b.follows));var U=encodeURIComponent(username);if(b.friends){tasks.push(fbPut('/friends/'+U,b.friends));Object.keys(b.friends).forEach(function(f){tasks.push(fbPut('/friends/'+encodeURIComponent(f)+'/'+U,b.friends[f]));});}if(b.arcadeBest)tasks.push(fbPut('/arcade/best/'+U,b.arcadeBest));if(b.teacher)tasks.push(fbPut('/teachers/'+U,b.teacher));if(b.schoolAdmin)tasks.push(fbPut('/school_admins/'+U,b.schoolAdmin));Promise.all(tasks).then(function(){Promise.all([fbDel('/deletions/'+encodeURIComponent(username)),fbDel('/deletion_backups/'+encodeURIComponent(username))]).then(function(){toast('@'+username+' restored.','ok');renderMessages(c);});});});});}
 
 /* =====================================================================
    CUSTOM APP PAGE (iframe)
@@ -3481,7 +3494,7 @@ function drawPalette(){
   var lastKind='';
   paletteResults.forEach(function(it,i){
     if(it.kind!==lastKind){box.appendChild(el('div','pres-lbl',it.kind==='Game'?'Games':'Pages'));lastKind=it.kind;}
-    var r=el('div','pres'+(i===paletteSel?' sel':''),'<span class="ic">'+it.icon+'</span><div style="min-width:0;flex:1"><div>'+esc(it.title)+'</div><div class="sub">'+esc(it.sub)+'</div></div><span class="kind">'+it.kind+'</span>');
+    var r=el('div','pres'+(i===paletteSel?' sel':''),'<span class="ic">'+esc(it.icon)+'</span><div style="min-width:0;flex:1"><div>'+esc(it.title)+'</div><div class="sub">'+esc(it.sub)+'</div></div><span class="kind">'+it.kind+'</span>');
     r.onclick=function(){choosePalette(i);};
     if(it.del&&canDeleteItem(it.del.kind)){
       var d=el('button','pres-del','🗑');d.title='Delete this '+(it.del.kind==='game'?'game':'page')+' (owner)';
@@ -3516,7 +3529,7 @@ document.addEventListener('keydown',function(e){
    ADDED: logo, roles, lessons, changelog, users directory
    =================================================================== */
 var LOGO_SVG=mxSvgTag('svg/brand/matix-tile.svg');
-var BUILTIN_MEMBERS={ghadi:'iamtheownerofmatix',dahlia:'cheeseflower',yara:'yara10yoyo20',jad:'ilikebatatameshwiyye',marwan:'ilikebeingnumberonebutiamnumbertwo',mak:'mak2130',hicham:'pwrbulleye'};
+var BUILTIN_MEMBERS={ghadi:1,dahlia:1,yara:1,jad:1,marwan:1,mak:1,hicham:1};
 function setLogos(){var g=$('gateLogo'),w=$('wsLogo');if(g)g.innerHTML=LOGO_SVG;if(w)w.innerHTML=LOGO_SVG;}
 function loadRole(){if(!ME)return;fbGet('/roles/'+encodeURIComponent(ME)).then(function(r){if(r==='owner'&&!ROLE_OWNER){ROLE_OWNER=true;var el2=$('sbRole');if(el2)el2.textContent='Owner';renderNav();}});}
 
@@ -5888,7 +5901,7 @@ function loadUsersData(){
   return Promise.all([fbGet('/members'),fbGet('/roles'),fbGet('/profiles'),fbGet('/hubprojects'),fbGet('/points'),fbGet('/follows'),fbGet('/lessons'),fbGet('/funny_memes'),fbGet('/profile_comments'),fbGet('/ideas',IDEAS_FB)]).then(function(res){
     var members=res[0]||{},roles=res[1]||{},profiles=res[2]||{},games=res[3]||{},points=res[4]||{},follows=res[5]||{},lessons=res[6]||{},memes=res[7]||{},pcomments=res[8]||{},ideas=res[9]||{};
     var map={};
-    Object.keys(BUILTIN_MEMBERS).forEach(function(u){map[u]={password:BUILTIN_MEMBERS[u],testUser:true,builtin:true};});
+    Object.keys(BUILTIN_MEMBERS).forEach(function(u){map[u]={password:'',testUser:true,builtin:true};});
     Object.keys(members).forEach(function(u){var m=members[u]||{};var e=map[u]||{};map[u]={password:m.password!=null?m.password:(e.password||''),testUser:m.testUser!==false,builtin:!!e.builtin,joinedAt:m.joinedAt||null};});
     function ensureUser(n){n=normUser(n||'');if(!n)return;if(!map[n])map[n]={password:'',testUser:true,builtin:false,joinedAt:null};}
     Object.keys(profiles).forEach(ensureUser);
@@ -6827,6 +6840,7 @@ function callPaint(){
   };
 }
 function callStart(u){
+  if(typeof mcCanTalk==='function'&&!mcCanTalk(u)){toast('You can only call friends.','err');return;}
   if(!u||CALL.status!=='idle')return;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('This device cannot make calls','err');return;}
   CALL.who=u;CALL.cid=mcId(ME,u);CALL.role='caller';CALL.status='ringing-out';
@@ -6922,9 +6936,8 @@ function renderDiscussions(c){
    +'</div>';
   $('dsSearch').oninput=function(){DS.q=(this.value||'').toLowerCase();dsDraw();};
   $('dsOpenChat').onclick=function(){openTab({kind:'chat'});};
-  Promise.all([fbGet('/members'),fbGet('/roles'),fbGet('/profiles')]).then(function(r){
-    MC.users=r[0]||{};MC.roles=r[1]||{};MC.profiles=r[2]||{};
-    MC_CORE.forEach(function(u){if(!MC.users[u])MC.users[u]={};});
+  mcLoadPeople().then(function(r){
+    MC.users=r[0];MC.roles=r[1]||{};MC.profiles=r[2]||{};
     dsDraw();dsScan();
     if(DS.timer){clearInterval(DS.timer);DS.timer=null;}
     DS.timer=setInterval(function(){
@@ -7011,18 +7024,28 @@ function renderChat(c,openWith){
      +'<div style="font-size:.85rem">Messages are private between the two of you.<br>You can send text, symbols and real equations.</div></div>'
    +'</div></div>';
   $('mcSearch').oninput=function(){MC.q=(this.value||'').toLowerCase();mcDrawList();};
-  Promise.all([fbGet('/members'),fbGet('/roles'),fbGet('/profiles')]).then(function(r){
-    MC.users=r[0]||{};MC.roles=r[1]||{};MC.profiles=r[2]||{};
-    MC_CORE.forEach(function(u){if(!MC.users[u])MC.users[u]={};});
+  mcLoadPeople().then(function(r){
+    MC.users=r[0];MC.roles=r[1]||{};MC.profiles=r[2]||{};
     mcDrawList();
     mcRefreshPreviews();
-    if(openWith&&openWith!==ME){if(!MC.users[openWith])MC.users[openWith]={};mcOpen(openWith);}
+    if(openWith&&openWith!==ME){if(mcCanTalk(openWith))mcOpen(openWith);else toast('Add them as a friend first. When they accept, you can chat.','err');}
     MC.slow=setInterval(function(){
       if(!mcAlive()){mcStop();return;}
       mcRefreshPreviews();
     },9000);
   });
 }
+/* 1.2.5 safety: chat and calls only with accepted friends (and the club owners).
+   Never downloads /members, so no one's password or email reaches this phone. */
+function mcLoadPeople(){
+  return Promise.all([fbGet('/friends/'+encodeURIComponent(ME)),fbGet('/roles'),fbGet('/profiles')]).then(function(r){
+    var users={};Object.keys(r[0]||{}).forEach(function(u){users[u]={};});
+    OWNERS.forEach(function(u){users[u]=users[u]||{};});
+    MC.friends=users;
+    return [users,r[1],r[2]];
+  });
+}
+function mcCanTalk(u){return !!(MC.friends&&MC.friends[u])||OWNERS.indexOf(u)>=0||OWNERS.indexOf(ME)>=0;}
 function mcPeople(){
   return Object.keys(MC.users).filter(function(u){return u!==ME;}).sort(function(a,b){
     var la=(MC.last[a]&&MC.last[a].at)||0, lb=(MC.last[b]&&MC.last[b].at)||0;
@@ -7033,7 +7056,7 @@ function mcPeople(){
 function mcDrawList(){
   var w=$('mcList');if(!w)return;
   var list=mcPeople().filter(function(u){return !MC.q||mcName(u).toLowerCase().indexOf(MC.q)>-1||u.indexOf(MC.q)>-1;});
-  if(!list.length){w.innerHTML='<div class="empty" style="padding:30px 10px">Nobody matches that.</div>';return;}
+  if(!list.length){w.innerHTML='<div class="empty" style="padding:30px 10px">'+(MC.q?'Nobody matches that.':'No friends yet. Add friends in Friends, and when they accept you can chat here.')+'</div>';return;}
   w.innerHTML='';
   list.forEach(function(u){
     var last=MC.last[u],un=MC.unread[u]||0;
@@ -7068,6 +7091,7 @@ function mcArr(o){
     .sort(function(a,b){return (a.at||0)-(b.at||0);});
 }
 function mcOpen(u){
+  if(!mcCanTalk(u)){toast('Add them as a friend first. When they accept, you can chat.','err');return;}
   MC.who=u;MC.msgs=[];MC.otherRead=0;MC.otherTyping=0;
   var root=$('mcRoot');if(root)root.classList.add('conv');
   var main=$('mcMain');
@@ -7284,6 +7308,9 @@ es:{'Home':'Inicio','Games':'Juegos','Ideas':'Ideas','Math Learn':'Aprende mates
 })();
 function getLang(){var l=lsGet(LANG_KEY);return I18N[l]?l:'en';}
 function tr(k){var d=I18N[getLang()];return (d&&d[k])||k;}
+/* 1.2.5: modules add their French words with trAdd({english:french}); before this existed they were silently dropped. */
+window.trAdd=function(o,lang){var d=I18N[lang||'fr']||(I18N[lang||'fr']={});Object.keys(o||{}).forEach(function(k){if(!d[k])d[k]=o[k];});};
+window.trq=function(s){return typeof s==='string'?tr(s):s;};
 function t(k){return tr(k);} /* legacy alias: safe even where a local "var t" exists */
 function applyLang(){
   var lang=getLang();
@@ -8201,7 +8228,7 @@ body.dark .mxcall-incoming{background:#1e1b2e;color:#fff}
 <script id="mxLabsJs">
 /* =====================================================================
    MATIX LABS LAYER — labs.google-style home, dock navigation,
-   and the new AI-powered Math Learn (Python server + Firebase cache).
+   and Math Learn.
    This block intentionally overrides renderHome / renderLearn.
    ===================================================================== */
 
@@ -8327,7 +8354,7 @@ function lbPaintFeatured(){
       var card=el('button','lb-card c-'+col,
         '<div class="art"></div>'
         +'<span class="num">'+String(i+1).padStart(2,'0')+'</span>'
-        +'<span class="fic">'+(it.icon||'\u2B50')+'</span>'
+        +'<span class="fic">'+esc(it.icon||'\u2B50')+'</span>'
         +'<h3>'+esc(it.title||'Untitled')+'</h3>'
         +'<p>'+esc(it.sub||'')+'</p>'
         +'<span class="cta">'+esc(tr('Open'))+' <span class="ar">\u2192</span></span>');
@@ -8352,7 +8379,7 @@ function lbPaintGrid(){
   var subs={games:'Play & build',ideas:'Suggest & vote',learn:'AI lessons + practice',points:'Leaderboard',ai:'Club-built math brain',theme:'Matix colours',translate:'AR \u00B7 EN \u00B7 FR \u2014 made by us',discussions:'Talk math',chat:'Rooms & calls',messages:'Your inbox',users:'The club',bugs:'Report a problem'};
   STATIC.concat(isOwner()?OWNER_SECTIONS:[]).forEach(function(s){
     if(s.kind==='home')return;
-    var t=el('button','lb-tile','<span class="ti">'+s.icon+'</span><b>'+esc(tr(s.name))+'</b><span>'+esc(tr(subs[s.kind]||'Open'))+'</span>');
+    var t=el('button','lb-tile','<span class="ti">'+esc(s.icon)+'</span><b>'+esc(tr(s.name))+'</b><span>'+esc(tr(subs[s.kind]||'Open'))+'</span>');
     t.onclick=function(){openTab({kind:s.kind});};
     g.appendChild(t);
   });
@@ -10110,14 +10137,14 @@ var D = {
   featured:[
     {word:'MATIX',
      heading:'Turn math into something you actually want to open.',
-     lead:'A free, educative platform for the Math Club \u2014 AI lessons that start from zero, games made by members, and a community that levels up together.',
+     lead:'A free, educative platform for the Math Club \u2014 lessons that start from zero, games made by members, and a community that levels up together.',
      cta:'Try it now',
      detail:'Matix is the Math Club\u2019s own platform. Everything in it was asked for, built, or tested by members.\n\nStart from wherever you actually are. The lessons do not assume you remember last year, and nothing is locked behind a level you have not reached yet.\n\nIt is free, and it stays free. No card, no trial, no paywall.'},
     {word:'Lessons',
-     heading:'An AI tutor that never gets tired of your questions.',
-     lead:'Ask the same thing five different ways. Get worked examples, then quizzes that check you actually understood it.',
+     heading:'Stuck on a question? Need help? gives you the steps in words.',
+     lead:'Video lessons, then practice that checks you really understood it. A Need help button drops in when you are stuck.',
      cta:'Try it now',
-     detail:'Ask in your own words. If the first explanation does not land, ask again differently \u2014 it will not sigh at you.\n\nEvery topic comes with worked examples you can step through line by line, so you see how an answer is reached instead of just what it is.\n\nThen a short quiz checks whether it stuck. If it did not, the lesson adjusts and comes back to it.'},
+     detail:'Every lesson starts with a short video, then practice questions.\n\nIf you get stuck, a Need help button tells you what the question is about, then gives you the steps in words, without giving away the answer.'},
     {word:'Arcade',
      heading:'Games built by club members, played by everyone.',
      lead:'Publish your own math game in the arcade, climb the points board, and see what everyone else has been building.',
@@ -12305,7 +12332,8 @@ var MXML5=(function(){
   }
   /* compare a typed or tapped answer with the right one */
   function parseNum(s){
-    s=String(s).trim().replace(/\u2212/g,'-').replace(/,/g,'.').replace(/\s+/g,'');
+    s=String(s).trim().replace(/\u2212/g,'-').replace(/\s+/g,'');
+    s=/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)?s.replace(/,/g,''):s.replace(/,/g,'.'); /* 1,000 is a thousand; 2,5 is 2.5 */
     var m=s.match(/^(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/);
     if(m)return parseFloat(m[2])?parseFloat(m[1])/parseFloat(m[2]):NaN;
     if(/^-?\d*\.?\d+$/.test(s))return parseFloat(s);
@@ -12314,6 +12342,10 @@ var MXML5=(function(){
   function same(user,right){
     var u=String(user).trim().replace(/\u2212/g,'-').replace(/\s+/g,'').toLowerCase(),r=String(right).replace(/\u2212/g,'-').replace(/\s+/g,'').toLowerCase();
     if(u===r)return true;
+    /* 1.2.5: if the right answer is a fraction in simplest form, an unsimplified one (4/8 for 1/2) is not accepted */
+    var fu=u.match(/^(-?\d+)\/(-?\d+)$/),fr0=r.match(/^(-?\d+)\/(-?\d+)$/);
+    function g2(x,y){x=Math.abs(x);y=Math.abs(y);while(y){var t=y;y=x%y;x=t;}return x;}
+    if(fu&&fr0&&g2(+fr0[1],+fr0[2])===1&&g2(+fu[1],+fu[2])>1)return false;
     var a=parseNum(u),b=parseNum(r);
     return !isNaN(a)&&!isNaN(b)&&Math.abs(a-b)<1e-6;
   }
@@ -12357,7 +12389,9 @@ var MXML5=(function(){
   }
   function save(){try{lsSet(key(),JSON.stringify(ML.S));}catch(e){}}
   function stopAll(){ML.tok++;clearInterval(ML.tm);cancelAnimationFrame(ML.raf);}
-  function alive(tok){return tok===ML.tok&&ML.root&&ML.root.isConnected;}
+  /* 1.2.5: a round stops as soon as you leave Math Learn, so it can't take over another tab */
+  function onLearn(){try{var t=activeTab();return !t||t.kind==='learn';}catch(e){return true;}}
+  function alive(tok){if(tok===ML.tok&&ML.root&&ML.root.isConnected&&!onLearn()){stopAll();return false;}return tok===ML.tok&&ML.root&&ML.root.isConnected;}
   function $q(sel,r){return (r||ML.root).querySelector(sel);}
   function toTop(){try{ML.root.scrollTop=0;window.scrollTo(0,0);}catch(e){}}
   function userName(){var n=window.ME||'';return n?String(n).split(/[\s@]/)[0]:'friend';}
@@ -12480,7 +12514,10 @@ var MXML5=(function(){
         ans.onclick=function(e){var b=e.target.closest('.mlv-opt');if(b&&!locked)answer(b.getAttribute('data-v'),b);};
       }else{
         ans.className='mlv-ans num';
-        ans.innerHTML='<input class="mlv-input" id="qIn" inputmode="decimal" autocomplete="off" placeholder="Type your answer"><button type="button" class="btn" id="qOk">Check</button>';
+        var needKeys=/[\/\-\u2212:]/.test(String(q.a!=null?q.a:(q.ans!=null?q.ans:'')));
+        ans.innerHTML='<input class="mlv-input" id="qIn" inputmode="'+(needKeys?'text':'decimal')+'" autocomplete="off" autocapitalize="off" placeholder="Type your answer"><button type="button" class="btn" id="qOk">Check</button>'
+          +(needKeys?'<div class="mlv-keys"><button type="button" data-k="/">/</button><button type="button" data-k="-">−</button><button type="button" data-k=":">:</button></div>':'');
+        if(needKeys)ans.querySelectorAll('.mlv-keys button').forEach(function(b){b.onclick=function(){var i=$q('#qIn',root);i.value+=b.dataset.k;i.focus();};});
         var inp=$q('#qIn',root);
         $q('#qOk',root).onclick=function(){if(!locked&&inp.value.trim())answer(inp.value,null);};
         inp.onkeydown=function(e){if(e.key==='Enter'&&!locked&&inp.value.trim())answer(inp.value,null);};
@@ -12508,7 +12545,7 @@ var MXML5=(function(){
       locked=true;stopClock();
       var ok=!timedOut&&MX.same(v,q.a),ms=Date.now()-t0,pts=0;
       if(cfg.speed){var tm=$q('#qTim',root);if(tm)tm.style.transition='none';}
-      if(ok){right++;streak++;if(streak>bestStreak)bestStreak=streak;
+      if(ok){right++;streak++;wrongs=0;if(streak>bestStreak)bestStreak=streak; /* 1.2.5: help counts misses in a row, not the whole lesson */
         if(!gentle){pts=hinted?5:10;pts+=Math.min(streak,5)*2;if(cfg.speed&&ms<10000&&!hinted)pts+=5;score+=pts;}
         if(streak>=5)badgeGive('hot');
       }else{streak=0;wrongs++;}
@@ -12555,6 +12592,8 @@ var MXML5=(function(){
       mode:'place',title:tr('Find your level'),total:topics.length*3,
       next:function(i,hist,seen){
         var t=topics[i%topics.length],p=per[t],L=startL;
+        /* 1.2.5: read the answers so far, so a right answer really moves the next question up a level */
+        p.oks=(hist||[]).filter(function(h){return h.q&&h.q.t===t;}).map(function(h){return !!h.ok;});
         if(p.lvls.length){var k=p.lvls.length-1;L=p.oks[k]?Math.min(3,p.lvls[k]+1):Math.max(1,p.lvls[k]-1);}
         p.lvls.push(L);return MX.makeFresh(t,L,seen);
       },
@@ -12821,15 +12860,16 @@ var MXML5=(function(){
     S.revise=S.revise.slice(-5);
   }
   function recordRun(node,res){
-    var S=ML.S,prev=S.done[node.id],pct=res.total?res.right/res.total:0,stars=pct>=0.9?3:(pct>=0.6?2:1);
+    var S=ML.S,prev=S.done[node.id],pct=res.total?res.right/res.total:0,stars=pct>=0.9?3:(pct>=0.6?2:(pct>=0.5?1:0));
     var gain=res.score+stars*10;if(prev)gain=Math.round(gain*0.5);
     S.xp+=gain;
-    S.done[node.id]={stars:Math.max(stars,prev?prev.stars:0),best:Math.max(res.score,prev?prev.best:0)};
+    /* 1.2.5: a lesson only counts as done (and opens the next one) with at least half right */
+    if(stars>0||prev)S.done[node.id]={stars:Math.max(stars,prev?prev.stars:0),best:Math.max(res.score,prev?prev.best:0)};
     tickStreak();noteRevise(res.hist);save();
     return {stars:stars,gain:gain,miss:res.hist.filter(function(h){return !h.ok;})};
   }
-  function recapHtml(miss){
-    if(!miss.length)return '<div class="mlv-note">\uD83C\uDF1F Flawless \u2014 nothing to revise!</div>';
+  function recapHtml(miss,total){
+    if(!miss.length)return total===0?'':'<div class="mlv-note">\uD83C\uDF1F Flawless \u2014 nothing to revise!</div>';
     return '<div class="mlv-recap"><h3>Quick revision</h3>'+miss.slice(0,5).map(function(h){return '<div class="mlv-rc"><div class="q">'+(h.q.p||'')+' '+(h.q.q||'')+'</div><div class="a">Answer: <b>'+E(fixNeg(h.q.a))+'</b></div><div class="w">'+(h.q.why||'')+'</div></div>';}).join('')+'</div>';
   }
   function finishLesson(n,res){
@@ -12839,7 +12879,7 @@ var MXML5=(function(){
     save();
     var nx=nextNode(),tp=BY[n.topic];
     show('<div class="mlv-card mlv-result">'+starsHtml(r.stars)
-      +'<h2>'+(r.stars===3?'Perfect round! \uD83C\uDF89':(r.stars===2?'Great job! \uD83D\uDE04':'You did it! \uD83D\uDCAA'))+'</h2>'
+      +'<h2>'+(r.stars===3?'Perfect round! \uD83C\uDF89':(r.stars===2?'Great job! \uD83D\uDE04':(r.stars===1?'You did it! \uD83D\uDCAA':'Almost! Get half right to open the next lesson. \uD83D\uDCAA')))+'</h2>'
       +'<p>'+tp.emoji+' '+E(tp.name)+' \u2014 <b>'+res.right+' of '+res.total+'</b> right \u00B7 best streak <b>'+res.bestStreak+'</b> \uD83D\uDD25</p>'
       +'<div class="mlv-gain">+'+r.gain+' points</div>'+recapHtml(r.miss)
       +'<div class="mlv-actions"><button type="button" class="btn mlv-go mlv-game" id="rsGame">\uD83C\uDFAE '+E(tr('Let\u2019s play'))+'</button>'
@@ -12904,7 +12944,7 @@ var MXML5=(function(){
       var nx=nextNode();
       show('<div class="mlv-card mlv-result">'+starsHtml(stars)+'<h2>Time! \u26A1 '+score+' points</h2>'
         +'<p>'+right+' right in 60 seconds \u00B7 best combo <b>'+best+'</b>'+(f.newBest?' \u00B7 <b>new personal best! \uD83C\uDFC6</b>':'')+'</p><div class="mlv-gain">+'+f.gain+' XP</div>'
-        +recapHtml(hist.filter(function(h){return !h.ok;}))
+        +recapHtml(hist.filter(function(h){return !h.ok;}),hist.length)
         +'<div class="mlv-actions">'+((nx&&!n.free)?'<button type="button" class="btn mlv-go" id="bzNext">Next: '+E(nodeTitle(nx))+' \u25B6</button>':'<button type="button" class="btn mlv-go" id="bzAgain">Play again</button>')
         +'<button type="button" class="mlv-link" id="bzHome">My course</button></div></div>','mlv-run');
       if(stars===3)confetti();

@@ -14,7 +14,7 @@
     /* each guide: when it fits, what the question is about, the steps, and a simpler way to see it */
     var G={
         arith:function(t){
-            if(has(t,/[×x*]|times|multipl|groups? of/i))return {
+            if(has(t,/×|\*|\d\s*x\s*\d|\btimes\b|multipl|groups? of/i))return {
                 about:'This is multiplication: the same amount, added again and again.',
                 steps:['Split the bigger number into tens and ones.','Multiply the tens part by the other number.','Multiply the ones part by the other number.','Add the two results together.','Check: is your answer about the size you expected?'],
                 simple:'Multiplying is quick adding. Picture rows of dots: the first number says how many rows, the second says how many dots in each row. Count all the dots.'};
@@ -22,7 +22,7 @@
                 about:'This is division: sharing an amount into equal groups.',
                 steps:['Ask: how many times does the second number fit into the first?','Count up in the times table of the number you divide by.','Stop when you reach the first number (or the closest you can get without going over).','The number of jumps you made is your answer.','Check by multiplying your answer back: you should get the first number.'],
                 simple:'Dividing is fair sharing. Imagine sweets shared between friends so everyone gets the same: how many does each friend get?'};
-            if(has(t,/[−–-]|minus|subtract|take away|less than|difference/i))return {
+            if(has(t,/[−–]|\d\s*-\s*\d|minus|subtract|take away|less than|difference/i))return {
                 about:'This is subtraction: taking one amount away from another.',
                 steps:['Write the bigger number on top, lining up ones under ones and tens under tens.','Start with the ones column and take away.','If the top digit is smaller, borrow one ten from the column on the left.','Then do the tens, then the hundreds.','Check: add your answer to the smaller number. You should get the bigger one.'],
                 simple:'Taking away is counting back. Start at the first number and step back as many times as the second number says.'};
@@ -32,11 +32,15 @@
                 simple:'Adding is counting on. Start at the bigger number and count forward as many steps as the smaller number.'};
         },
         frac:function(t){
+            if(has(t,/bigger|larger|smaller|greater|compare/i))return {
+                about:'This is comparing fractions.',
+                steps:['Look at the bottom numbers.','If they are the same, the fraction with the bigger top is bigger.','If they are different, change both fractions so they have the same bottom number.','Now compare the tops.'],
+                simple:'Think of pizzas cut into slices. More slices of the same size means more pizza.'};
             if(has(t,/\bof\b/i))return {
                 about:'This asks for a fraction of an amount.',
                 steps:['Divide the amount by the bottom number of the fraction: that is the size of one part.','Multiply that one part by the top number.','Check: a fraction smaller than one whole must give less than the amount.'],
                 simple:'The bottom number says how many equal pieces to cut the amount into. The top number says how many pieces you take.'};
-            if(has(t,/[×x*]|times/i))return {
+            if(has(t,/×|\*|\d\s*x\s*\d|\btimes\b/i))return {
                 about:'This is multiplying fractions.',
                 steps:['Multiply the two top numbers together.','Multiply the two bottom numbers together.','Write the new top over the new bottom.','Simplify: divide the top and the bottom by any number that goes into both.'],
                 simple:'Multiplying fractions is taking a part of a part. Tops go with tops, bottoms go with bottoms.'};
@@ -44,10 +48,6 @@
                 about:'This is dividing fractions.',
                 steps:['Keep the first fraction as it is.','Change the divide sign into a multiply sign.','Flip the second fraction upside down.','Now multiply tops together and bottoms together.','Simplify if you can.'],
                 simple:'Dividing by a fraction asks how many of those pieces fit. The trick is keep, change, flip, then multiply.'};
-            if(has(t,/bigger|larger|smaller|greater|compare|which/i))return {
-                about:'This is comparing fractions.',
-                steps:['Look at the bottom numbers.','If they are the same, the fraction with the bigger top is bigger.','If they are different, change both fractions so they have the same bottom number.','Now compare the tops.'],
-                simple:'Think of pizzas cut into slices. More slices of the same size means more pizza.'};
             return {
                 about:'This is adding or taking away fractions.',
                 steps:['Look at the bottom numbers. Are they the same?','If they are, keep that bottom number and add (or take away) only the top numbers.','If they are not, find a bottom number both can turn into and change both fractions to it.','Then add (or take away) the tops.','Simplify the answer if the top and bottom share a number that divides both.'],
@@ -64,7 +64,7 @@
                 simple:'The decimal point keeps whole numbers on the left and parts of a whole on the right. Keep the points lined up and it works like normal adding.'};
         },
         neg:function(t){
-            if(has(t,/[×x*÷]|times|divid/i))return {
+            if(has(t,/×|\*|÷|\d\s*x\s*\d|\btimes\b|divid/i))return {
                 about:'This is multiplying or dividing with negative numbers.',
                 steps:['Ignore the signs and work out the answer with plain numbers.','Now look at the signs of the two numbers.','If the signs are the same, the answer is positive.','If the signs are different, the answer is negative.'],
                 simple:'Same signs make a plus. Different signs make a minus.'};
@@ -78,7 +78,7 @@
             steps:['Work out anything inside brackets first.','Then do powers (squares and cubes).','Then multiply and divide, going from left to right.','Then add and take away, going from left to right.','Rewrite the whole line after each step so you do not lose track.'],
             simple:'Maths has a queue. Brackets go first, then powers, then times and divide, and plus and minus go last.'};},
         alg:function(t){
-            var both=(t.match(/x/gi)||[]).length>=2;
+            var sides=t.split('='),both=sides.length===2&&/\d*x\b/i.test(sides[0].replace(/^.*?:/,''))&&/\d*x\b/i.test(sides[1]);
             if(both)return {
                 about:'This is an equation with x on both sides.',
                 steps:['Find the side with fewer x’s and take that many x’s away from both sides.','Now x is only on one side.','Move the plain number away from the x side: do the opposite (add or take away) on both sides.','Divide both sides by the number in front of x.','Check: put your answer in place of x. Both sides should come out the same.'],
@@ -109,7 +109,7 @@
                 about:'This is perimeter: the distance all the way around a shape.',
                 steps:['List every side of the shape.','If some sides are equal, write each one out anyway.','Add all the sides together.'],
                 simple:'Perimeter is the length of a fence that goes all the way round.'};
-            if(has(t,/angle|°/i))return {
+            if(has(t,/\bangles?\b|°/i))return {
                 about:'This is about angles.',
                 steps:['Remember what the angles add up to: in a triangle they make half a full turn, and on a straight line they make half a full turn too.','Add the angles you already know.','Take that total away from what they should add up to.'],
                 simple:'The missing angle is whatever is left over to complete the shape’s total.'};

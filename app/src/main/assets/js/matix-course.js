@@ -32,14 +32,23 @@ function toast(m,k){try{W.toast(m,k);}catch(e){}}
 function me(){return W.ME||null;}
 
 /* ---------- progress ---------- */
-var PKEY='mx_course_v1';
-var PR=(function(){try{return JSON.parse(ls(PKEY)||'{}')||{};}catch(e){return {};}})();
-if(!PR.done)PR.done={};
+/* 1.2.5: progress is kept per user, so brothers and sisters on one phone don't share stars */
+var PKEY='mx_course_v1_guest',PR_USER=undefined,PR={done:{}};
+function ensurePR(){
+  var u=me()||'guest';if(PR_USER===u)return;
+  PR_USER=u;PKEY='mx_course_v1_'+u;
+  try{PR=JSON.parse(ls(PKEY)||'{}')||{};}catch(e){PR={};}
+  if(!PR.done)PR.done={};
+  if(me())pullProgress();
+}
+ensurePR();
 function saveProgress(){
+  ensurePR();
   ls(PKEY,JSON.stringify(PR));
   if(me()&&typeof W.fbPut==='function'){try{W.fbPut('/course/'+encodeURIComponent(me()),{done:PR.done,grade:PR.grade||null,level:PR.level||null,at:Date.now()});}catch(e){}}
 }
 function pullProgress(){
+  if(PR_USER!==(me()||'guest'))return ensurePR();
   if(!me()||typeof W.fbGet!=='function')return;
   W.fbGet('/course/'+encodeURIComponent(me())).then(function(o){
     if(!o||!o.done)return;var ch=false;if(o.level&&!PR.level){PR.level=o.level;ch=true;}
@@ -264,6 +273,7 @@ function curGrade(){
 var Q='';
 var ROOT=null;
 function paint(){
+  ensurePR();
   var c=ROOT;if(!c||!c.isConnected)return;
   var total=COURSE.lessons.length,doneN=COURSE.lessons.filter(function(l){return PR.done[l.id];}).length;
   var g=curGrade(),nx=nextLesson();
@@ -323,6 +333,8 @@ function keepBar(c){
     var t=null;try{t=W.activeTab();}catch(e){}
     if(!t||t.kind!=='learn'){if(MO){MO.disconnect();MO=null;}return;}
     if(!c.querySelector('.mxc-mode')){var d=D.createElement('div');d.innerHTML=modeBar('course');var bar=d.firstChild;c.insertBefore(bar,c.firstChild);wireMode(c);}
+    /* 1.2.5: homework from the teacher shows at the top of My course too */
+    if(!c.querySelector('#mxhw')){var hb=D.createElement('div');hb.id='mxhw';var mb=c.querySelector('.mxc-mode');c.insertBefore(hb,mb?mb.nextSibling:c.firstChild);try{if(W.mxArcade&&W.mxArcade.homework)W.mxArcade.homework(c);}catch(e){}}
   }
   ensure();
   try{MO=new MutationObserver(ensure);MO.observe(c,{childList:true});}catch(e){}

@@ -155,13 +155,14 @@ async function doJoinEmail(rawU,pass,email){
   var u=String(rawU||'').toLowerCase().replace(/[^a-z0-9_]/g,'');
   email=normE(email);
   if(!u||u.length<2)return 'short';
-  if(!pass||pass.length<4)return 'shortpass';
+  if(u.length>24)return 'long';
+  if(!pass||pass.length<6)return 'shortpass';
   if(!validEmail(email))return 'email';
-  if(W.VALID_MEMBERS&&W.VALID_MEMBERS[u])return 'reserved';
+  if(W.mxReservedName?W.mxReservedName(u):(W.VALID_MEMBERS&&W.VALID_MEMBERS[u]))return 'reserved';
   var ex=await get('/members/'+enc(u));
   if(ex)return 'taken';
   if(!(await emailFree(email,u)))return 'emailtaken';
-  await put('/members/'+enc(u),{password:pass,joinedAt:Date.now(),testUser:true,email:email,emailVerified:false});
+  await put('/members/'+enc(u),{passHash:await W.mxPassHash(u,pass),joinedAt:Date.now(),testUser:true,email:email,emailVerified:false});
   try{await put('/profiles/'+enc(u),{displayName:u,bio:'',updatedAt:Date.now()});}catch(e){}
   if(typeof W.setUser==='function')W.setUser(u);
   return 'ok';
@@ -178,7 +179,7 @@ async function onGateBtn(){
         if(emailReady()){try{await issueCode(uu,'verify',em,{email:em});LOCK_SENT=Date.now();}catch(x){}}
         W.enterApp();return;
       }
-      e.textContent=T({short:'Username too short (min 2).',shortpass:'Password too short (min 4).',reserved:'That username is reserved.',taken:'That username is already taken.',
+      e.textContent=T({short:'Username needs at least 2 English letters or numbers (a-z, 0-9, _).',shortpass:'Password too short (min 6).',reserved:'That username is reserved.',long:'Username can be up to 24 letters.',taken:'That username is already taken.',
         email:'Enter a real email address.',emailtaken:'That email is already used by another account.'}[r]||'Could not create account.');
     }else{
       var id=String(u||'').trim();
@@ -234,13 +235,13 @@ function wireResetCode(u,em,done,back){
   $('rcGo').onclick=async function(){
     var b=this,er=$('rcErr');er.textContent='';
     var p1=$('rcPass').value,p2=$('rcPass2').value;
-    if(!p1||p1.length<4){er.textContent=T('Password too short (min 4).');return;}
+    if(!p1||p1.length<6){er.textContent=T('Password too short (min 6).');return;}
     if(p1!==p2){er.textContent=T('The two passwords are different.');return;}
     busy(b,true,T('Checking…'));
     try{
       var r=await checkCode(u,'reset',$('rcCode').value);
       if(!r.ok){er.textContent=codeErr(r);busy(b,false,T('Change password'));return;}
-      await patch('/members/'+enc(u),{password:p1,emailVerified:true,passwordChangedAt:Date.now()});
+      await patch('/members/'+enc(u),{passHash:await W.mxPassHash(u,p1),password:null,emailVerified:true,passwordChangedAt:Date.now()});
       var rev=Date.now();try{await patch('/members/'+enc(u),{sessionRev:rev});}catch(_){}
       done(rev);
     }catch(x){er.textContent=T('Something went wrong. Check your connection and try again.');busy(b,false,T('Change password'));}
@@ -459,7 +460,7 @@ function dlgPassword(u){
     +'<div class="err" id="dpErr"></div><button class="btn block" id="dpGo" style="margin-top:14px">'+esc(T('Change password'))+'</button>');
   $('dpGo').onclick=async function(){
     var b=this,er=$('dpErr');er.textContent='';var n1=$('dpN').value,n2=$('dpN2').value;
-    if(!n1||n1.length<4){er.textContent=T('Password too short (min 4).');return;}
+    if(!n1||n1.length<6){er.textContent=T('Password too short (min 6).');return;}
     if(n1!==n2){er.textContent=T('The two passwords are different.');return;}
     busy(b,true,T('Saving…'));
     try{
@@ -470,7 +471,7 @@ function dlgPassword(u){
 }
 async function setPassword(u,p){
   var rev=Date.now();
-  await patch('/members/'+enc(u),{password:p,passwordChangedAt:rev,sessionRev:rev});
+  await patch('/members/'+enc(u),{passHash:await W.mxPassHash(u,p),password:null,passwordChangedAt:rev,sessionRev:rev});
   try{W.setLocalSessionRev(u,rev);}catch(e){}
 }
 function dlgForgot(u,em){
@@ -537,7 +538,7 @@ ar:{'My User':'مستخدمي','Email':'البريد الإلكتروني','User
  'Something went wrong. Check your connection and try again.':'حدث خطأ. تحقّق من الاتصال وحاول مجددًا.','Forgot your password?':'نسيت كلمة المرور؟','Type your username and the email on your account. We will email you a 6-digit code.':'اكتب اسم المستخدم والبريد المرتبط بحسابك. سنرسل لك رمزًا من 6 أرقام.',
  'Send reset code':'أرسل رمز إعادة التعيين','Back to sign in':'العودة لتسجيل الدخول','Type your username.':'اكتب اسم المستخدم.','Sending…':'جارٍ الإرسال…','This account has no email connected yet. Ask the owner for help.':'لا يوجد بريد مرتبط بهذا الحساب بعد. اطلب المساعدة من المالك.',
  'That username and email do not match.':'اسم المستخدم والبريد غير متطابقين.','Check your email':'تحقّق من بريدك','We sent a 6-digit code to':'أرسلنا رمزًا من 6 أرقام إلى','It works for 15 minutes.':'صالح لمدة 15 دقيقة.','Reset code':'رمز إعادة التعيين',
- 'New password':'كلمة المرور الجديدة','Repeat new password':'أعد كتابة كلمة المرور الجديدة','Change password':'تغيير كلمة المرور','Send a new code':'أرسل رمزًا جديدًا','New code sent':'تم إرسال رمز جديد','Password too short (min 4).':'كلمة المرور قصيرة جدًا (4 على الأقل).',
+ 'New password':'كلمة المرور الجديدة','Repeat new password':'أعد كتابة كلمة المرور الجديدة','Change password':'تغيير كلمة المرور','Send a new code':'أرسل رمزًا جديدًا','New code sent':'تم إرسال رمز جديد','Password too short (min 6).':'كلمة المرور قصيرة جدًا (4 على الأقل).',
  'The two passwords are different.':'كلمتا المرور مختلفتان.','Checking…':'جارٍ التحقق…','Password changed. Sign in with your new password.':'تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.','Sign out':'تسجيل الخروج',
  'Connect your email':'اربط بريدك الإلكتروني','Matix now uses email to keep accounts safe and to reset forgotten passwords. Your email stays private — other members never see it.':'يستخدم ماتيكس الآن البريد الإلكتروني لحماية الحسابات وإعادة تعيين كلمات المرور المنسية. بريدك يبقى خاصًا — لا يراه الأعضاء الآخرون.',
  'Send code':'أرسل الرمز','Verify your email':'تحقّق من بريدك الإلكتروني','Type it here to start using Matix.':'اكتبه هنا لتبدأ باستخدام ماتيكس.','Verification code':'رمز التحقق','Verify':'تحقّق','Use a different email':'استخدم بريدًا آخر','Email verified ✓':'تم التحقق من البريد ✓',
@@ -554,7 +555,7 @@ fr:{'My User':'Mon compte','Email':'E-mail','Username':"Nom d'utilisateur",'User
  'Something went wrong. Check your connection and try again.':'Un problème est survenu. Vérifie ta connexion et réessaie.','Forgot your password?':'Mot de passe oublié ?','Type your username and the email on your account. We will email you a 6-digit code.':"Tape ton nom d'utilisateur et l'e-mail de ton compte. Nous t'enverrons un code à 6 chiffres.",
  'Send reset code':'Envoyer le code','Back to sign in':'Retour à la connexion','Type your username.':"Tape ton nom d'utilisateur.",'Sending…':'Envoi…','This account has no email connected yet. Ask the owner for help.':"Ce compte n'a pas encore d'e-mail. Demande de l'aide au propriétaire.",
  'That username and email do not match.':"Ce nom d'utilisateur et cet e-mail ne correspondent pas.",'Check your email':'Regarde tes e-mails','We sent a 6-digit code to':'Nous avons envoyé un code à 6 chiffres à','It works for 15 minutes.':'Il est valable 15 minutes.','Reset code':'Code de réinitialisation',
- 'New password':'Nouveau mot de passe','Repeat new password':'Répète le nouveau mot de passe','Change password':'Changer le mot de passe','Send a new code':'Envoyer un nouveau code','New code sent':'Nouveau code envoyé','Password too short (min 4).':'Mot de passe trop court (min. 4).',
+ 'New password':'Nouveau mot de passe','Repeat new password':'Répète le nouveau mot de passe','Change password':'Changer le mot de passe','Send a new code':'Envoyer un nouveau code','New code sent':'Nouveau code envoyé','Password too short (min 6).':'Mot de passe trop court (min. 4).',
  'The two passwords are different.':'Les deux mots de passe sont différents.','Checking…':'Vérification…','Password changed. Sign in with your new password.':'Mot de passe changé. Connecte-toi avec le nouveau.','Sign out':'Se déconnecter',
  'Connect your email':'Associe ton e-mail','Matix now uses email to keep accounts safe and to reset forgotten passwords. Your email stays private — other members never see it.':"Matix utilise maintenant l'e-mail pour protéger les comptes et réinitialiser les mots de passe oubliés. Ton e-mail reste privé — les autres membres ne le voient jamais.",
  'Send code':'Envoyer le code','Verify your email':'Vérifie ton e-mail','Type it here to start using Matix.':'Tape-le ici pour commencer à utiliser Matix.','Verification code':'Code de vérification','Verify':'Vérifier','Use a different email':'Utiliser un autre e-mail','Email verified ✓':'E-mail vérifié ✓',
@@ -571,7 +572,7 @@ es:{'My User':'Mi usuario','Email':'Correo','Username':'Usuario','Username or em
  'Something went wrong. Check your connection and try again.':'Algo salió mal. Revisa tu conexión e inténtalo de nuevo.','Forgot your password?':'¿Olvidaste tu contraseña?','Type your username and the email on your account. We will email you a 6-digit code.':'Escribe tu usuario y el correo de tu cuenta. Te enviaremos un código de 6 dígitos.',
  'Send reset code':'Enviar código','Back to sign in':'Volver a iniciar sesión','Type your username.':'Escribe tu usuario.','Sending…':'Enviando…','This account has no email connected yet. Ask the owner for help.':'Esta cuenta aún no tiene correo. Pide ayuda al dueño.',
  'That username and email do not match.':'El usuario y el correo no coinciden.','Check your email':'Revisa tu correo','We sent a 6-digit code to':'Enviamos un código de 6 dígitos a','It works for 15 minutes.':'Sirve durante 15 minutos.','Reset code':'Código de restablecimiento',
- 'New password':'Nueva contraseña','Repeat new password':'Repite la nueva contraseña','Change password':'Cambiar contraseña','Send a new code':'Enviar un código nuevo','New code sent':'Código nuevo enviado','Password too short (min 4).':'Contraseña demasiado corta (mín. 4).',
+ 'New password':'Nueva contraseña','Repeat new password':'Repite la nueva contraseña','Change password':'Cambiar contraseña','Send a new code':'Enviar un código nuevo','New code sent':'Código nuevo enviado','Password too short (min 6).':'Contraseña demasiado corta (mín. 4).',
  'The two passwords are different.':'Las dos contraseñas son distintas.','Checking…':'Comprobando…','Password changed. Sign in with your new password.':'Contraseña cambiada. Inicia sesión con la nueva.','Sign out':'Cerrar sesión',
  'Connect your email':'Conecta tu correo','Matix now uses email to keep accounts safe and to reset forgotten passwords. Your email stays private — other members never see it.':'Matix ahora usa el correo para proteger las cuentas y restablecer contraseñas olvidadas. Tu correo es privado: los demás miembros nunca lo ven.',
  'Send code':'Enviar código','Verify your email':'Verifica tu correo','Type it here to start using Matix.':'Escríbelo aquí para empezar a usar Matix.','Verification code':'Código de verificación','Verify':'Verificar','Use a different email':'Usar otro correo','Email verified ✓':'Correo verificado ✓',

@@ -151,6 +151,7 @@ function hookChat(){
   W.mcSend=function(type,text){
     var MC=W.MC;if(!MC.who)return;
     var u=MC.who,cid=W.mcId(me(),u),at=Date.now();
+    text=String(text||'');if(text.length>1000){toast(T('Messages can be up to 1000 characters.'),'err');return;}
     var msg={from:me(),to:u,type:type,text:text,at:at};
     var local={from:me(),to:u,type:type,text:text,at:at,_sealed:true};
     MC.msgs.push(local);W.mcPaint();
@@ -160,12 +161,13 @@ function hookChat(){
         body={from:msg.from,to:msg.to,type:type,text:'',at:at,e2e:await seal(msg,r[1])};
         E2E.plain[body.e2e.ct]=text;sealed=true;
       }else local._sealed=false;
-      await W.fbPost('/chats/'+cid+'/messages',body);
+      var sent=await W.fbPost('/chats/'+cid+'/messages',body);
+      if(!sent){local._failed=true;W.mcPaint();toast(T('Not sent. Check your internet and send it again.'),'err');return;}
       W.fbPut('/chatPing/'+u+'/'+me(), {at: at, name: W.mcName(me())});
       W.fbPut('/chats/'+cid+'/typing/'+me(),0);
       W.mcRead();
       W.fbPost('/notifications/'+u,{type:'chat',title:'💬 New message from '+W.mcName(me()),
-        body:sealed?('🔒 '+T('Encrypted message')):(type==='text'?(text.length>90?text.slice(0,90)+'…':text):(type==='sticker'?(text+'  (sticker)'):'📐 sent an equation')),
+        body:T('Open Math Chat to read it.'),
         at:at,from:me(),url:'/chat'});
       MC.last[u]=local;W.mcDrawList();
     })['catch'](function(){toast('Message did not send — check your internet','err');});
@@ -372,14 +374,14 @@ W.renderFriends=renderFriends;W.MXFriends={load:frLoad,add:frAdd,accept:frAccept
 
 function hookTabs(){
   if(W.STATIC&&!W.findSection('friends'))W.STATIC.push({kind:'friends',icon:'🤝',name:'Friends'});
-  var rc=W.renderContent;if(rc.__mxs)return;
+  var rc=W.renderContent;if(rc.__mxsoc)return;
   W.renderContent=function(){
     var t=W.activeTab&&W.activeTab();
     if(t&&t.kind==='friends'){var c=$('content');renderFriends(c);try{W.lxDockSync();}catch(e){}return;}
     if(t&&t.kind==='myuser'){var r0=rc.apply(this,arguments);setTimeout(addMyUserCards,0);return r0;}
     return rc.apply(this,arguments);
   };
-  W.renderContent.__mxs=1;
+  W.renderContent.__mxsoc=1;
 }
 
 /* =====================================================================
