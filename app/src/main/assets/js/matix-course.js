@@ -63,7 +63,7 @@ function buildPlayer(){
   o.innerHTML='<div class="mxmp-top"><button class="mxmp-ib" id="mxmpX" type="button" aria-label="'+E(T('Close'))+'">'+ICO.x+'</button>'
     +'<div class="t"><b id="mxmpT"></b><span id="mxmpN"></span></div>'
     +'<button class="mxmp-ib" id="mxmpFs" type="button" aria-label="'+E(T('Full screen'))+'">'+ICO.fs+'</button></div>'
-    +'<div class="mxmp-stage"></div>'
+    +'<div class="mxmp-stage"><img class="mxmp-logo" src="svg/brand/matix-logo-light.svg" alt="Matix"></div>'
     +'<div class="mxmp-prog"><i id="mxmpBar"></i></div>'
     +'<div class="mxmp-info"><p id="mxmpS"></p></div>'
     +'<div class="mxmp-ctrl"><button class="mxm-btn pri" id="mxmpPP" type="button">'+ICO.pause+' '+E(T('Pause'))+'</button>'

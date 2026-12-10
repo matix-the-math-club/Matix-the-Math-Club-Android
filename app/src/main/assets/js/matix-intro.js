@@ -81,7 +81,6 @@
     var STEPS=[
         {kind:'home',e:'🏠',h:'Home',p:'Your starting point: continue your course, jump into games and videos, and see the tip of the day.'},
         {kind:'learn',e:'🦉',h:'Math Learn',p:'Your course lives here. Start with "Find your level", then go unit by unit. Chapter tests open chests.'},
-        {kind:'ai',e:'✨',h:'Matix AI',p:'Ask any math question and get a step-by-step explanation.'},
         {kind:'chat',e:'🧮',h:'Math Chat',p:'Private, encrypted chats with your friends.'},
         {kind:'messages',e:'🔔',h:'Inbox',p:'Friend requests, club news and messages show up here.'},
         {kind:'myuser',e:'👤',h:'My User',p:'Your profile and your 3D avatar. Tap Customize to change your look.'}

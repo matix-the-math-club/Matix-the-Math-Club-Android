@@ -2903,7 +2903,6 @@ var STATIC=[
   {kind:'ideas',icon:'💡',name:'Ideas'},
   {kind:'learn',icon:'🦉',name:'Math Learn'},
   {kind:'points',icon:'⭐',name:'Points'},
-  {kind:'ai',icon:'✨',name:'Matix AI'},
   {kind:'theme',icon:'🎨',name:'Theme'},
   {kind:'myuser',icon:'👤',name:'My User'},
   {kind:'translate',icon:'🌐',name:'Translator'},
@@ -2972,19 +2971,7 @@ function renderNav(){
   nav.appendChild(homeGrp);
 
   /* ---- Matix AI Chats: header opens most-recent/new chat + dynamic chat list ---- */
-  nav.appendChild(sectionSep());
-  nav.appendChild(sectionLbl('✨',tr('Matix AI')));
-  var aiGrp=el('div','nav-group');
-  var aiHead=el('div','nav-item nav-grouphead','<span class="ic">✨</span><span class="nm">'+esc(tr('Matix AI Chats'))+'</span>');
-  aiHead.dataset.kind='ai';
-  aiHead.setAttribute('data-grp-head','ai');
-  aiHead.onclick=function(){navOpenSection('ai');openTab({kind:'ai'});};
-  aiHead.appendChild(chevBtn('ai'));
-  aiGrp.appendChild(aiHead);
-  var aiBody=bodyWrap('ai');aiBody.id='aiChatsList';
-  aiGrp.appendChild(aiBody);
-  nav.appendChild(aiGrp);
-  loadAiChatsNav();
+  /* 1.2.5: Matix AI was removed; help now lives inside lessons (Need help?) */
 
   /* ---- Personal ---- */
   nav.appendChild(sectionSep());
@@ -3102,6 +3089,7 @@ function tabMeta(spec){
 }
 function sameRef(a,b){return a.kind===b.kind && (a.refId||'')===(b.refId||'');}
 function openTab(spec){
+  if(spec&&spec.kind==='ai')spec={kind:'learn'};   /* 1.2.5: Matix AI was removed */
   if(spec.kind==='ai'&&!spec.refId){
     aiChatOpenOrNew(function(id){if(id)openTab({kind:'ai',refId:id});});
     return;
@@ -3204,7 +3192,7 @@ function renderHome(c){
    +'<div class="sec-h"><h2>💡 '+esc(tr('Tips & How-to'))+'</h2></div>'
    +'<div id="homeBody"><div class="skel-line"></div><div class="skel-line" style="width:70%"></div></div>'
    +'</div>';
-  var qa=[{k:'ai',i:'✨',t:'Matix AI',s:'Ask anything'},
+  var qa=[
           {k:'discussions',i:'💬',t:'Discussions',s:'Your math chats'},
           {k:'learn',i:'🦉',t:'Math Learn',s:'Videos, practice and games'},
           {k:'translate',i:'🌐',t:'Translator',s:'16 languages'},
@@ -3229,7 +3217,7 @@ function homeStats(){
     var st=[{i:'⭐',n:Number(r[0])||0,l:'Points',k:'points'},
             {i:'🎮',n:count(r[1],function(v){return v.published!==false;}),l:'Games',k:'games'},
             {i:'🔔',n:count(r[2]),l:'Notifications',k:'messages'},
-            {i:'✨',n:count(r[3]),l:'AI chats',k:'ai'},
+            
             {i:'👥',n:count(r[4]),l:'Members',k:'users'}];
     box.innerHTML='';
     st.forEach(function(s){
@@ -9401,7 +9389,6 @@ function lxFetchJson(url,ms){
   var items=[
     {k:'home',i:'\u2302',l:'Home'},
     {k:'learn',i:'\uD83E\uDD89',l:'Learn'},
-    {k:'ai',i:'\u2728',l:'Matix AI'},
     {k:'search',i:'\uD83D\uDD0D',l:'Search'},
     {k:'messages',i:'\uD83D\uDD14',l:'Inbox'}
   ];
@@ -9435,7 +9422,6 @@ renderContent=function(){var r=__lbRC.apply(this,arguments);lxDockSync();return 
 var LB_COLORS=['pink','purple','blue','orange'];
 var LB_DEFAULT_FEATURED=[
   {icon:'\uD83E\uDD89',title:'Math Learn',sub:'Type any math topic — the Matix AI teaches it to you from zero, then quizzes you.',color:'pink',open:{kind:'learn'}},
-  {icon:'\u2728',title:'Matix AI',sub:'Chat with the club AI about anything — homework, ideas, or just for fun.',color:'purple',open:{kind:'ai'}},
   {icon:'\uD83C\uDFAE',title:'Games',sub:'Math games come along the way in Math Learn: watch, practise, then play.',color:'blue',open:{kind:'learn'}},
   {icon:'\uD83D\uDCA1',title:'Ideas',sub:'Suggest features and vote on what Matix builds next.',color:'orange',open:{kind:'ideas'}}
 ];
@@ -11336,11 +11322,11 @@ renderTheme=function(c){
     ideas:[['bugs','\uD83D\uDC1E','Report a bug'],['changelog','\uD83D\uDCDC','Changelog']],
     points:[['games','\uD83C\uDFAE','Games'],['theme','\uD83C\uDFA8','Spend on a theme']],
     messages:[['users','\uD83D\uDC65','Members'],['discussions','\uD83D\uDCAC','Discussions']],
-    discussions:[['ideas','\uD83D\uDCA1','Ideas'],['ai','\u2728','Ask Matix AI']],
+    discussions:[['ideas','\uD83D\uDCA1','Ideas']],
     users:[['messages','\uD83D\uDCE8','Messages'],['points','\u2B50','Leaderboard']],
     bugs:[['changelog','\uD83D\uDCDC','Changelog'],['ideas','\uD83D\uDCA1','Suggest instead']],
     changelog:[['ideas','\uD83D\uDCA1','Ideas'],['home','\uD83C\uDFE0','Home']],
-    private:[['learn','\uD83E\uDD89','Math Learn'],['ai','\u2728','Matix AI']],
+    private:[['learn','\uD83E\uDD89','Math Learn']],
     page:[['home','\uD83C\uDFE0','Home'],['learn','\uD83E\uDD89','Math Learn']]
   };
   var prevRC5=renderContent;
@@ -11584,7 +11570,7 @@ var mx7MediaAsked=false;
   renderContent=function(){
     prevRC7.apply(this,arguments);
     try{
-      if(!mx7MediaAsked&&typeof ME!=='undefined'&&ME){mx7MediaAsked=true;setTimeout(mx7AskMedia,1200);}
+      /* 1.2.5: no mic/camera ask at sign-in (the mic was for Matix AI) */
       var t=activeTab();
       if(t&&t.kind==='ai'){
         var bar=document.querySelector('.mxai-bar');
@@ -15028,6 +15014,13 @@ body.dark .mx5-eng{background:rgba(255,255,255,.1);color:#e8e8ee}body.dark .mx5-
 .mlv-text{width:100%;margin-top:12px;padding:12px;border-radius:14px;border:1.5px solid var(--mxa-line,rgba(0,0,0,.14));background:var(--mxa-panel2,#f6f6f9);color:var(--mxa-ink,#1c1d22);font:inherit;resize:vertical;min-height:64px}
 .mlv-text::placeholder,.mlv-input::placeholder{color:var(--mxa-dim2,#777)}
 button,.btn{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#sbqAi,#sbNewChat,#aiChatsList,[data-grp-head="ai"],.nav-item[data-kind="ai"]{display:none!important}
+.mlv-help{display:block;margin:12px 0 0;padding:10px 16px;border-radius:999px;border:2px solid #f59e0b;background:#fff7e6;color:#92400e;font-weight:800;font-size:1rem}
+.mlv-help.drop{animation:mlvDrop .7s cubic-bezier(.3,1.5,.5,1)}
+@keyframes mlvDrop{0%{transform:translateY(-120px) rotate(-8deg);opacity:0}70%{transform:translateY(6px) rotate(2deg);opacity:1}100%{transform:none}}
+.mlv-helpbox{margin-top:10px;padding:12px 14px;border-radius:14px;background:#fffbeb;border:1px solid #fde68a;line-height:1.5}
+.mlv-helpbox ol{margin:6px 0 0;padding-left:22px}.mlv-helpbox li{margin:4px 0}
+.mlv-hrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .mlv-actions{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:14px}
 .mlv .btn{min-height:46px;padding:10px 20px;border-radius:14px;font-size:1rem;color:#fff}
 .mlv-go{flex:0 0 auto}
@@ -16249,12 +16242,11 @@ var MXML5=(function(){
       +'<textarea id="mlText" class="mlv-text" rows="2" maxlength="300" placeholder="\u2026or tell me in your own words, e.g. \u201CI\u2019m okay with fractions but algebra confuses me\u201D"></textarea>'
       +'<div class="mlv-actions"><button type="button" class="btn mlv-go" id="mlStart">\uD83E\uDDED '+E(tr('Find my level'))+'</button><button type="button" class="mlv-link" id="mlSkip">Skip \u2014 start from the beginning</button></div>'
       +'<div class="mlv-note">\u2728 It\u2019s not a test! About 12 quick questions that help me build your course and unlock your units and games. Mistakes help me more than perfect answers.</div></div>'
-      +'<div class="mlv-quick">Want a lesson on one specific topic instead? <button type="button" class="mlv-link" id="mlLegacy">Ask Matix to teach me anything \u2192</button></div>';
+      ;
     show(h,'mlv-intro');
     var lvBox=$q('#mlLv'),tpBox=$q('#mlTp');
     lvBox.onclick=function(e){var b=e.target.closest('.mlv-lvb');if(!b)return;d.level=+b.getAttribute('data-i');Array.prototype.forEach.call(lvBox.children,function(x){x.classList.toggle('on',x===b);});};
     tpBox.onclick=function(e){var b=e.target.closest('.mlv-chip');if(!b)return;var id=b.getAttribute('data-t'),i=d.topics.indexOf(id);if(i>=0)d.topics.splice(i,1);else d.topics.push(id);b.classList.toggle('on',i<0);};
-    $q('#mlLegacy').onclick=openLegacy;
     $q('#mlSkip').onclick=function(){ML.S.claim={level:0,topics:[],text:''};startPlacement(true);};
     $q('#mlStart').onclick=function(){
       var txt=($q('#mlText').value||'').trim(),p=parseKnows(txt);
@@ -16269,7 +16261,7 @@ var MXML5=(function(){
   function runQuiz(cfg){
     stopAll();var tok=ML.tok,root=ML.root;
     var i=0,score=0,streak=0,bestStreak=0,right=0,hist=[],q,t0=0,hinted=false,locked=false;
-    var gentle=cfg.mode==='place';
+    var gentle=cfg.mode==='place',wrongs=0,helpT=0,canHelp=cfg.mode==='lesson'&&cfg.help!==false&&!!window.mxHelp;
     /* 1.2.2: timed rounds give 20 s per question (was a 12 s bonus bar); running out counts as wrong */
     var LIMIT=20000,qTimer=0,qTick=0;
     function stopClock(){clearTimeout(qTimer);clearInterval(qTick);qTimer=qTick=0;}
@@ -16280,11 +16272,19 @@ var MXML5=(function(){
       +'<div class="mlv-qcard"><div class="mlv-qmeta"><span class="mlv-tag" id="qTag"></span><span class="mlv-tag soft" id="qTitle"></span></div>'
       +(cfg.speed?'<div class="mlv-clock"><div class="mlv-timer" title="Answer before the time runs out"><i id="qTim"></i></div><b id="qSec">20</b></div>':'')
       +'<div class="mlv-q" id="qText"></div><div class="mlv-ans" id="qAns"></div><div class="mlv-fb" id="qFb" hidden></div>'
+      +'<button type="button" class="mlv-help" id="qHelp" hidden>\uD83C\uDD98 '+E(tr('Need help?'))+'</button><div class="mlv-helpbox" id="qHelpBox" hidden></div>'
       +'<div class="mlv-actions"><button type="button" class="mlv-link" id="qHint">\uD83D\uDCA1 Hint</button><button type="button" class="btn" id="qNext" hidden>Next \u2192</button></div></div></div>';
     toTop();
     $q('#qX',root).onclick=function(){stopClock();stopAll();cfg.onExit();};
     $q('#qTitle',root).textContent=cfg.title||'';
-    var seen={},fb=$q('#qFb',root),ans=$q('#qAns',root),nextBtn=$q('#qNext',root),hintBtn=$q('#qHint',root);
+    var seen={},fb=$q('#qFb',root),ans=$q('#qAns',root),nextBtn=$q('#qNext',root),hintBtn=$q('#qHint',root),helpBtn=$q('#qHelp',root),helpBox=$q('#qHelpBox',root);
+    function showHelp(){if(!canHelp||!helpBtn.hidden||locked)return;helpBtn.hidden=false;helpBtn.classList.remove('drop');void helpBtn.offsetWidth;helpBtn.classList.add('drop');}
+    helpBtn.onclick=function(){
+      helpBox.hidden=false;
+      helpBox.innerHTML='<p>\uD83D\uDCAC '+E(tr(mxHelp.about(q)))+'</p><div class="mlv-hrow"><button type="button" class="btn" id="qSteps">\uD83E\uDE9C '+E(tr('Help in steps'))+'</button><button type="button" class="mlv-link" id="qNoGet">\uD83E\uDD14 '+E(tr('I did not understand'))+'</button></div>';
+      $q('#qSteps',root).onclick=function(){helpBox.innerHTML='<b>'+E(tr('Steps'))+'</b><ol>'+mxHelp.steps(q).map(function(x){return '<li>'+E(tr(x))+'</li>';}).join('')+'</ol>';};
+      $q('#qNoGet',root).onclick=function(){helpBox.innerHTML='<p>\uD83E\uDD89 '+E(tr(mxHelp.simple(q)))+'</p><button type="button" class="btn" id="qSteps2">\uD83E\uDE9C '+E(tr('Help in steps'))+'</button>';$q('#qSteps2',root).onclick=function(){helpBox.innerHTML='<b>'+E(tr('Steps'))+'</b><ol>'+mxHelp.steps(q).map(function(x){return '<li>'+E(tr(x))+'</li>';}).join('')+'</ol>';};};
+    };
     function setStats(){
       var p=$q('#qPts',root);if(p)p.textContent=score;
       var s=$q('#qStk',root);if(s){s.querySelector('b').textContent=streak;s.classList.toggle('on',streak>=3);}
@@ -16294,6 +16294,8 @@ var MXML5=(function(){
     function ask(){
       locked=false;hinted=false;fb.hidden=true;fb.className='mlv-fb';nextBtn.hidden=true;hintBtn.hidden=false;hintBtn.disabled=false;
       q=cfg.next(i,hist,seen);t0=Date.now();
+      helpBox.hidden=true;helpBox.innerHTML='';helpBtn.hidden=true;clearTimeout(helpT);
+      if(canHelp){if(wrongs>=2)setTimeout(showHelp,400);else helpT=setTimeout(function(){if(alive(tok))showHelp();},40000);}
       var tp=BY[q.t]||{emoji:'\u2753',name:''};
       $q('#qTag',root).textContent=tp.emoji+' '+tp.name+(gentle?'':' \u00B7 L'+q.lvl);
       $q('#qText',root).innerHTML='<span class="p">'+(q.p||'')+'</span> <span class="b">'+(q.q||'')+'</span>';
@@ -16334,7 +16336,8 @@ var MXML5=(function(){
       if(ok){right++;streak++;if(streak>bestStreak)bestStreak=streak;
         if(!gentle){pts=hinted?5:10;pts+=Math.min(streak,5)*2;if(cfg.speed&&ms<10000&&!hinted)pts+=5;score+=pts;}
         if(streak>=5)badgeGive('hot');
-      }else streak=0;
+      }else{streak=0;wrongs++;}
+      clearTimeout(helpT);
       hist.push({q:q,ok:ok,ms:ms,hinted:hinted,given:v});
       Array.prototype.forEach.call(ans.querySelectorAll('.mlv-opt'),function(b){
         b.disabled=true;
@@ -16498,7 +16501,7 @@ var MXML5=(function(){
       +'<div class="mlv-col"><div class="mlv-card"><h3>Skill map</h3><div class="mlv-map">'+TOP.map(function(t){return '<div class="mlv-mrow"><span class="n">'+t.emoji+' '+E(t.name)+'</span>'+pips(S.levels[t.id]||0)+'</div>';}).join('')+'</div></div>'
       +'<div class="mlv-card"><h3>Play &amp; practise</h3><div class="mlv-quickbtns"><button type="button" class="mlv-qb" id="mlFreePop">\uD83E\uDEE7 Bubble Pop<small>best '+S.best.pop+'</small></button><button type="button" class="mlv-qb" id="mlFreeBlitz">\u26A1 60s Blitz<small>best '+S.best.blitz+'</small></button></div></div>'
       +'<div class="mlv-card"><h3>Badges</h3><div class="mlv-badges">'+Object.keys(BADGES).map(function(k){var b=BADGES[k],has=S.badges[k];return '<span class="mlv-bdg'+(has?' on':'')+'" title="'+E(b[1]+' \u2014 '+b[2])+'"><i>'+b[0]+'</i><small>'+E(b[1])+'</small></span>';}).join('')+'</div></div>'
-      +'<div class="mlv-card mlv-more"><button type="button" class="mlv-link" id="mlRetake">\uD83E\uDDED '+E(tr('Find my level again'))+'</button><button type="button" class="mlv-link" id="mlAsk">\uD83D\uDCA1 Ask Matix to teach me anything</button><button type="button" class="mlv-link dim" id="mlReset">Reset my progress</button></div>'
+      +'<div class="mlv-card mlv-more"><button type="button" class="mlv-link" id="mlRetake">\uD83E\uDDED '+E(tr('Find my level again'))+'</button><button type="button" class="mlv-link dim" id="mlReset">Reset my progress</button></div>'
       +'</div></div>';
     show(h,'mlv-course');
     var cn=$q('#mlCur');if(cn&&cn.scrollIntoView){try{cn.scrollIntoView({block:'center'});}catch(e){}}
@@ -16511,7 +16514,6 @@ var MXML5=(function(){
     $q('#mlFreePop').onclick=function(){openNode({id:'free-pop',kind:'game',topics:courseTopics(),free:true});};
     $q('#mlFreeBlitz').onclick=function(){openNode({id:'free-blitz',kind:'blitz',topics:courseTopics(),free:true});};
     $q('#mlRetake').onclick=function(){ML.draft={level:null,topics:[]};ML.S.placed=false;save();route();};
-    $q('#mlAsk').onclick=openLegacy;
     $q('#mlReset').onclick=function(){
       var doReset=function(){ML.S=null;try{localStorage.removeItem(key());}catch(e){}ML.draft={level:null,topics:[]};route();};
       if(typeof customConfirm==='function')customConfirm('Reset all Math Learn progress? This starts you fresh.',doReset);else if(confirm('Reset all Math Learn progress?'))doReset();
@@ -16623,7 +16625,7 @@ var MXML5=(function(){
     if(vl&&vl.quiz&&vl.quiz.length){
       /* a video lesson asks the video's own questions */
       return runQuiz({
-        mode:'lesson',title:tr(vl.title),total:vl.quiz.length,speed:false,
+        mode:'lesson',title:tr(vl.title),total:vl.quiz.length,speed:false,help:!ML.S.done[n.id],
         next:function(i){var z=vl.quiz[i],ch=[z[1]].concat(z[2]||[]).map(String);ch.sort(function(){return Math.random()-.5;});
           return {t:n.topic,lvl:1,p:'',q:tr(z[0]),type:'mc',ch:ch,a:String(z[1]),why:'',hint:tr('Think back to the video.')};},
         onDone:function(res){finishLesson(n,res);},
@@ -16632,7 +16634,7 @@ var MXML5=(function(){
     }
     var plan=n.part==='a'?[Lm,Lm,L,L,L]:[L,L,L,Lh,Lh];
     runQuiz({
-      mode:'lesson',title:tp.name,total:plan.length,speed:n.part==='b',
+      mode:'lesson',title:tp.name,total:plan.length,speed:n.part==='b',help:!ML.S.done[n.id],
       next:function(i,hist,seen){return MX.makeFresh(n.topic,plan[i],seen);},
       onDone:function(res){finishLesson(n,res);},
       onExit:function(){route();}
@@ -16876,6 +16878,7 @@ var MXML5=(function(){
 <script src="js/matix-runner.js"></script>
 <script src="js/matix-topicgames.js"></script>
 <script src="js/matix-notify.js"></script>
+<script src="js/matix-help.js"></script>
 <script src="js/matix-live.js"></script>
 <script src="js/matix-webask.js"></script>
 <script src="js/vendor/three.min.js"></script>

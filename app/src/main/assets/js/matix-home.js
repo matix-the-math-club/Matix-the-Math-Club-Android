@@ -38,7 +38,7 @@ function vidsHtml(){
 function render(c){
   var S=course(),steps=(S.course||[]).length,done=Object.keys(S.done||{}).length,placed=!!S.placed&&steps>0;
   var pct=steps?Math.round(100*done/steps):0,greet='';try{greet=W.lbGreeting();}catch(e){}
-  var tiles=[['learn','🦉','Math Learn','Your course'],['ai','✨','Matix AI','Step-by-step help'],['chat','🧮','Math Chat','Talk with friends'],
+  var tiles=[['learn','🦉','Math Learn','Your course'],['chat','🧮','Math Chat','Talk with friends'],
     ['friends','🤝','Friends','Add and see friends'],['messages','🔔','Inbox','News and replies'],['myuser','👤','My User','Profile and settings']];
   try{if(W.STATIC&&W.STATIC.some(function(s){return s.kind==='teacher';}))tiles.push(['teacher','🍎','Teacher','Classes and homework']);}catch(e){}
   c.innerHTML='<div class="mh">'
@@ -48,7 +48,7 @@ function render(c){
         +'<div class="mh-stats"><span>⭐ <b>'+(S.xp||0)+'</b> '+E(T('points'))+'</span><span>🔥 <b>'+((S.streak&&S.streak.n)||0)+'</b> '+E(T('day streak'))+'</span></div>'
         :'<p>'+E(T('A few quick questions, then your own course with a game for every chapter.'))+'</p>')
       +'<button type="button" class="mh-go" id="mhGo">'+(placed?'🦉 '+E(T('Continue my course')):'🧭 '+E(T('Find my level')))+' →</button></section>'
-    +'<div class="mh-quick">'+[['ai','✨','Ask AI','#8b5cf6'],['chat','🧮','Math Chat','#0ea5e9'],['friends','🤝','Friends','#22c55e'],['points','⭐','Points','#f59e0b']].map(function(q){
+    +'<div class="mh-quick">'+[['learn','🦉','Math Learn','#f97316'],['chat','🧮','Math Chat','#0ea5e9'],['friends','🤝','Friends','#22c55e'],['points','⭐','Points','#f59e0b']].map(function(q){
         return '<button type="button" class="mh-q" data-k="'+q[0]+'" style="--qc:'+q[3]+'"><span>'+q[1]+'</span><b>'+E(T(q[2]))+'</b></button>';}).join('')+'</div>'
     +(placed?unitsHtml(S):lockedHtml('📚','Your units'))
     +(placed?'<h2 class="mh-h">🎮 '+E(T('Games'))+'</h2><div class="mh-row" id="mhGames">'+gamesHtml()+'</div>':lockedHtml('🎮','Chapter games'))
