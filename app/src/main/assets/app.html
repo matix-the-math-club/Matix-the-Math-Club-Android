@@ -2642,10 +2642,10 @@ function mxHex(buf){return Array.prototype.map.call(new Uint8Array(buf),function
 function mxPassHash(u,p){return crypto.subtle.digest('SHA-256',new TextEncoder().encode('matix:'+u+':'+p)).then(mxHex);}
 /* Checks a password. Old accounts that still hold a plain password are moved to a hash on their next sign-in. */
 function mxPassCheck(u,pass,m){
-  if(!pass)return Promise.resolve(false);
+/* Checks a password. Adds a hash for old accounts but keeps the plain password so older store apps can still sign in. */
   return mxPassHash(u,pass).then(function(h){
     if(m&&m.passHash)return h===m.passHash;
-    if(m&&m.password){if(m.password!==pass)return false;fbPatch('/members/'+encodeURIComponent(u),{passHash:h,password:null});return true;}
+    if(m&&m.password){if(m.password!==pass)return false;fbPatch('/members/'+encodeURIComponent(u),{passHash:h});return true;}
     return !!(VALID_MEMBERS[u]&&VALID_MEMBERS[u]===h);
   });
 }
