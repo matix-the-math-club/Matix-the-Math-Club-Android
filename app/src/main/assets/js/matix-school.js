@@ -36,10 +36,20 @@ var TEACH=false,ADMIN=false;
 function addTab(){
   if(!W.STATIC||W.STATIC.some(function(s){return s.kind==='teacher';}))return;
   W.STATIC.push({kind:'teacher',icon:'🍎',name:'Teacher'});
-  try{W.navPaint();}catch(e){}
+  /* redraw the side menu (navPaint only opens and closes groups), and Home if it is open, so the 🍎 entry and tile show at once */
+  try{W.renderNav();}catch(e){}
+  try{var t=W.activeTab();if(t&&t.kind==='home')W.renderContent();}catch(e){}
+}
+/* a new person on a shared class tablet must not keep the last teacher's entry */
+function removeTab(){
+  if(!W.STATIC)return;var i=-1;W.STATIC.forEach(function(s,k){if(s.kind==='teacher')i=k;});if(i<0)return;
+  W.STATIC.splice(i,1);
+  try{W.renderNav();}catch(e){}
+  try{var t=W.activeTab();if(t&&t.kind==='home')W.renderContent();}catch(e){}
 }
 function check(){
   TEACH=false;ADMIN=false;
+  removeTab();
   var u=me();if(!u)return;
   if(owner()){TEACH=true;ADMIN=true;addTab();return;}
   raw('/teachers/'+encodeURIComponent(u)).then(function(t){if(t){TEACH=true;addTab();}});
@@ -69,7 +79,7 @@ function wire(){
     W.renderContent.__mxs=true;
   }
   check();
-  var last=me();setInterval(function(){if(me()!==last){last=me();if(last)check();}},3000);
+  var last=me();setInterval(function(){if(me()!==last){last=me();check();}},3000);
 }
 var css=D.createElement('style');
 css.textContent='.mx-kid{margin-top:10px;font-weight:800}'

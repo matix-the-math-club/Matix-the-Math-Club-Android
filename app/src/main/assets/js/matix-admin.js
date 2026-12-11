@@ -36,19 +36,28 @@ function setRole(u,role){
   });
 }
 function deleteUser(u){
-  var p=['/members/','/profiles/','/roles/','/profile_comments/','/follows/','/friends/','/arcade/best/','/teachers/','/school_admins/'].map(function(x){return W.fbGet(x+enc(u));});
+  /* everything about the user is backed up first, so Revert (Messages) can bring it all back */
+  var P=['/members/','/profiles/','/roles/','/profile_comments/','/follows/','/friends/','/arcade/best/','/teachers/','/school_admins/','/student_of/','/parents/','/points/','/bans/','/arcade/decks/'];
+  var p=P.map(function(x){return W.fbGet(x+enc(u));});
+  var top={},cls=null,clsEntry=null;
   return Promise.all(p).then(function(r){
-    var backup={member:r[0]||null,profile:r[1]||null,role:r[2]||null,comments:r[3]||null,follows:r[4]||null,friends:r[5]||null,arcadeBest:r[6]||null,teacher:r[7]||null,schoolAdmin:r[8]||null,at:Date.now(),by:me()};
+    cls=r[9]&&r[9].cls?r[9].cls:null;
+    /* the player's entries in each game's top list */
+    var jobs=Object.keys(r[6]||{}).map(function(g){return W.fbGet('/arcade/top/'+g+'/'+enc(u)).then(function(v){if(v!=null)top[g]=v;});});
+    if(cls)jobs.push(W.fbGet('/classes/'+enc(cls)+'/students/'+enc(u)).then(function(v){clsEntry=v;}));
+    return Promise.all(jobs).then(function(){return r;});
+  }).then(function(r){
+    var backup={member:r[0]||null,profile:r[1]||null,role:r[2]||null,comments:r[3]||null,follows:r[4]||null,friends:r[5]||null,arcadeBest:r[6]||null,teacher:r[7]||null,schoolAdmin:r[8]||null,
+      studentOf:r[9]||null,parents:r[10]||null,points:r[11]||null,ban:r[12]||null,arcadeDecks:r[13]||null,arcadeTop:Object.keys(top).length?top:null,classEntry:clsEntry,at:Date.now(),by:me()};
     return W.fbPut('/deletion_backups/'+enc(u),backup).then(function(saved){
       if(saved==null)throw new Error('backup failed');
-      return Promise.all([W.fbPut('/deletions/'+enc(u),{at:Date.now(),by:me()}),
-        W.fbPut('/members/'+enc(u),null),W.fbPut('/profiles/'+enc(u),null),W.fbPut('/roles/'+enc(u),null),
-        W.fbPut('/profile_comments/'+enc(u),null),W.fbPut('/follows/'+enc(u),null),W.fbPut('/friends/'+enc(u),null),W.fbPut('/teachers/'+enc(u),null),W.fbPut('/school_admins/'+enc(u),null)]);
+      var jobs=[W.fbPut('/deletions/'+enc(u),{at:Date.now(),by:me()})];
+      P.forEach(function(x){jobs.push(W.fbPut(x+enc(u),null));});
+      Object.keys(top).forEach(function(g){jobs.push(W.fbPut('/arcade/top/'+g+'/'+enc(u),null));});
+      /* the class must not list a deleted student, and a new sign-up with this name must not inherit the class */
+      if(cls)jobs.push(W.fbPut('/classes/'+enc(cls)+'/students/'+enc(u),null));
+      return Promise.all(jobs);
     });
-  }).then(function(){
-    /* also remove the player's arcade scores (and top-score entries) and saved exercise sets */
-    return W.fbGet('/arcade/best/'+enc(u)).then(function(o){var jobs=Object.keys(o||{}).map(function(g){return W.fbPut('/arcade/top/'+g+'/'+enc(u),null);});
-      jobs.push(W.fbPut('/arcade/best/'+enc(u),null),W.fbPut('/arcade/decks/'+enc(u),null));return Promise.all(jobs);})['catch'](function(){});
   }).then(function(){delete ROLES[u];toast('🗑 @'+u+' deleted. You can undo it from Messages.','ok');});
 }
 

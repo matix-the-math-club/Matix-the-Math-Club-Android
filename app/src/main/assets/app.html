@@ -2833,7 +2833,8 @@ function enterApp(){
   $('app').style.display='block';
   $('sbName').textContent=ME;
   setLogos();
-  $('sbRole').textContent=isOwner()?'Owner':'Member';
+  $('sbRole').textContent=myRoleLabel();
+  loadSchoolRoles();
   $('sbAv').textContent=initials(ME);
   loadAvatar();
   renderNav();
@@ -2932,7 +2933,7 @@ function renderNav(){
   homeHead.appendChild(chevBtn('home'));
   homeGrp.appendChild(homeHead);
   var homeBody=bodyWrap('home');
-  ['myuser','games','ideas','translate','theme','messages','bugs'].forEach(function(k){var s=findSection(k);if(s)homeBody.appendChild(plainItem(s));});
+  ['teacher','myuser','games','ideas','translate','theme','messages','bugs'].forEach(function(k){var s=findSection(k);if(s)homeBody.appendChild(plainItem(s));});
   homeGrp.appendChild(homeBody);
   nav.appendChild(homeGrp);
 
@@ -3355,7 +3356,8 @@ function renderMessages(c){
     msgOwner=(res[9]==='owner'||isOwner());msgApprove=msgOwner||res[9]==='manager';msgProfiles=res[2]||{};
     msgEvents=[];
     Object.keys(follows).forEach(function(k){var f=follows[k],u=normUser(k);if(!u||u===ME)return;msgEvents.push({type:'follower',user:u,at:(f&&f.at)||0});});
-    Object.keys(members).forEach(function(k){var u=normUser(k);if(!u||u===ME)return;var jt=members[k]&&members[k].joinedAt;if(!jt)return;msgEvents.push({type:'joined',user:u,at:jt});});
+    /* "@x joined Matix" lines are for owners only: teachers and school admins were flooded with every new member */
+    if(isOwner())Object.keys(members).forEach(function(k){var u=normUser(k);if(!u||u===ME)return;var jt=members[k]&&members[k].joinedAt;if(!jt)return;msgEvents.push({type:'joined',user:u,at:jt});});
     Object.keys(comments).forEach(function(k){var cm=comments[k];if(!cm)return;var u=normUser(cm.by);if(u===ME)return;msgEvents.push({type:'comment',user:u,at:cm.at||0,text:cm.text||''});});
     Object.keys(stored).forEach(function(k){var s=stored[k];if(!s)return;var ev={type:s.type||'role',at:s.at||0,title:s.title||'Notification',body:s.body||'',notifKey:k};['user','targetUser','requestId','requestedBy','amount','rewardId','rewardName','prevValue','prevRole'].forEach(function(f){if(s[f]!==undefined)ev[f]=s[f];});msgEvents.push(ev);});
     Object.keys(changelog).forEach(function(k){var cl=changelog[k];if(!cl)return;msgEvents.push({type:'changelog',at:cl.at||0,title:'📜 '+(cl.title||'Changelog update'),body:cl.description||''});});
@@ -3431,7 +3433,7 @@ function drawMsgList(c){
   });
 }
 function approvePoints(e,btn,c){btn.disabled=true;btn.textContent='Approving…';fbGet('/points/'+encodeURIComponent(e.targetUser)).then(function(cur){var prev=cur||0;var nv=(e.amount==='reset')?0:Math.max(0,prev+Number(e.amount));fbPut('/points/'+encodeURIComponent(e.targetUser),nv).then(function(){fbPut('/point_requests/'+encodeURIComponent(e.requestId)+'/status','approved');fbDel('/notifications/ghadi/'+encodeURIComponent(e.notifKey)).then(function(){renderMessages(c);});});});}
-function revertDeletion(username,btn,c){username=normUser(username);customConfirm('Restore @'+username+' and their data?',function(){btn.disabled=true;btn.textContent='Restoring…';fbGet('/deletion_backups/'+encodeURIComponent(username)).then(function(b){if(!b){customAlert('No backup found.');btn.disabled=false;btn.textContent='↩ Revert deletion';return;}var tasks=[];if(b.member)tasks.push(fbPut('/members/'+encodeURIComponent(username),b.member));if(b.profile)tasks.push(fbPut('/profiles/'+encodeURIComponent(username),b.profile));if(b.role)tasks.push(fbPut('/roles/'+encodeURIComponent(username),b.role));if(b.comments)tasks.push(fbPut('/profile_comments/'+encodeURIComponent(username),b.comments));if(b.follows)tasks.push(fbPut('/follows/'+encodeURIComponent(username),b.follows));var U=encodeURIComponent(username);if(b.friends){tasks.push(fbPut('/friends/'+U,b.friends));Object.keys(b.friends).forEach(function(f){tasks.push(fbPut('/friends/'+encodeURIComponent(f)+'/'+U,b.friends[f]));});}if(b.arcadeBest)tasks.push(fbPut('/arcade/best/'+U,b.arcadeBest));if(b.teacher)tasks.push(fbPut('/teachers/'+U,b.teacher));if(b.schoolAdmin)tasks.push(fbPut('/school_admins/'+U,b.schoolAdmin));Promise.all(tasks).then(function(){Promise.all([fbDel('/deletions/'+encodeURIComponent(username)),fbDel('/deletion_backups/'+encodeURIComponent(username))]).then(function(){toast('@'+username+' restored.','ok');renderMessages(c);});});});});}
+function revertDeletion(username,btn,c){username=normUser(username);customConfirm('Restore @'+username+' and their data?',function(){btn.disabled=true;btn.textContent='Restoring…';fbGet('/deletion_backups/'+encodeURIComponent(username)).then(function(b){if(!b){customAlert('No backup found.');btn.disabled=false;btn.textContent='↩ Revert deletion';return;}var tasks=[];if(b.member)tasks.push(fbPut('/members/'+encodeURIComponent(username),b.member));if(b.profile)tasks.push(fbPut('/profiles/'+encodeURIComponent(username),b.profile));if(b.role)tasks.push(fbPut('/roles/'+encodeURIComponent(username),b.role));if(b.comments)tasks.push(fbPut('/profile_comments/'+encodeURIComponent(username),b.comments));if(b.follows)tasks.push(fbPut('/follows/'+encodeURIComponent(username),b.follows));var U=encodeURIComponent(username);if(b.friends){tasks.push(fbPut('/friends/'+U,b.friends));Object.keys(b.friends).forEach(function(f){tasks.push(fbPut('/friends/'+encodeURIComponent(f)+'/'+U,b.friends[f]));});}if(b.arcadeBest)tasks.push(fbPut('/arcade/best/'+U,b.arcadeBest));if(b.teacher)tasks.push(fbPut('/teachers/'+U,b.teacher));if(b.schoolAdmin)tasks.push(fbPut('/school_admins/'+U,b.schoolAdmin));if(b.studentOf){tasks.push(fbPut('/student_of/'+U,b.studentOf));if(b.studentOf.cls)tasks.push(fbPut('/classes/'+encodeURIComponent(b.studentOf.cls)+'/students/'+U,b.classEntry!=null?b.classEntry:(b.profile&&b.profile.displayName)||username));}if(b.parents)tasks.push(fbPut('/parents/'+U,b.parents));if(b.points!=null)tasks.push(fbPut('/points/'+U,b.points));if(b.ban)tasks.push(fbPut('/bans/'+U,b.ban));if(b.arcadeDecks)tasks.push(fbPut('/arcade/decks/'+U,b.arcadeDecks));if(b.arcadeTop)Object.keys(b.arcadeTop).forEach(function(g){tasks.push(fbPut('/arcade/top/'+g+'/'+U,b.arcadeTop[g]));});Promise.all(tasks).then(function(){Promise.all([fbDel('/deletions/'+encodeURIComponent(username)),fbDel('/deletion_backups/'+encodeURIComponent(username))]).then(function(){toast('@'+username+' restored.','ok');renderMessages(c);});});});});}
 
 /* =====================================================================
    CUSTOM APP PAGE (iframe)
@@ -6573,8 +6575,11 @@ function refreshBans(){fbGet('/bans').then(function(o){BANS=o||{};}).catch(funct
 function banToggle(u,after){
   var on=!BANS[u];
   customConfirm(on?('Suspend @'+u+'? They will not be able to sign in until you unban them.'):('Let @'+u+' back in?'),function(){
-    if(on)BANS[u]=true;else delete BANS[u];
-    fbPut('/bans/'+encodeURIComponent(u),on?{by:ME,at:Date.now()}:null).then(function(){
+    /* only say it worked when the database saved it (offline it used to say it worked) */
+    var job=on?fbPut('/bans/'+encodeURIComponent(u),{by:ME,at:Date.now()}).then(function(r){return r!=null;}):fbDel('/bans/'+encodeURIComponent(u)).then(function(r){return !!(r&&r.ok);});
+    job.then(function(ok){
+      if(!ok){toast('Could not save. Check your internet and try again.','err');return;}
+      if(on)BANS[u]=true;else delete BANS[u];
       toast(on?('@'+u+' is suspended'):('@'+u+' can sign in again'));
       if(after)after();
     });
@@ -6703,18 +6708,40 @@ function mcName(u){
   if(p&&p.displayName)return p.displayName;
   return MC_DISPLAY[u]||u;
 }
+/* #7: school roles live in /school_admins and /teachers, not /roles; read them once per session */
+var SCHOOL_ROLES={teachers:{},admins:{},me:null};
+function loadSchoolRoles(){
+  if(!ME||SCHOOL_ROLES.me===ME)return;SCHOOL_ROLES.me=ME;
+  Promise.all([fbGet('/teachers'),fbGet('/school_admins')]).then(function(r){
+    SCHOOL_ROLES.teachers=r[0]||{};SCHOOL_ROLES.admins=r[1]||{};
+    var l=myRoleLabel(),a=$('sbRole'),b=$('tbRole');if(a)a.textContent=l;if(b&&ME)b.textContent=l;
+  });
+}
+function roleLabelOf(u){
+  u=normUser(u);var r=String((window.MC&&MC.roles&&MC.roles[u])||'').toLowerCase();
+  if(OWNERS.indexOf(u)>=0||r==='owner'||(u===ME&&isOwner()))return 'Owner';
+  if(SCHOOL_ROLES.admins[u])return 'School admin';
+  if(SCHOOL_ROLES.teachers[u])return 'Teacher';
+  if(r==='admin')return 'Admin';
+  if(r==='manager')return 'Manager';
+  return 'Member';
+}
+function myRoleLabel(){return tr(roleLabelOf(ME));}
 function mcRole(u){
   var r=(MC.roles[u]||'').toString().toLowerCase();
-  if(r)return r;
-  return MC_CORE.indexOf(u)>-1?'member':'user';
+  if(r==='owner'||r==='admin'||r==='manager')return r;
+  if(SCHOOL_ROLES.admins[u])return 'schooladmin';
+  if(SCHOOL_ROLES.teachers[u])return 'teacher';
+  return 'member';
 }
 function mcBadge(u){
   var r=mcRole(u),b;
   if(r==='owner')b={i:'👑',l:'Owner',c:'#f59e0b'};
   else if(r==='manager')b={i:'🛡️',l:'Manager',c:'#a78bfa'};
   else if(r==='admin')b={i:'⭐',l:'Admin',c:'#38bdf8'};
-  else if(r==='member')b={i:'🎓',l:'Member',c:'#16a34a'};
-  else b={i:'🙂',l:'User',c:'#8a8a99'};
+  else if(r==='schooladmin')b={i:'🏫',l:'School admin',c:'#ef4444'};
+  else if(r==='teacher')b={i:'🍎',l:'Teacher',c:'#f97316'};
+  else b={i:'🎓',l:'Member',c:'#16a34a'};
   return '<span class="mc-badge" style="color:'+b.c+';border-color:'+b.c+'55">'+b.i+' '+b.l+'</span>';
 }
 function mcAvatar(u,online){
@@ -7412,7 +7439,7 @@ function barPanelFill(){
   var logged=!!(window.ME);
   var n=$('tbName'),r=$('tbRole'),a=$('tbAv'),i=$('tbInfo');
   if(n)n.textContent=logged?('@'+ME):'Not signed in';
-  if(r)r.textContent=logged?(isOwner()?'Owner':'Member'):'sign in to see your profile';
+  if(r)r.textContent=logged?myRoleLabel():'sign in to see your profile';
   if(a)a.textContent=logged?initials(ME):'?';
   if(i)i.innerHTML='Matix — the Math Club · v2.0.0<br>'
     +(document.body.classList.contains('desktop')?'Desktop app':'Browser')
@@ -8453,7 +8480,7 @@ function lbPaintGrid(){
 function lbFeatModal(){
   var m=$('modal'),card=$('modalCard');
   var opts='';
-  STATIC.forEach(function(s){if(s.kind!=='home')opts+='<option value="sec:'+s.kind+'">'+esc(s.icon+' '+s.name)+'</option>';});
+  STATIC.forEach(function(s){if(s.kind!=='home'&&s.kind!=='teacher')opts+='<option value="sec:'+s.kind+'">'+esc(s.icon+' '+s.name)+'</option>';});
   Object.keys(CUSTOM_PAGES||{}).forEach(function(id){var p=CUSTOM_PAGES[id]||{};if(p.name)opts+='<option value="page:'+id+'">'+esc((p.icon||'\uD83D\uDCC4')+' '+p.name)+' (app page)</option>';});
   opts+='<option value="topic:">\uD83E\uDD89 A Math Learn topic\u2026</option>';
   card.innerHTML='<button class="modal-x" id="mX">\u00D7</button><h2>\u2795 Feature something</h2>'
@@ -8477,7 +8504,8 @@ function lbFeatModal(){
     else if(sel.indexOf('page:')===0)open={kind:'page',refId:sel.slice(5)};
     else open={kind:sel.slice(4)};
     var item={icon:$('lbFIcon').value.trim()||'\u2B50',title:title,sub:$('lbFSub').value.trim(),color:$('lbFColor').value,open:open,at:Date.now(),by:ME};
-    fbPost('/home/featured',item).then(function(){closeModal();toast('Featured \u2728','ok');lbPaintFeatured();});
+    var sb=$('lbFSave');if(sb.disabled)return;sb.disabled=true;
+    fbPost('/home/featured',item).then(function(r){if(!r||!r.name){sb.disabled=false;$('lbFErr').textContent='Could not save. Check your internet and try again.';return;}closeModal();toast('Featured \u2728','ok');lbPaintFeatured();});
   };
 }
 
@@ -11568,6 +11596,7 @@ if(document.readyState==='loading'){
     try{
       if(typeof STATIC !== 'undefined' && STATIC.forEach){
         STATIC.forEach(function(s){
+          if(s.kind === 'teacher') return; /* only teachers have this tab: not something to feature for everyone */
           if(s.kind !== 'home')
             opts += '<option value="sec:' + s.kind + '">' + esq(s.icon + ' ' + s.name) + '</option>';
         });
@@ -11662,7 +11691,9 @@ if(document.readyState==='loading'){
         at:    Date.now(),
         by:    (typeof ME !== 'undefined' ? ME : '')
       };
-      fbPost('/home/featured', item).then(function(){
+      if(save.disabled) return; save.disabled = true; /* a double tap must not add two copies */
+      fbPost('/home/featured', item).then(function(r){
+        if(!r || !r.name){ save.disabled = false; if(errEl) errEl.textContent = 'Could not save. Check your internet and try again.'; return; }
         if(typeof closeModal === 'function') closeModal();
         if(typeof toast === 'function') toast('Featured \u2728','ok');
         if(typeof lbPaintFeatured === 'function') lbPaintFeatured();
