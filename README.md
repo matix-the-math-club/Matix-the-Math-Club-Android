@@ -25,7 +25,7 @@ The Android app is restored to a **WebView host of the original supplied HTML**,
 
 ## Version 1.0.3 — accounts & email
 
-- **Email on every account.** Creating an account now asks for an email; a 6-digit code is emailed and must be typed before the app opens. Members who signed up before 1.0.3 are asked once to connect an email and verify it.
+- **Email on every account.** Creating an account now asks for an email; a one-time code is emailed (8 characters like ABCD-EFGH since 1.2.5) and must be typed before the app opens. Members who signed up before 1.0.3 are asked once to connect an email and verify it.
 - **Sign in with username or email.**
 - **Forgot password?** on the sign-in screen: type your username + email, get a reset code, choose a new password (other devices are signed out).
 - **My User** tab (menu → My User, and the settings button): profile (name, bio, emoji, picture, colour), your email (masked, only visible to you), Change email (password + code to the new address), Change password, Forgot password, sign out / sign out everywhere.
@@ -42,7 +42,7 @@ Apps can't send email by themselves, so codes go through [EmailJS](https://www.e
 3. **Account → General** → copy the **Public key**.
 4. In the app, sign in as the owner → **My User → Email sending (owner)** → paste the three values → **Save** → **Send me a test email**.
 
-The values are stored at `/config/emailjs` in the Firebase database (they are public keys, not secrets). Codes are stored only as SHA-256 hashes at `/authCodes/{user}` (15-minute expiry, 5 tries); emails map to users through hashed keys at `/emailIndex`.
+The values are stored at `/config/emailjs` in the Firebase database (they are public keys, not secrets). Codes are stored only as hashes at `/authCodes/{user}` (15-minute expiry, 5 tries): 1.2.5 writes `v:2` records (8-character code, PBKDF2-SHA256 with a random salt), and still accepts the older 6-digit SHA-256 records from the website and store apps 1.2.4 and older; emails map to users through hashed keys at `/emailIndex`.
 
 **Security note:** the club database is read/written directly by the app, and passwords are still stored as plain text in `/members`. For real protection, add Firebase security rules (or move to Firebase Authentication) and hash passwords; the 1.0.3 changes hide data in the UI but can't stop someone who reads the database directly.
 

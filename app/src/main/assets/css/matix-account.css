@@ -7,7 +7,7 @@
 .mxa-fld label{display:block;font-size:.8rem;font-weight:600;letter-spacing:.02em;margin-bottom:6px;opacity:.75}
 .mxa-fld input{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;border:1px solid var(--border,#d8dbe3);font-size:1rem;background:var(--bg,#fff);color:inherit;outline:none}
 .mxa-fld input:focus{border-color:#3ee98f;box-shadow:0 0 0 3px rgba(62,233,143,.18)}
-input.mxa-code{text-align:center;font-size:1.7rem !important;font-weight:700;letter-spacing:.55em;padding-left:.55em !important;font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,Consolas,monospace}
+input.mxa-code{text-align:center;font-size:1.45rem !important;font-weight:700;letter-spacing:.22em;padding-left:.22em !important;text-transform:uppercase;font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,Consolas,monospace}
 .mxa-btn{width:100%;border:0;border-radius:999px;padding:14px 18px;font-size:1rem;font-weight:700;cursor:pointer;background:#f4f0e7;color:#0b0b0c;transition:transform .15s,filter .15s;margin-top:4px}
 .mxa-btn:hover{transform:translateY(-2px)}
 .mxa-btn:disabled{opacity:.55;cursor:default;transform:none}

@@ -1,7 +1,9 @@
 /* =====================================================================
    MATIX ACCOUNT (v1.0.3)
    - email on every account (private: stored only under /members, never on profiles)
-   - 6-digit codes by email: verify email, reset a forgotten password, change email
+   - one-time codes by email: verify email, reset a forgotten password, change email
+     (1.2.5: 8 characters like ABCD-EFGH, stored as a salted PBKDF2 hash; 6-digit codes
+      from the website and store apps 1.2.4 and older are still accepted)
    - sign in with username OR email
    - members from before 1.0.3 are asked to connect + verify an email
    - "My User" tab: profile, email, password, sign-out
@@ -37,7 +39,23 @@ async function sha(s){
   return Array.prototype.map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2);}).join('');
 }
 function emailKey(e){return sha('matix-email:'+normE(e));}
-function newCode(){var a=new Uint32Array(1);crypto.getRandomValues(a);return String(a[0]%1000000).padStart(6,'0');}
+/* MAT-16: codes are 8 characters from an alphabet without look-alikes (no 0 O 1 I L), shown as ABCD-EFGH. */
+var CODE_ABC='23456789ABCDEFGHJKMNPQRSTUVWXYZ', CODE_LEN=8, CODE_ITER=150000;
+function newCode(){
+  var out='',b=new Uint8Array(1),n=CODE_ABC.length,lim=256-(256%n);
+  while(out.length<CODE_LEN){crypto.getRandomValues(b);if(b[0]<lim)out+=CODE_ABC.charAt(b[0]%n);}   /* no modulo bias */
+  return out.slice(0,4)+'-'+out.slice(4);
+}
+/* what the person typed → the 8 code characters (lower case, spaces and the dash are fine) */
+function normCode(c){return String(c||'').toUpperCase().replace(/[\s\-\u2010-\u2015]/g,'');}
+function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(x){return ('0'+x.toString(16)).slice(-2);}).join('');}
+function unhex(h){var a=new Uint8Array((h||'').length/2);for(var i=0;i<a.length;i++)a[i]=parseInt(h.substr(i*2,2),16);return a;}
+/* slow hash: PBKDF2-SHA256 with a random 16-byte salt per code (about 150,000 rounds) */
+async function codeHash2(code,u,purpose,saltHex,iter){
+  var k=await crypto.subtle.importKey('raw',new TextEncoder().encode(code+':'+u+':'+purpose),'PBKDF2',false,['deriveBits']);
+  var bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:unhex(saltHex),iterations:iter||CODE_ITER},k,256);
+  return hex(bits);
+}
 function me(){return W.ME||normU(typeof W.getUser==='function'?W.getUser():'');}
 function isOwnerNow(){try{return typeof W.isOwner==='function'&&W.isOwner();}catch(e){return false;}}
 
@@ -75,7 +93,9 @@ async function issueCode(u,purpose,to,extra){
   if(cur&&cur.purpose===purpose&&cur.sentAt&&Date.now()-cur.sentAt<RESEND_MS&&(!extra||!extra.email||cur.email===extra.email))
     throw new Error('wait:'+Math.ceil((RESEND_MS-(Date.now()-cur.sentAt))/1000));
   var code=newCode();
-  var rec={purpose:purpose,h:await sha(code+':'+u+':'+purpose),exp:Date.now()+CODE_MIN*60000,sentAt:Date.now(),tries:0};
+  var salt=hex(crypto.getRandomValues(new Uint8Array(16)));
+  /* v:2 record. No old "h" field: store apps 1.2.4 and older say "Wrong code" for it, and "Send a new code" there fixes it. */
+  var rec={v:2,purpose:purpose,salt:salt,it:CODE_ITER,h2:await codeHash2(normCode(code),u,purpose,salt,CODE_ITER),exp:Date.now()+CODE_MIN*60000,sentAt:Date.now(),tries:0};
   if(extra)for(var k in extra)rec[k]=extra[k];
   await put(path,rec);
   try{await sendMail(to,u,code,purpose);}catch(e){try{await del(path);}catch(_){}throw e;}
@@ -84,11 +104,20 @@ async function issueCode(u,purpose,to,extra){
 async function checkCode(u,purpose,code){
   var path='/authCodes/'+enc(u);
   var c=await get(path);
-  code=String(code||'').replace(/\D/g,'');
   if(!c||c.purpose!==purpose)return {err:'none'};
   if(Date.now()>c.exp){await del(path);return {err:'expired'};}
   if((c.tries||0)>=MAX_TRIES)return {err:'locked'};
-  if(code.length!==6||await sha(code+':'+u+':'+purpose)!==c.h){await patch(path,{tries:(c.tries||0)+1});return {err:'wrong',left:MAX_TRIES-(c.tries||0)-1};}
+  var good=false;
+  if(c.v===2&&c.salt&&c.h2){
+    /* 1.2.5 record: 8 characters, PBKDF2 */
+    var k=normCode(code);
+    good=k.length===CODE_LEN&&/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]+$/.test(k)&&await codeHash2(k,u,purpose,c.salt,c.it)===c.h2;
+  }else if(c.h){
+    /* old record (website, or store apps 1.2.4 and older): 6 digits, SHA-256 */
+    var d=String(code||'').replace(/\D/g,'');
+    good=d.length===6&&await sha(d+':'+u+':'+purpose)===c.h;
+  }
+  if(!good){await patch(path,{tries:(c.tries||0)+1});return {err:'wrong',left:MAX_TRIES-(c.tries||0)-1};}
   await del(path);return {ok:true,rec:c};
 }
 function codeErr(r){
@@ -121,7 +150,7 @@ async function passFields(u,p,extra){
 function passOk(u,p){return typeof W.verifyPassword==='function'?W.verifyPassword(u,p):Promise.resolve(false);}
 
 /* ---------- shared card UI ---------- */
-function codeInput(id){return '<input id="'+id+'" class="mxa-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">';}
+function codeInput(id){return '<input id="'+id+'" class="mxa-code" type="text" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="11" placeholder="ABCD-EFGH">';}
 function fld(label,id,type,ph,ac){return '<div class="mxa-fld"><label for="'+id+'">'+esc(T(label))+'</label><input id="'+id+'" type="'+(type||'text')+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+(ac?' autocomplete="'+ac+'"':'')+'></div>';}
 function busy(btn,on,txt){if(!btn)return;btn.disabled=!!on;if(txt!==undefined)btn.textContent=txt;}
 function onEnter(ids,btnId){ids.forEach(function(i){var n=$(i);if(n)n.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();var b=$(btnId);if(b&&!b.disabled)b.click();}});});}
@@ -206,7 +235,7 @@ async function onGateBtn(){
 /* ---------- forgot password (username + email → code → new password) ---------- */
 function showForgot(prefU){
   showGateCard('<div class="mxa-ic">🔑</div><h2>'+esc(T('Forgot your password?'))+'</h2>'
-    +'<p class="mxa-sub">'+esc(T('Type your username and the email on your account. We will email you a 6-digit code.'))+'</p>'
+    +'<p class="mxa-sub">'+esc(T('Type your username and the email on your account. We will email you an 8-character code.'))+'</p>'
     +fld('Username','fgUser','text','yourname','username')+fld('Email','fgEmail','email','you@example.com','email')
     +'<button class="mxa-btn" id="fgSend">'+esc(T('Send reset code'))+'</button><div class="mxa-err" id="fgErr"></div>'
     +'<button class="mxa-link" id="fgBack">← '+esc(T('Back to sign in'))+'</button>');
@@ -230,7 +259,7 @@ function showForgot(prefU){
 }
 function resetCodeHtml(em){
   return '<div class="mxa-ic">📬</div><h2>'+esc(T('Check your email'))+'</h2>'
-    +'<p class="mxa-sub">'+esc(T('We sent a 6-digit code to'))+' <b>'+esc(maskEmail(em))+'</b>. '+esc(T('It works for 15 minutes.'))+'</p>'
+    +'<p class="mxa-sub">'+esc(T('We sent an 8-character code to'))+' <b>'+esc(maskEmail(em))+'</b>. '+esc(T('It works for 15 minutes.'))+'</p>'
     +'<div class="mxa-fld"><label for="rcCode">'+esc(T('Reset code'))+'</label>'+codeInput('rcCode')+'</div>'
     +fld('New password','rcPass','password','••••••••','new-password')+fld('Repeat new password','rcPass2','password','••••••••','new-password')
     +'<button class="mxa-btn" id="rcGo">'+esc(T('Change password'))+'</button><div class="mxa-err" id="rcErr"></div>'
@@ -299,7 +328,7 @@ function lockConnect(u,isNew){
 }
 function lockCode(u,em){
   lockShell('<div class="mxa-ic">📬</div><h2>'+esc(T('Verify your email'))+'</h2>'
-    +'<p class="mxa-sub">'+esc(T('We sent a 6-digit code to'))+' <b>'+esc(maskEmail(em))+'</b>. '+esc(T('Type it here to start using Matix.'))+'</p>'
+    +'<p class="mxa-sub">'+esc(T('We sent an 8-character code to'))+' <b>'+esc(maskEmail(em))+'</b>. '+esc(T('Type it here to start using Matix.'))+'</p>'
     +'<div class="mxa-fld"><label for="lkCode">'+esc(T('Verification code'))+'</label>'+codeInput('lkCode')+'</div>'
     +'<button class="mxa-btn" id="lkGo">'+esc(T('Verify'))+'</button><div class="mxa-err" id="lkErr"></div>'
     +'<div class="mxa-row"><button class="mxa-link" id="lkResend">'+esc(T('Send a new code'))+'</button><button class="mxa-link" id="lkOther">'+esc(T('Use a different email'))+'</button></div>');
@@ -446,7 +475,7 @@ function dlgEmail(u,cur){
       if(cur&&!(await passOk(u,$('deP').value))){er.textContent=T('Wrong password.');busy(b,false,T('Send code'));return;}
       if(!(await emailFree(em,u))){er.textContent=T('That email is already used by another account.');busy(b,false,T('Send code'));return;}
       await issueCode(u,'change',em,{email:em});
-      dlg('<h2>📬 '+esc(T('Check your email'))+'</h2><div class="mh-sub">'+esc(T('We sent a 6-digit code to'))+' <b>'+esc(maskEmail(em))+'</b>.</div>'
+      dlg('<h2>📬 '+esc(T('Check your email'))+'</h2><div class="mh-sub">'+esc(T('We sent an 8-character code to'))+' <b>'+esc(maskEmail(em))+'</b>.</div>'
         +'<label class="fl">'+esc(T('Code'))+'</label>'+codeInput('deC')+'<div class="err" id="deErr2"></div>'
         +'<button class="btn block" id="deOk" style="margin-top:14px">'+esc(T('Confirm new email'))+'</button>');
       $('deOk').onclick=async function(){
@@ -508,9 +537,9 @@ D.addEventListener('visibilitychange',function(){if(!D.hidden&&me()&&LOCK_ON){/*
 var L={
 ar:{'My User':'مستخدمي','Email':'البريد الإلكتروني','Username':'اسم المستخدم','Username or email':'اسم المستخدم أو البريد الإلكتروني','yourname or you@example.com':'اسمك أو you@example.com','Forgot password?':'نسيت كلمة المرور؟',
  'Enter a real email address.':'أدخل بريدًا إلكترونيًا صحيحًا.','That email is already used by another account.':'هذا البريد مستخدم في حساب آخر.','No account uses that email.':'لا يوجد حساب بهذا البريد.','Wrong username/email or password.':'اسم المستخدم/البريد أو كلمة المرور غير صحيحة.',
- 'Something went wrong. Check your connection and try again.':'حدث خطأ. تحقّق من الاتصال وحاول مجددًا.','Forgot your password?':'نسيت كلمة المرور؟','Type your username and the email on your account. We will email you a 6-digit code.':'اكتب اسم المستخدم والبريد المرتبط بحسابك. سنرسل لك رمزًا من 6 أرقام.',
+ 'Something went wrong. Check your connection and try again.':'حدث خطأ. تحقّق من الاتصال وحاول مجددًا.','Forgot your password?':'نسيت كلمة المرور؟','Type your username and the email on your account. We will email you an 8-character code.':'اكتب اسم المستخدم والبريد المرتبط بحسابك. سنرسل لك رمزًا من 8 خانات.',
  'Send reset code':'أرسل رمز إعادة التعيين','Back to sign in':'العودة لتسجيل الدخول','Type your username.':'اكتب اسم المستخدم.','Sending…':'جارٍ الإرسال…','This account has no email connected yet. Ask the owner for help.':'لا يوجد بريد مرتبط بهذا الحساب بعد. اطلب المساعدة من المالك.',
- 'That username and email do not match.':'اسم المستخدم والبريد غير متطابقين.','Check your email':'تحقّق من بريدك','We sent a 6-digit code to':'أرسلنا رمزًا من 6 أرقام إلى','It works for 15 minutes.':'صالح لمدة 15 دقيقة.','Reset code':'رمز إعادة التعيين',
+ 'That username and email do not match.':'اسم المستخدم والبريد غير متطابقين.','Check your email':'تحقّق من بريدك','We sent an 8-character code to':'أرسلنا رمزًا من 8 خانات إلى','It works for 15 minutes.':'صالح لمدة 15 دقيقة.','Reset code':'رمز إعادة التعيين',
  'New password':'كلمة المرور الجديدة','Repeat new password':'أعد كتابة كلمة المرور الجديدة','Change password':'تغيير كلمة المرور','Send a new code':'أرسل رمزًا جديدًا','New code sent':'تم إرسال رمز جديد','Password too short (min 6).':'كلمة المرور قصيرة جدًا (4 على الأقل).',
  'The two passwords are different.':'كلمتا المرور مختلفتان.','Checking…':'جارٍ التحقق…','Password changed. Sign in with your new password.':'تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.','Sign out':'تسجيل الخروج',
  'Connect your email':'اربط بريدك الإلكتروني','Matix now uses email to keep accounts safe and to reset forgotten passwords. Your email stays private — other members never see it.':'يستخدم ماتيكس الآن البريد الإلكتروني لحماية الحسابات وإعادة تعيين كلمات المرور المنسية. بريدك يبقى خاصًا — لا يراه الأعضاء الآخرون.',
@@ -525,9 +554,9 @@ ar:{'My User':'مستخدمي','Email':'البريد الإلكتروني','User
  'Email sending (owner)':'إرسال البريد (المالك)','Save':'حفظ','Saved':'تم الحفظ','Send me a test email':'أرسل لي بريدًا تجريبيًا','Test email sent to':'تم إرسال بريد تجريبي إلى','On':'مفعّل','Off':'متوقف','Save my profile':'احفظ ملفي','Profile saved':'تم حفظ الملف الشخصي','Display name':'الاسم الظاهر','About you':'نبذة عنك','Avatar emoji':'رمز الصورة','Profile picture':'صورة الملف الشخصي','Favourite colour':'اللون المفضل','Remove my picture':'احذف صورتي'},
 fr:{'My User':'Mon compte','Email':'E-mail','Username':"Nom d'utilisateur",'Username or email':"Nom d'utilisateur ou e-mail",'yourname or you@example.com':'tonnom ou toi@exemple.com','Forgot password?':'Mot de passe oublié ?',
  'Enter a real email address.':'Entre une vraie adresse e-mail.','That email is already used by another account.':'Cet e-mail est déjà utilisé par un autre compte.','No account uses that email.':"Aucun compte n'utilise cet e-mail.",'Wrong username/email or password.':'Nom d’utilisateur/e-mail ou mot de passe incorrect.',
- 'Something went wrong. Check your connection and try again.':'Un problème est survenu. Vérifie ta connexion et réessaie.','Forgot your password?':'Mot de passe oublié ?','Type your username and the email on your account. We will email you a 6-digit code.':"Tape ton nom d'utilisateur et l'e-mail de ton compte. Nous t'enverrons un code à 6 chiffres.",
+ 'Something went wrong. Check your connection and try again.':'Un problème est survenu. Vérifie ta connexion et réessaie.','Forgot your password?':'Mot de passe oublié ?','Type your username and the email on your account. We will email you an 8-character code.':"Tape ton nom d'utilisateur et l'e-mail de ton compte. Nous t'enverrons un code de 8 caractères.",
  'Send reset code':'Envoyer le code','Back to sign in':'Retour à la connexion','Type your username.':"Tape ton nom d'utilisateur.",'Sending…':'Envoi…','This account has no email connected yet. Ask the owner for help.':"Ce compte n'a pas encore d'e-mail. Demande de l'aide au propriétaire.",
- 'That username and email do not match.':"Ce nom d'utilisateur et cet e-mail ne correspondent pas.",'Check your email':'Regarde tes e-mails','We sent a 6-digit code to':'Nous avons envoyé un code à 6 chiffres à','It works for 15 minutes.':'Il est valable 15 minutes.','Reset code':'Code de réinitialisation',
+ 'That username and email do not match.':"Ce nom d'utilisateur et cet e-mail ne correspondent pas.",'Check your email':'Regarde tes e-mails','We sent an 8-character code to':'Nous avons envoyé un code de 8 caractères à','It works for 15 minutes.':'Il est valable 15 minutes.','Reset code':'Code de réinitialisation',
  'New password':'Nouveau mot de passe','Repeat new password':'Répète le nouveau mot de passe','Change password':'Changer le mot de passe','Send a new code':'Envoyer un nouveau code','New code sent':'Nouveau code envoyé','Password too short (min 6).':'Mot de passe trop court (min. 4).',
  'The two passwords are different.':'Les deux mots de passe sont différents.','Checking…':'Vérification…','Password changed. Sign in with your new password.':'Mot de passe changé. Connecte-toi avec le nouveau.','Sign out':'Se déconnecter',
  'Connect your email':'Associe ton e-mail','Matix now uses email to keep accounts safe and to reset forgotten passwords. Your email stays private — other members never see it.':"Matix utilise maintenant l'e-mail pour protéger les comptes et réinitialiser les mots de passe oubliés. Ton e-mail reste privé — les autres membres ne le voient jamais.",
@@ -542,9 +571,9 @@ fr:{'My User':'Mon compte','Email':'E-mail','Username':"Nom d'utilisateur",'User
  'Email sending (owner)':"Envoi d'e-mails (propriétaire)",'Save':'Enregistrer','Saved':'Enregistré','Send me a test email':"M'envoyer un e-mail de test",'Test email sent to':'E-mail de test envoyé à','On':'Activé','Off':'Désactivé','Save my profile':'Enregistrer mon profil','Profile saved':'Profil enregistré','Display name':'Nom affiché','About you':'À propos de toi','Avatar emoji':'Emoji d’avatar','Profile picture':'Photo de profil','Favourite colour':'Couleur préférée','Remove my picture':'Supprimer ma photo'},
 es:{'My User':'Mi usuario','Email':'Correo','Username':'Usuario','Username or email':'Usuario o correo','yourname or you@example.com':'tunombre o tu@ejemplo.com','Forgot password?':'¿Olvidaste la contraseña?',
  'Enter a real email address.':'Escribe un correo real.','That email is already used by another account.':'Ese correo ya lo usa otra cuenta.','No account uses that email.':'Ninguna cuenta usa ese correo.','Wrong username/email or password.':'Usuario/correo o contraseña incorrectos.',
- 'Something went wrong. Check your connection and try again.':'Algo salió mal. Revisa tu conexión e inténtalo de nuevo.','Forgot your password?':'¿Olvidaste tu contraseña?','Type your username and the email on your account. We will email you a 6-digit code.':'Escribe tu usuario y el correo de tu cuenta. Te enviaremos un código de 6 dígitos.',
+ 'Something went wrong. Check your connection and try again.':'Algo salió mal. Revisa tu conexión e inténtalo de nuevo.','Forgot your password?':'¿Olvidaste tu contraseña?','Type your username and the email on your account. We will email you an 8-character code.':'Escribe tu usuario y el correo de tu cuenta. Te enviaremos un código de 8 caracteres.',
  'Send reset code':'Enviar código','Back to sign in':'Volver a iniciar sesión','Type your username.':'Escribe tu usuario.','Sending…':'Enviando…','This account has no email connected yet. Ask the owner for help.':'Esta cuenta aún no tiene correo. Pide ayuda al dueño.',
- 'That username and email do not match.':'El usuario y el correo no coinciden.','Check your email':'Revisa tu correo','We sent a 6-digit code to':'Enviamos un código de 6 dígitos a','It works for 15 minutes.':'Sirve durante 15 minutos.','Reset code':'Código de restablecimiento',
+ 'That username and email do not match.':'El usuario y el correo no coinciden.','Check your email':'Revisa tu correo','We sent an 8-character code to':'Enviamos un código de 8 caracteres a','It works for 15 minutes.':'Sirve durante 15 minutos.','Reset code':'Código de restablecimiento',
  'New password':'Nueva contraseña','Repeat new password':'Repite la nueva contraseña','Change password':'Cambiar contraseña','Send a new code':'Enviar un código nuevo','New code sent':'Código nuevo enviado','Password too short (min 6).':'Contraseña demasiado corta (mín. 4).',
  'The two passwords are different.':'Las dos contraseñas son distintas.','Checking…':'Comprobando…','Password changed. Sign in with your new password.':'Contraseña cambiada. Inicia sesión con la nueva.','Sign out':'Cerrar sesión',
  'Connect your email':'Conecta tu correo','Matix now uses email to keep accounts safe and to reset forgotten passwords. Your email stays private — other members never see it.':'Matix ahora usa el correo para proteger las cuentas y restablecer contraseñas olvidadas. Tu correo es privado: los demás miembros nunca lo ven.',
