@@ -7,6 +7,7 @@
 <!-- MAT-24: Sentry error reporting, started first so it sees early errors. SDK 11.26.0 bundled locally (works offline). -->
 <script src="js/vendor/sentry.tracing.min.js"></script>
 <script src="js/matix-sentry.js"></script>
+<script src="js/matix-stats.js"></script>
 <style>
   :root{
     --bg:#ffffff;--card:#ffffff;--sidebar:#f7f7f5;--sidebar2:#efeeec;--text:#2c2c2b;--muted:#7d7a75;
@@ -12997,6 +12998,7 @@ var MXML5=(function(){
     S.revise=S.revise.slice(-5);
   }
   function recordRun(node,res){
+    try{if(window.mxStats)window.mxStats.lesson(node.topic||node.chap);}catch(e){}
     var S=ML.S,prev=S.done[node.id],pct=res.total?res.right/res.total:0,stars=pct>=0.9?3:(pct>=0.6?2:(pct>=0.5?1:0));
     var gain=res.score+stars*10;if(prev)gain=Math.round(gain*0.5);
     S.xp+=gain;
