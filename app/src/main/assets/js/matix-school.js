@@ -2,8 +2,8 @@
    Matix schools in the app (1.2.0)
    - Sign-in screen: "🎒 I'm a student" for accounts a teacher made on
      matixthemathclub.com (username + password from the teacher).
-   - Students find their homework in 🎮 Games → At home (the arcade
-     reads /student_of/<user> and /homework/<class>).
+   - Students find their homework on Home and at the top of Math Learn
+     (mxArcade.homework reads /student_of/<user> and /homework/<class>).
    - Teachers, school administrators and owners get a 🍎 Teacher tab. Classes, student
      accounts, homework and Matix Present quizzes are made on the
      website, so the tab opens the Teacher page there in the browser.

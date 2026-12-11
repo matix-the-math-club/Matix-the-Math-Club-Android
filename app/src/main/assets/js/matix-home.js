@@ -48,6 +48,7 @@ function render(c){
         +'<div class="mh-stats"><span>⭐ <b>'+(S.xp||0)+'</b> '+E(T('points'))+'</span><span>🔥 <b>'+((S.streak&&S.streak.n)||0)+'</b> '+E(T('day streak'))+'</span></div>'
         :'<p>'+E(T('A few quick questions, then your own course with a game for every chapter.'))+'</p>')
       +'<button type="button" class="mh-go" id="mhGo">'+(placed?'🦉 '+E(T('Continue my course')):'🧭 '+E(T('Find my level')))+' →</button></section>'
+    +'<div id="mxhw" class="mxc-hw"></div>'
     +'<div class="mh-quick">'+[['learn','🦉','Math Learn','#f97316'],['chat','🧮','Math Chat','#0ea5e9'],['friends','🤝','Friends','#22c55e'],['points','⭐','Points','#f59e0b']].map(function(q){
         return '<button type="button" class="mh-q" data-k="'+q[0]+'" style="--qc:'+q[3]+'"><span>'+q[1]+'</span><b>'+E(T(q[2]))+'</b></button>';}).join('')+'</div>'
     +(placed?unitsHtml(S):lockedHtml('📚','Your units'))
@@ -65,6 +66,8 @@ function render(c){
   c.querySelectorAll('[data-unit]').forEach(function(b){b.onclick=function(){W.openTab({kind:'learn'});};});
   D.getElementById('mhGo').onclick=function(){W.openTab({kind:'learn'});};
   c.querySelectorAll('[data-findlevel]').forEach(function(b){b.onclick=function(){W.openTab({kind:'learn'});};});
+  /* #26: 📝 homework from the teacher (students a teacher made); stays hidden for everyone else */
+  try{if(W.mxArcade&&W.mxArcade.homework)W.mxArcade.homework(c);}catch(e){}
   try{W.lbPaintFeatured();}catch(e){}
   if(D.getElementById('lbFeatAdd'))D.getElementById('lbFeatAdd').onclick=function(){try{W.lbFeatModal();}catch(e){}};
   c.querySelectorAll('.mh-q').forEach(function(b){b.onclick=function(){W.openTab({kind:b.dataset.k});};});

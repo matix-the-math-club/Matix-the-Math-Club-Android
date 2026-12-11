@@ -642,6 +642,9 @@ body.dark .ai-keyrow input{background:#1d1d1d}
 .mc-meta{display:block;font-size:.62rem;opacity:.62;margin-top:3px;text-align:right}
 .mc-b.out .mc-meta{color:#fff}
 .mc-b.out{padding-right:28px}
+.mc-b.out.mc-sending{opacity:.7}
+.mc-b.out.mc-failed{background:#9f1239;cursor:pointer}
+.mc-b.out.mc-failed .mc-meta{opacity:1;font-weight:700}
 .mc-del{position:absolute;top:5px;right:5px;background:rgba(0,0,0,.18);border:none;border-radius:50%;width:18px;height:18px;line-height:18px;text-align:center;font-size:.62rem;color:#fff;cursor:pointer;opacity:0;transition:opacity .15s;padding:0}
 .mc-b.out:hover .mc-del{opacity:.85}
 .mc-del:hover{opacity:1!important;background:rgba(0,0,0,.35)}
@@ -7090,6 +7093,42 @@ function mcRefreshPreviews(){
     });
   });
 }
+/* #32: messages that are sending or failed to send. They stay on screen (and through a reload)
+   until the database has them, or you delete them. Kept per signed-in user, per chat. */
+var MC_PEND_KEY='mx_chat_unsent_';
+function mcPendAll(){try{return JSON.parse(lsGet(MC_PEND_KEY+ME)||'{}')||{};}catch(e){return {};}}
+function mcPendSave(all){try{var k=MC_PEND_KEY+ME;if(Object.keys(all).length)lsSet(k,JSON.stringify(all));else lsDel(k);}catch(e){}}
+function mcPendList(cid){var a=mcPendAll()[cid];return Array.isArray(a)?a:[];}
+function mcPendPut(cid,m){var all=mcPendAll(),a=(all[cid]||[]).filter(function(x){return x.at!==m.at;});a.push({from:m.from,to:m.to,type:m.type,text:m.text,at:m.at,_failed:!!m._failed,_sending:!!m._sending});all[cid]=a;mcPendSave(all);}
+function mcPendDrop(cid,at){var all=mcPendAll(),a=(all[cid]||[]).filter(function(x){return x.at!==at;});if(a.length)all[cid]=a;else delete all[cid];mcPendSave(all);}
+/* a send that is still pending when the page loads again did not finish: show it as not sent */
+function mcPendLoad(cid){return mcPendList(cid).map(function(x){var m={};for(var k in x)m[k]=x[k];if(!MC.inflight||!MC.inflight[x.at]){m._sending=false;m._failed=true;}return m;});}
+/* the database copy + our unsent ones; drops the unsent ones the database now has */
+function mcMergePend(cid,arr){
+  var have={};arr.forEach(function(m){if(m.from===ME&&m.at)have[m.at]=1;});
+  var out=arr.slice();
+  mcPendLoad(cid).forEach(function(m){if(have[m.at]){if(!(MC.inflight&&MC.inflight[m.at]))mcPendDrop(cid,m.at);return;}out.push(m);});
+  return out.sort(function(a,b){return (a.at||0)-(b.at||0);});
+}
+function mcSendStart(cid,local){MC.inflight=MC.inflight||{};MC.inflight[local.at]=1;local._sending=true;local._failed=false;mcPendPut(cid,local);}
+function mcSendOk(cid,local){if(MC.inflight)delete MC.inflight[local.at];local._sending=false;local._failed=false;local._sent=true;mcPendPut(cid,local);if(MC.who&&mcId(ME,MC.who)===cid)mcPaint();}
+function mcSendFail(cid,local){
+  if(MC.inflight)delete MC.inflight[local.at];local._sending=false;local._failed=true;mcPendPut(cid,local);
+  if(MC.who&&mcId(ME,MC.who)===cid){
+    mcPaint();
+    /* put the text back in the box, so it is not lost */
+    var i=$('mcIn');if(i&&!i.value&&local.type==='text'){i.value=local.text;}
+  }
+  toast(tr('Not sent. Check your internet and send it again.'),'err');
+}
+/* tap a "Not sent" bubble: send it again */
+function mcRetry(at){
+  if(!MC.who)return;var cid=mcId(ME,MC.who),m=null;
+  MC.msgs.forEach(function(x){if(x.at===at&&x._failed&&!x._k)m=x;});if(!m)return;
+  mcPendDrop(cid,at);MC.msgs=MC.msgs.filter(function(x){return x!==m;});
+  var i=$('mcIn');if(i&&i.value===m.text)i.value='';
+  mcSend(m.type,m.text);
+}
 function mcArr(o){
   o=o||{};
   return Object.keys(o).map(function(k){var v=o[k]||{};v._k=k;return v;})
@@ -7098,7 +7137,7 @@ function mcArr(o){
 }
 function mcOpen(u){
   if(!mcCanTalk(u)){toast('Add them as a friend first. When they accept, you can chat.','err');return;}
-  MC.who=u;MC.msgs=[];MC.otherRead=0;MC.otherTyping=0;
+  MC.who=u;MC.msgs=mcPendLoad(mcId(ME,u));MC.otherRead=0;MC.otherTyping=0;
   var root=$('mcRoot');if(root)root.classList.add('conv');
   var main=$('mcMain');
   main.innerHTML='<div class="mc-top">'
@@ -7120,7 +7159,7 @@ function mcOpen(u){
        +'<button class="mc-ib" id="mcBE" title="Emoji">🙂</button>'
        +'<button class="mc-ib" id="mcBS" title="Maths symbols">π</button>'
        +'<button class="mc-ib" id="mcBM" title="Write an equation">📐</button>'
-       +'<textarea id="mcIn" rows="1" placeholder="Message '+esc(mcName(u))+'…"></textarea>'
+       +'<textarea id="mcIn" rows="1" placeholder="'+esc(window.innerWidth<=560?'Message…':'Message '+mcName(u)+'…')+'"></textarea>'
        +'<button class="btn" id="mcSend">Send</button>'
      +'</div>'
    +'</div>';
@@ -7182,21 +7221,28 @@ function mcFire(){
   var i=$('mcIn');var v=(i.value||'').trim();
   if(!v)return;
   i.value='';i.style.height='auto';
-  mcSend('text',v);
+  /* sending the same text as a "Not sent" bubble is a retry: drop that bubble */
+  var cid=MC.who?mcId(ME,MC.who):'';
+  MC.msgs=MC.msgs.filter(function(x){if(x._failed&&!x._k&&x.type==='text'&&x.text===v){mcPendDrop(cid,x.at);return false;}return true;});
+  if(mcSend('text',v)===false){i.value=v;mcPaint();}
 }
 function mcSend(type,text){
   if(!MC.who)return;
   var u=MC.who,cid=mcId(ME,u),at=Date.now();
   var msg={from:ME,to:u,type:type,text:text,at:at};
-  MC.msgs.push(msg);mcPaint();
-  fbPost('/chats/'+cid+'/messages',msg).then(function(){
+  var local={from:ME,to:u,type:type,text:text,at:at};
+  mcSendStart(cid,local);MC.msgs.push(local);mcPaint();
+  if(navigator.onLine===false){mcSendFail(cid,local);return;}
+  fbPost('/chats/'+cid+'/messages',msg).then(function(r){
+    if(!r||!r.name){mcSendFail(cid,local);return;}
+    mcSendOk(cid,local);
     fbPut('/chats/'+cid+'/typing/'+ME,0);
     mcRead();
     fbPost('/notifications/'+u,{type:'chat',title:'💬 New message from '+mcName(ME),
       body:type==='text'?(text.length>90?text.slice(0,90)+'…':text):(type==='sticker'?(text+'  (sticker)'):'📐 sent an equation'),
       at:at,from:ME,url:'/chat'});
     MC.last[u]=msg;mcDrawList();
-  }).catch(function(){toast('Message did not send — check your internet','err');});
+  }).catch(function(){mcSendFail(cid,local);});
 }
 function mcRead(){
   if(!MC.who)return;
@@ -7224,8 +7270,9 @@ function mcPull(first){
   var u=MC.who;if(!u)return;
   var cid=mcId(ME,u);
   fbGet('/chats/'+cid+'/messages').then(function(o){
-    if(MC.who!==u)return;
-    var arr=mcArr(o);
+    /* offline, the read fails (null): keep what is on screen instead of emptying the chat */
+    if(MC.who!==u||o===null&&MC.msgs.some(function(x){return x._k;}))return;
+    var arr=mcMergePend(cid,mcArr(o));
     var grew=arr.length!==MC.msgs.length;
     MC.msgs=arr;
     if(grew||first)mcPaint(first);
@@ -7260,12 +7307,15 @@ function mcPaint(jump){
     var dl=mcDay(m.at||Date.now());
     if(dl!==lastDay){lastDay=dl;h+='<div class="mc-day">'+esc(dl)+'</div>';}
     var out=m.from===ME;
-    var cls='mc-b '+(out?'out':'in')+(m.type==='sticker'?' sticker':'')+(m.type==='math'?' math':'');
+    var cls='mc-b '+(out?'out':'in')+(m.type==='sticker'?' sticker':'')+(m.type==='math'?' math':'')+(out&&m._failed?' mc-failed':'')+(out&&m._sending?' mc-sending':'');
     var body=(m.type==='math')?('ƒ  '+esc(m.text||'')):esc(m.text||'');
     var tick='';
     if(out&&m.type!=='sticker')tick=' '+((m.at||0)<=MC.otherRead?'✓✓':'✓');
     var delBtn=(out&&m._k)?('<button class="mc-del" data-mck="'+esc(m._k)+'" title="'+esc(tr('Delete message'))+'">🗑</button>'):'';
-    h+='<div class="'+cls+'">'+delBtn+body+(m.type==='sticker'?'':'<span class="mc-meta">'+mcTime(m.at)+tick+'</span>')+'</div>';
+    if(out&&!m._k&&m._failed)delBtn='<button class="mc-del" data-mcunsent="'+(+m.at||0)+'" title="'+esc(tr('Delete message'))+'">🗑</button>';
+    var state=(out&&m._failed)?'⚠️ '+tr('Not sent, tap to retry'):(out&&m._sending)?tr('sending…'):'';
+    var meta=state?'<span class="mc-meta">'+esc(state)+'</span>':(m.type==='sticker'?'':'<span class="mc-meta">'+mcTime(m.at)+tick+'</span>');
+    h+='<div class="'+cls+'"'+(out&&m._failed&&!m._k?' data-mcretry="'+(+m.at||0)+'" role="button" tabindex="0"':'')+'>'+delBtn+body+meta+'</div>';
   });
   if(MC.otherTyping&&Date.now()-MC.otherTyping<7000)h+='<div class="mc-type"><i></i><i></i><i></i></div>';
   box.innerHTML=h;
@@ -7279,6 +7329,10 @@ function mcPaint(jump){
       };
     })(delBtns[di]);
   }
+  var ud=box.querySelectorAll('[data-mcunsent]');
+  for(var ui=0;ui<ud.length;ui++){(function(b){b.onclick=function(e){e.stopPropagation();var at=+b.getAttribute('data-mcunsent');mcPendDrop(mcId(ME,MC.who),at);MC.msgs=MC.msgs.filter(function(x){return !(x.at===at&&!x._k);});mcPaint();};})(ud[ui]);}
+  var rt=box.querySelectorAll('[data-mcretry]');
+  for(var ri=0;ri<rt.length;ri++){(function(b){var at=+b.getAttribute('data-mcretry');b.onclick=function(){mcRetry(at);};b.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();mcRetry(at);}};})(rt[ri]);}
   if(jump||nearBottom)box.scrollTop=box.scrollHeight;
 }
 
@@ -9611,9 +9665,25 @@ var MXPH={
 ;
 /* MATIX LABS v3 — layer 5: theme v2 (presets only, live preview) + page polish */
 
+/* #31: greet with the profile name ("Sami"), not the username ("Sami_6b").
+   The name is kept on this device so Home does not flash the username; it is checked once per session. */
+var LB_DN={};
+function lbDisplayName(){
+  if(typeof ME!=='string'||!ME)return '';
+  if(LB_DN[ME]===undefined){
+    var u=ME;LB_DN[u]=lsGet('mx_dn_'+u)||'';
+    fbGet('/profiles/'+encodeURIComponent(u)+'/displayName').then(function(v){
+      v=typeof v==='string'?v.trim().slice(0,40):'';
+      if(ME!==u||!v||v===LB_DN[u])return;
+      LB_DN[u]=v;lsSet('mx_dn_'+u,v);
+      var g=lbGreeting();document.querySelectorAll('.mh-hi,.lb-greet').forEach(function(e){e.textContent=g;});
+    });
+  }
+  return LB_DN[ME]&&LB_DN[ME]!==ME?LB_DN[ME]:'';
+}
 function lbGreeting(){
   var h=new Date().getHours();
-  var who=(typeof ME==='string'&&ME)?ME.charAt(0).toUpperCase()+ME.slice(1):'friend';
+  var who=lbDisplayName()||((typeof ME==='string'&&ME)?ME.charAt(0).toUpperCase()+ME.slice(1):'friend');
   var g=h<5?'Up late doing math':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
   return g+', '+who+' \uD83D\uDC4B';
 }
@@ -12329,11 +12399,18 @@ var MXML5=(function(){
     L=Math.max(1,Math.min(3,L|0||1));
     var q=G[topic](L);q.lvl=L;q.t=topic;return q;
   }
-  /* pick a question not yet seen (by text) */
+  /* #20: the "seen" key of a question: its text, with the two sides of a + or × put in order,
+     so (−4) + (−7) and (−7) + (−4) count as the same question */
+  function seenKey(q){
+    var t=String(q.q||'').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();
+    var m=t.match(/^(.*?)(\(?[\u2212-]?\d+(?:\.\d+)?\)?) ([+\u00D7]) (\(?[\u2212-]?\d+(?:\.\d+)?\)?)(\s*\?)?$/);
+    return m?m[1]+[m[2],m[4]].sort().join(' '+m[3]+' ')+(m[5]||''):t;
+  }
+  /* pick a question not yet seen */
   function makeFresh(topic,L,seen){
     var q,i=0;
-    do{q=make(topic,L);i++;}while(seen&&seen[q.q]&&i<12);
-    if(seen)seen[q.q]=1;
+    do{q=make(topic,L);i++;}while(seen&&seen[seenKey(q)]&&i<12);
+    if(seen)seen[seenKey(q)]=1;
     return q;
   }
   /* compare a typed or tapped answer with the right one */
@@ -12428,6 +12505,9 @@ var MXML5=(function(){
     toTop();
     return ML.root.firstChild;
   }
+  /* #26: homework from the teacher, at the top of Math Learn (filled in by mxArcade.homework; hidden when there is none) */
+  var HW_BOX='<div id="mxhw" class="mxc-hw"></div>';
+  function fillHw(){try{if(window.mxArcade&&mxArcade.homework&&ML.root)mxArcade.homework(ML.root);}catch(e){}}
   function backToCourse(c){
     ML.legacy=false;
     try{if(window.LX){window.LX.view='start';window.LX.lesson=null;}}catch(e){}
@@ -12437,7 +12517,10 @@ var MXML5=(function(){
   /* ---------- 1. WHAT DO YOU KNOW? ---------- */
   function parseKnows(text){
     var t=(text||'').toLowerCase(),res={level:null,topics:[]};
-    TOP.forEach(function(tp){if(tp.kw.some(function(k){return t.indexOf(k)>=0;}))res.topics.push(tp.id);});
+    /* #28: "i hate negatives" must not count as liking negatives */
+    var NOT=/(hate|hating|scared( of)?|afraid( of)?|bad (at|with)|(don'?t|do not|dont) (like|get|understand)|confus\w*( by| with| about)?|struggle with|stuck (on|with))\s+(the\s+|my\s+)?$/;
+    function liked(k){var i=-1;while((i=t.indexOf(k,i+1))>=0){if(!NOT.test(t.slice(Math.max(0,i-30),i)))return true;}return false;}
+    TOP.forEach(function(tp){if(tp.kw.some(liked))res.topics.push(tp.id);});
     if(/never|nothing|zero|no idea|beginner|\bnew\b|scared|hate|bad at/.test(t))res.level=0;
     else if(/advanced|expert|calculus|college|universit|high school|genius|wizard/.test(t))res.level=3;
     else if(/comfortable|decent|good at|\bok\b|okay|intermediate|fractions|percent/.test(t))res.level=2;
@@ -12450,6 +12533,7 @@ var MXML5=(function(){
     var d=ML.draft;
     var lv=[['\uD83C\uDF31','Grades 1\u20133','Adding, taking away, first times tables'],['\uD83C\uDF3F','Grades 4\u20136','Times tables, fractions, decimals'],['\uD83C\uDF33','Grades 7\u20139','Percents, negatives, order of operations, first algebra'],['\uD83D\uDE80','Grade 10 and up','Algebra, powers, geometry, statistics']];
     var h='<div class="mlv-hero"><div class="mlv-owl">\uD83E\uDD89</div><div><h1>\uD83E\uDDED '+E(tr('Find your level'))+'</h1><p>Hi '+E(userName())+'! '+E(tr('First let\u2019s find your level with a few quick questions. Every answer shows if it is correct or incorrect. Then you can start your course.'))+'</p></div></div>'
+      +HW_BOX
       +'<div class="mlv-card"><h2>Where are you in math?</h2><p class="mlv-sub">Pick the group that sounds most like you. You can retake this any time:</p>'
       +'<div class="mlv-lv" id="mlLv">'+lv.map(function(x,i){return '<button type="button" class="mlv-lvb'+(d.level===i?' on':'')+'" data-i="'+i+'"><span class="e">'+x[0]+'</span><b>'+x[1]+'</b><small>'+x[2]+'</small></button>';}).join('')+'</div>'
       +'<p class="mlv-sub">Anything you already enjoy? <small>(tap any \u2014 optional)</small></p>'
@@ -12459,6 +12543,7 @@ var MXML5=(function(){
       +'<div class="mlv-note">\u2728 It\u2019s not a test! About 12 quick questions that help me build your course and unlock your units and games. Mistakes help me more than perfect answers.</div></div>'
       ;
     show(h,'mlv-intro');
+    fillHw();
     var lvBox=$q('#mlLv'),tpBox=$q('#mlTp');
     lvBox.onclick=function(e){var b=e.target.closest('.mlv-lvb');if(!b)return;d.level=+b.getAttribute('data-i');Array.prototype.forEach.call(lvBox.children,function(x){x.classList.toggle('on',x===b);});};
     tpBox.onclick=function(e){var b=e.target.closest('.mlv-chip');if(!b)return;var id=b.getAttribute('data-t'),i=d.topics.indexOf(id);if(i>=0)d.topics.splice(i,1);else d.topics.push(id);b.classList.toggle('on',i<0);};
@@ -12587,27 +12672,33 @@ var MXML5=(function(){
   /* ---------- 3. WARM-UP (placement) ---------- */
   function planTopics(claim){
     var L=claim.level|0,list=claim.topics.slice(0,4);
+    /* #20: Grades 1–3 only get adding, taking away and simple times (no negatives or decimals) */
+    if(L===0)return ['arith'];
     var defaults=[['arith','frac','dec','neg'],['arith','frac','dec','ops'],['frac','dec','ops','alg'],['alg','geo','pow','stat']][Math.max(0,Math.min(3,L))];
     defaults.forEach(function(t){if(list.length<4&&list.indexOf(t)<0)list.push(t);});
     return list;
   }
   function startPlacement(skipped){
     var claim=ML.S.claim,topics=planTopics(claim),startL=skipped?1:Math.max(1,Math.min(3,claim.level||1));
+    /* #20: Grades 1–3: six questions on adding, taking away and times, never past level 2 */
+    var young=(claim.level|0)===0,maxL=young?2:3,total=young?6:topics.length*3;
     var per={};topics.forEach(function(t){per[t]={lvls:[],oks:[]};});
     runQuiz({
-      mode:'place',title:tr('Find your level'),total:topics.length*3,
+      mode:'place',title:tr('Find your level'),total:total,
       next:function(i,hist,seen){
         var t=topics[i%topics.length],p=per[t],L=startL;
         /* 1.2.5: read the answers so far, so a right answer really moves the next question up a level */
         p.oks=(hist||[]).filter(function(h){return h.q&&h.q.t===t;}).map(function(h){return !!h.ok;});
-        if(p.lvls.length){var k=p.lvls.length-1;L=p.oks[k]?Math.min(3,p.lvls[k]+1):Math.max(1,p.lvls[k]-1);}
+        if(p.lvls.length){var k=p.lvls.length-1;L=p.oks[k]?Math.min(maxL,p.lvls[k]+1):Math.max(1,p.lvls[k]-1);}
         p.lvls.push(L);return MX.makeFresh(t,L,seen);
       },
       onDone:function(res){
         var idx={};topics.forEach(function(t){idx[t]=0;});
         res.hist.forEach(function(h){var t=h.q.t;per[t].oks[idx[t]]=h.ok;idx[t]++;});
         var lv={};
-        topics.forEach(function(t){var m=0;per[t].lvls.forEach(function(L,k){if(per[t].oks[k]&&L>m)m=L;});lv[t]=m;});
+        /* #21: the level is the last level answered right, and only when at least 2 answers in that topic were right
+           (one lucky right answer is not enough to skip Level 1) */
+        topics.forEach(function(t){var m=0,n=0;per[t].lvls.forEach(function(L,k){if(per[t].oks[k]){m=L;n++;}});lv[t]=n>=2?m:0;});
         TOP.forEach(function(tp){if(lv[tp.id]===undefined)lv[tp.id]=(claim.level>=2&&(tp.id==='frac'||tp.id==='dec'||tp.id==='arith'||tp.id==='neg'||tp.id==='ops'))?1:0;});
         ML.S.levels=lv;ML.S.tested=topics;
         showMap(res);
@@ -12713,6 +12804,7 @@ var MXML5=(function(){
   function renderCourse(){
     var S=ML.S,nx=nextNode(),xp=S.xp,lv=lvlOf(xp),into=xp-lv*120,doneN=S.course.filter(function(n){return S.done[n.id];}).length;
     var h='<div class="mlv-hero tight"><div class="mlv-owl">\uD83E\uDD89</div><div><h1>Hi '+E(userName())+'! Ready to level up?</h1><p>'+(nx?'Your next quest is waiting. A few minutes is plenty \u2014 small steps count!':'You finished the whole course \u2014 amazing! Replay anything or try the minigames.')+'</p></div></div>'
+      +HW_BOX
       +'<div class="mlv-stats"><div class="mlv-stat"><span>\u2B50</span><b>'+xp+'</b><small>points</small></div><div class="mlv-stat"><span>\uD83D\uDD25</span><b>'+S.streak.n+'</b><small>day streak</small></div><div class="mlv-stat"><span>\uD83C\uDF1F</span><b>'+totalStars()+'</b><small>stars</small></div>'
       +'<div class="mlv-stat wide"><small>Level '+(lv+1)+' \u00B7 '+LEVEL_NAMES[Math.min(LEVEL_NAMES.length-1,lv)]+'</small><div class="mlv-bar"><i style="width:'+Math.round(into/120*100)+'%"></i></div></div></div>'
       +'<div class="mlv-grid"><div class="mlv-col">'
@@ -12724,6 +12816,7 @@ var MXML5=(function(){
       +'<div class="mlv-card mlv-more"><button type="button" class="mlv-link" id="mlRetake">\uD83E\uDDED '+E(tr('Find my level again'))+'</button><button type="button" class="mlv-link dim" id="mlReset">Reset my progress</button></div>'
       +'</div></div>';
     show(h,'mlv-course');
+    fillHw();
     var cn=$q('#mlCur');if(cn&&cn.scrollIntoView){try{cn.scrollIntoView({block:'center'});}catch(e){}}
     var go=$q('#mlGo');if(go)go.onclick=function(){openNode(nx);};
     $q('.mlv-path').onclick=function(e){
@@ -12909,7 +13002,8 @@ var MXML5=(function(){
     var gain=Math.round(score/gainDiv);
     if(n.free||S.done[n.id])gain=Math.round(gain/2);
     S.xp+=gain;
-    if(!n.free){var p=S.done[n.id]||{};S.done[n.id]={stars:Math.max(stars,p.stars||0),best:Math.max(score,p.best||0)};}
+    /* a step only counts as done when you answered something */
+    if(!n.free&&hist.length&&stars>0){var p=S.done[n.id]||{};S.done[n.id]={stars:Math.max(stars,p.stars||0),best:Math.max(score,p.best||0)};}
     noteRevise(hist);tickStreak();save();
     return {newBest:newBest,gain:gain};
   }
@@ -12944,7 +13038,7 @@ var MXML5=(function(){
     },1000);
     function end(){
       if(over)return;over=true;stopAll();
-      var stars=score>=80?3:(score>=50?2:1);
+      var stars=!hist.length?0:(score>=80?3:(score>=50?2:1));
       var f=finishArcade(n,score,stars,2,hist,'blitz');
       if(score>=80)badgeGive('blitz');save();
       var nx=nextNode();
@@ -13024,12 +13118,12 @@ var MXML5=(function(){
     },1000);
     function finish(){
       if(over)return;over=true;stopAll();
-      var stars=score>=100?3:(score>=50?2:1),miss=hist.filter(function(h){return !h.ok;});
+      var stars=!hist.length?0:(score>=100?3:(score>=50?2:1)),miss=hist.filter(function(h){return !h.ok;});
       var f=finishArcade(n,score,stars,3,hist,'pop');
       if(score>=100)badgeGive('pop');save();
       var nx=nextNode();
       show('<div class="mlv-card mlv-result">'+starsHtml(stars)+'<h2>'+(lives>0?'Time\u2019s up!':'Out of hearts!')+' \uD83E\uDEE7 '+score+' points</h2>'
-        +'<p>'+right+' bubbles popped'+(f.newBest?' \u00B7 <b>new personal best! \uD83C\uDFC6</b>':'')+'</p><div class="mlv-gain">+'+f.gain+' XP</div>'+recapHtml(miss)
+        +'<p>'+right+(right===1?' bubble popped':' bubbles popped')+(f.newBest?' \u00B7 <b>new personal best! \uD83C\uDFC6</b>':'')+'</p><div class="mlv-gain">+'+f.gain+' XP</div>'+recapHtml(miss,hist.length)
         +'<div class="mlv-actions">'+((nx&&!n.free)?'<button type="button" class="btn mlv-go" id="bpNext">Next: '+E(nodeTitle(nx))+' \u25B6</button>':'')
         +'<button type="button" class="'+((nx&&!n.free)?'mlv-link':'btn mlv-go')+'" id="bpAgain">Play again</button><button type="button" class="mlv-link" id="bpHome">My course</button></div></div>','mlv-run');
       if(stars===3)confetti();
