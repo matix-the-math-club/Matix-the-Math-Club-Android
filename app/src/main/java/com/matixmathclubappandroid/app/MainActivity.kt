@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.app.Dialog
 import android.content.ActivityNotFoundException
+import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -73,6 +74,8 @@ class MainActivity : ComponentActivity() {
     private var bridge: JavaScriptReplyProxy? = null
     /** A chat to open once the page is ready (from tapping a notification). */
     private var pendingOpenChat: String? = null
+    /** False between onPause and onResume (the page's timers may only be paused then). */
+    private var inForeground = false
 
     private val assetLoader by lazy {
         WebViewAssetLoader.Builder()
@@ -649,18 +652,48 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        inForeground = true
         MatixNotify.setForeground(this, true)
         sendNotifyState("resume") // the user may have changed it in Settings
-        if (::webView.isInitialized) webView.onResume()
+        if (::webView.isInitialized) {
+            webView.resumeTimers() // undoes pauseTimers() from onPause (it is one switch for every WebView)
+            webView.onResume()
+            // Brings back what onTrimMemory let go of (a lesson video at the same second); does nothing otherwise.
+            webView.evaluateJavascript("try{window.mxMemory&&mxMemory.restore();}catch(e){}", null)
+        }
         popups.keys.forEach { it.onResume() }
     }
 
     override fun onPause() {
+        inForeground = false
         MatixNotify.setForeground(this, false)
-        if (::webView.isInitialized) webView.onPause()
+        if (::webView.isInitialized) {
+            webView.onPause()
+            // Stop the page's JavaScript timers while Matix is not on screen (Play background memory/CPU).
+            // Chat notifications keep working: in the background they come from ChatPingWorker, not the page.
+            // Not during a Math Chat call (it needs its timers to keep the call going), and not in split screen,
+            // where old Android versions pause the app while it is still visible.
+            val wv = webView
+            wv.evaluateJavascript("(function(){try{return !!(window.mxMemory&&mxMemory.busy());}catch(e){return false;}})()") { busy ->
+                if (!inForeground && busy != "true" && !isInMultiWindowMode && wv === webView) wv.pauseTimers()
+            }
+        }
         popups.keys.forEach { it.onPause() }
         CookieManager.getInstance().flush()
         super.onPause()
+    }
+
+    /**
+     * Android asks apps in the background to give memory back. The page lets go of lesson video decoders and
+     * spare 3D renderers (js/matix-memory.js) and gets them back on onResume. Nothing is reloaded, so the user
+     * comes back to the same screen. WebView also trims its own caches when it gets this callback.
+     */
+    @Suppress("DEPRECATION") // TRIM_MEMORY_UI_HIDDEN and TRIM_MEMORY_BACKGROUND are the levels still sent on new Android versions
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && ::webView.isInitialized) {
+            webView.evaluateJavascript("try{window.mxMemory&&mxMemory.trim();}catch(e){}", null)
+        }
     }
 
     override fun onDestroy() {

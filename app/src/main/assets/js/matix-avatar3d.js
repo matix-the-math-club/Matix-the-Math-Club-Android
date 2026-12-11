@@ -147,5 +147,7 @@ function snapshot(cfg,size){
     var S=scene(),ch=build(cfg);ch.rotation.y=-.35;S.sc.add(ch);r.render(S.sc,S.cam);cache[key]=r.domElement.toDataURL('image/png');}catch(e){cache[key]='';}
   return cache[key];
 }
-W.mxAvatar3D={OPT:OPT,DEF:DEF,mount:mount,snapshot:snapshot,build:build};
+/* background: free the spare snapshot renderer (WebGL) and its picture cache; both come back on the next snapshot() */
+function trim(){cache={};if(SR){try{SR.dispose();SR.forceContextLoss();}catch(e){}SR=null;}}
+W.mxAvatar3D={OPT:OPT,DEF:DEF,mount:mount,snapshot:snapshot,build:build,trim:trim};
 })();
