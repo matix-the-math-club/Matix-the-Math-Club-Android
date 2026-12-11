@@ -301,7 +301,6 @@ body.dark{background:linear-gradient(180deg,#191919,#141414)}
 .u-cmt .tx{font-size:.9rem;margin-top:2px;word-wrap:break-word}
 .u-cmt .wh{font-size:.72rem;color:var(--muted);margin-top:3px}
 .u-name{font-weight:700;font-size:.92rem}
-.u-pw{font-family:ui-monospace,Menlo,monospace;color:var(--brand2);font-size:.78rem;background:var(--soft);padding:2px 7px;border-radius:6px;margin-top:2px;word-break:break-all}
 /* ===== users directory ===== */
 .u-stats{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 4px}
 .u-stat{background:linear-gradient(135deg,rgba(91,70,201,.09),rgba(247,166,0,.09));border:1px solid var(--border);border-radius:14px;padding:12px 18px;min-width:96px;text-align:center}
@@ -2640,12 +2639,19 @@ var IDEAS_FB='https://matix-the-math-club-views-default-rtdb.firebaseio.com';
 var VALID_MEMBERS={ghadi:'cfa55941ac963e735fad8a4784c9bf89dc209af312c3aa8a0becc8e34cfe116c',dahlia:'031b84614eb20fbdd012ad394468a8ca047a8744f5c9e2f0fba25761e55a9b54',yara:'56132c7645a1fc3adcc29b38836fea63d9c5ce1d47c2ca59d9f1b20bd3107264',jad:'dee28f671b47771135eb341504bee1faf47858894761fb267505ff9c8dab3cfd',marwan:'686fe4a0acedb96af229ca61cf05658e3b665aea130f819bb35c2618d00225db',mak:'aaa67bb837dc6326cb583855f8b2495e79e406a82fc0b48fa0637362449f8f85',hicham:'569a6aff836d571f6bffd27e3d38fe14898470e29f04c87cffcc1575e9e7d579'};
 function mxHex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2);}).join('');}
 function mxPassHash(u,p){return crypto.subtle.digest('SHA-256',new TextEncoder().encode('matix:'+u+':'+p)).then(mxHex);}
-/* Checks a password. Old accounts that still hold a plain password are moved to a hash on their next sign-in. */
+/* MAT-18: store apps 1.2.4 and older only read the plain "password" field, so every password write keeps it next to passHash
+   while this is true. Flip it to false (one line) once sign-in moves to Firebase Auth and 1.2.4 is gone. */
+var MX_KEEP_PLAIN_PASSWORD=true;
+/* The fields to write for a new password: passHash always, plus the plain password while MX_KEEP_PLAIN_PASSWORD is true
+   (null removes it on a PATCH and is skipped on a PUT). */
+function mxPassFields(u,p,extra){return mxPassHash(u,p).then(function(h){var o={passHash:h,password:MX_KEEP_PLAIN_PASSWORD?p:null};for(var k in (extra||{}))o[k]=extra[k];return o;});}
+/* Checks a password. An empty password never signs anyone in. Adds a hash for old accounts and keeps the plain password
+   (while MX_KEEP_PLAIN_PASSWORD is true) so older store apps can still sign in. */
 function mxPassCheck(u,pass,m){
-/* Checks a password. Adds a hash for old accounts but keeps the plain password so older store apps can still sign in. */
+  if(!pass)return Promise.resolve(false);
   return mxPassHash(u,pass).then(function(h){
     if(m&&m.passHash)return h===m.passHash;
-    if(m&&m.password){if(m.password!==pass)return false;fbPatch('/members/'+encodeURIComponent(u),{passHash:h});return true;}
+    if(m&&m.password){if(m.password!==pass)return false;fbPatch('/members/'+encodeURIComponent(u),MX_KEEP_PLAIN_PASSWORD?{passHash:h}:{passHash:h,password:null});return true;}
     return !!(VALID_MEMBERS[u]&&VALID_MEMBERS[u]===h);
   });
 }
@@ -2779,7 +2785,7 @@ function doJoin(rawU,pass){
   return fbGet('/members/'+encodeURIComponent(u)).then(function(ex){
     if(ex)return 'taken';
     setUser(u);
-    return (window.mxAuth&&mxAuth.on?mxAuth.link(u,pass):Promise.resolve()).then(function(){return mxPassHash(u,pass);}).then(function(h){return fbPut('/members/'+encodeURIComponent(u),{passHash:h,joinedAt:Date.now(),testUser:true});}).then(function(){
+    return (window.mxAuth&&mxAuth.on?mxAuth.link(u,pass):Promise.resolve()).then(function(){return mxPassFields(u,pass,{joinedAt:Date.now(),testUser:true});}).then(function(rec){return fbPut('/members/'+encodeURIComponent(u),rec);}).then(function(){
       fbPut('/profiles/'+encodeURIComponent(u),{displayName:u,bio:'',updatedAt:Date.now()});
       setUser(u);return 'ok';
     });
@@ -5912,9 +5918,9 @@ function loadUsersData(){
   return Promise.all([fbGet('/members'),fbGet('/roles'),fbGet('/profiles'),fbGet('/hubprojects'),fbGet('/points'),fbGet('/follows'),fbGet('/lessons'),fbGet('/funny_memes'),fbGet('/profile_comments'),fbGet('/ideas',IDEAS_FB)]).then(function(res){
     var members=res[0]||{},roles=res[1]||{},profiles=res[2]||{},games=res[3]||{},points=res[4]||{},follows=res[5]||{},lessons=res[6]||{},memes=res[7]||{},pcomments=res[8]||{},ideas=res[9]||{};
     var map={};
-    Object.keys(BUILTIN_MEMBERS).forEach(function(u){map[u]={password:'',testUser:true,builtin:true};});
-    Object.keys(members).forEach(function(u){var m=members[u]||{};var e=map[u]||{};map[u]={password:m.password!=null?m.password:(e.password||''),testUser:m.testUser!==false,builtin:!!e.builtin,joinedAt:m.joinedAt||null};});
-    function ensureUser(n){n=normUser(n||'');if(!n)return;if(!map[n])map[n]={password:'',testUser:true,builtin:false,joinedAt:null};}
+    Object.keys(BUILTIN_MEMBERS).forEach(function(u){map[u]={testUser:true,builtin:true};});
+    Object.keys(members).forEach(function(u){var m=members[u]||{};var e=map[u]||{};map[u]={testUser:m.testUser!==false,builtin:!!e.builtin,joinedAt:m.joinedAt||null};});
+    function ensureUser(n){n=normUser(n||'');if(!n)return;if(!map[n])map[n]={testUser:true,builtin:false,joinedAt:null};}
     Object.keys(profiles).forEach(ensureUser);
     Object.keys(lessons).forEach(function(k){ensureUser((lessons[k]||{}).createdBy);});
     Object.keys(ideas).forEach(function(k){var d=ideas[k]||{};ensureUser(d.by||d.createdBy);});
@@ -5949,7 +5955,7 @@ function loadUsersData(){
 }
 function renderUsers(c){
   if(usersView.name==='user')return usersDetail(c,usersView.u);
-  c.innerHTML='<div class="wrap"><div class="page-title"><span class="emoji">👥</span>Users</div><div class="page-sub">Browse everyone in the Matix club'+(isOwner()?' — passwords stay hidden until you confirm your owner password.':'.')+'</div><div id="usStats" class="u-stats"></div><div class="u-toolbar"><input id="usSearch" placeholder="🔍 Search users…"><div class="seg" id="usSort"><button data-s="az" class="active">A–Z</button><button data-s="games">Most games</button><button data-s="points">Top points</button></div></div><div id="usBody" class="u-loading">Loading users…</div></div>';
+  c.innerHTML='<div class="wrap"><div class="page-title"><span class="emoji">👥</span>Users</div><div class="page-sub">Browse everyone in the Matix club.</div><div id="usStats" class="u-stats"></div><div class="u-toolbar"><input id="usSearch" placeholder="🔍 Search users…"><div class="seg" id="usSort"><button data-s="az" class="active">A–Z</button><button data-s="games">Most games</button><button data-s="points">Top points</button></div></div><div id="usBody" class="u-loading">Loading users…</div></div>';
   var userTarget=$('usBody');
   loadUsersData().then(function(d){
     if(!userTarget||$('usBody')!==userTarget)return;
@@ -5973,7 +5979,6 @@ function renderUsers(c){
            '<span class="rolechip'+(own?" own":"")+'">'+esc(own?'owner':i.role)+'</span>'+
            (i.bio?'<div class="u-bio">'+esc(i.bio)+'</div>':'')+
            '<div class="u-mini"><span title="Games">🎮 '+i.games.length+'</span><span title="Points">⭐ '+i.points+'</span><span title="Followers">👥 '+i.followers+'</span></div>';
-        if(isOwner()&&window.mxaPwHtml){h+=mxaPwHtml(u,i);}
         if(isOwner()&&u!==ME&&OWNERS.indexOf(u)<0)h+='<button class="u-ban'+(BANS[u]?' on':'')+'" data-ban="'+esc(u)+'">'+(BANS[u]?'✅ Unban':'🚫 Ban')+'</button>';
         h+='<div class="u-view">View profile →</div></div>';
       });
@@ -5999,7 +6004,6 @@ function usersDetail(c,u){
     var h='<div class="u-hero'+(own?' owner':'')+'">'+avatarHtml(u,i,'u-hero-av')+'<div><div class="u-hero-name">@'+esc(u)+'</div><span class="rolechip'+(own?' own':'')+'">'+esc(own?'owner':i.role)+'</span>'+(i.joinedAt?'<div class="u-hero-sub">Joined '+timeAgo(i.joinedAt)+'</div>':'')+'</div></div>';
     if(i.bio)h+='<div class="card" style="margin-top:14px"><b style="font-size:.8rem;color:var(--muted)">ABOUT</b><p style="margin:6px 0 0">'+esc(i.bio)+'</p></div>';
     h+='<div class="u-stats" style="margin-top:14px"><div class="u-stat"><b>'+i.games.length+'</b><span>games</span></div><div class="u-stat"><b>'+(i.lessons||[]).length+'</b><span>lessons</span></div><div class="u-stat"><b>'+(i.ideas||[]).length+'</b><span>ideas</span></div><div class="u-stat"><b>'+i.points+'</b><span>points</span></div><div class="u-stat"><b>'+i.followers+'</b><span>followers</span></div><div class="u-stat"><b>'+i.following+'</b><span>following</span></div></div>';
-    if(isOwner()&&window.mxaPwHtml){h+=mxaPwHtml(u,i,true);}
     h+='<h3 style="margin:22px 0 10px;font-weight:800">🎮 Games by @'+esc(u)+'</h3>';
     if(!i.games.length)h+='<div class="empty" style="padding:26px">No games yet.</div>';
     else{h+='<div class="u-games">';i.games.forEach(function(g){h+='<div class="u-game" data-g="'+esc(g.id)+'"><span>🎮</span><div style="flex:1;min-width:0"><div class="u-game-n">'+esc(g.name)+'</div><div class="sub">❤ '+g.loves+(g.published?'':' · draft')+'</div></div><span class="u-view">Open →</span></div>';});h+='</div>';}

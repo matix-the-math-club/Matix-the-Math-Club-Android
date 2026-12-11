@@ -61,5 +61,3 @@ body.dark .mxa-chip.no{color:#ff8a8a}
 .mxa-me .pf-prev{margin:12px 0 4px}
 
 /* masked passwords on Users page */
-.mxa-pw{cursor:pointer;user-select:none}
-.mxa-pw em{font-style:normal;font-weight:700;margin-left:6px;padding:1px 8px;border-radius:999px;border:1px solid currentColor;font-size:.75em;opacity:.8}

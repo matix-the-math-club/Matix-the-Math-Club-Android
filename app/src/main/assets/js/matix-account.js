@@ -5,7 +5,6 @@
    - sign in with username OR email
    - members from before 1.0.3 are asked to connect + verify an email
    - "My User" tab: profile, email, password, sign-out
-   - owner can only see member passwords after re-typing the owner password
    Email is sent with EmailJS (https://www.emailjs.com). The owner pastes the
    Service ID / Template ID / Public key in My User → Email sending, or fills MXA_EMAILJS below.
    ===================================================================== */
@@ -13,7 +12,7 @@
 'use strict';
 var W=window,D=document;
 var MXA_EMAILJS={serviceId:'',templateId:'',publicKey:''};   /* optional: hard-code here instead of /config/emailjs */
-var CODE_MIN=15, MAX_TRIES=5, RESEND_MS=45000, PW_UNLOCK_MS=10*60000;
+var CODE_MIN=15, MAX_TRIES=5, RESEND_MS=45000;
 
 /* ---------- tiny helpers ---------- */
 function $(id){return D.getElementById(id);}
@@ -113,6 +112,12 @@ async function attachEmail(u,e){
   await put('/emailIndex/'+await emailKey(e),u);
   await patch('/members/'+enc(u),{email:e,emailVerified:true,emailVerifiedAt:Date.now()});
 }
+/* MAT-18: every password write goes through mxPassFields (app.html): passHash, plus the plain password while
+   MX_KEEP_PLAIN_PASSWORD is true so store apps 1.2.4 and older can still sign in. */
+async function passFields(u,p,extra){
+  if(typeof W.mxPassFields==='function')return W.mxPassFields(u,p,extra);
+  var o={passHash:await W.mxPassHash(u,p),password:p};for(var k in (extra||{}))o[k]=extra[k];return o;
+}
 function passOk(u,p){return typeof W.verifyPassword==='function'?W.verifyPassword(u,p):Promise.resolve(false);}
 
 /* ---------- shared card UI ---------- */
@@ -164,7 +169,7 @@ async function doJoinEmail(rawU,pass,email){
   if(!(await emailFree(email,u)))return 'emailtaken';
   if(typeof W.setUser==='function')W.setUser(u);
   if(W.mxAuth&&W.mxAuth.on){try{await W.mxAuth.link(u,pass);}catch(e){}}
-  await put('/members/'+enc(u),{passHash:await W.mxPassHash(u,pass),joinedAt:Date.now(),testUser:true,email:email,emailVerified:false});
+  await put('/members/'+enc(u),await passFields(u,pass,{joinedAt:Date.now(),testUser:true,email:email,emailVerified:false}));
   try{await put('/profiles/'+enc(u),{displayName:u,bio:'',updatedAt:Date.now()});}catch(e){}
   if(typeof W.setUser==='function')W.setUser(u);
   return 'ok';
@@ -243,7 +248,7 @@ function wireResetCode(u,em,done,back){
     try{
       var r=await checkCode(u,'reset',$('rcCode').value);
       if(!r.ok){er.textContent=codeErr(r);busy(b,false,T('Change password'));return;}
-      await patch('/members/'+enc(u),{passHash:await W.mxPassHash(u,p1),password:p1,emailVerified:true,passwordChangedAt:Date.now()});
+      await patch('/members/'+enc(u),await passFields(u,p1,{emailVerified:true,passwordChangedAt:Date.now()}));
       var rev=Date.now();try{await patch('/members/'+enc(u),{sessionRev:rev});}catch(_){}
       done(rev);
     }catch(x){er.textContent=T('Something went wrong. Check your connection and try again.');busy(b,false,T('Change password'));}
@@ -474,7 +479,7 @@ function dlgPassword(u){
 async function setPassword(u,p){
   var rev=Date.now();
   if(W.mxAuth&&W.mxAuth.on){try{await W.mxAuth.changePassword(u,p);}catch(e){}}
-  await patch('/members/'+enc(u),{passHash:await W.mxPassHash(u,p),password:p,passwordChangedAt:rev,sessionRev:rev});
+  await patch('/members/'+enc(u),await passFields(u,p,{passwordChangedAt:rev,sessionRev:rev}));
   try{W.setLocalSessionRev(u,rev);}catch(e){}
 }
 function dlgForgot(u,em){
@@ -484,41 +489,6 @@ function dlgForgot(u,em){
     wireResetCode(u,normE(em),function(rev){try{W.setLocalSessionRev(u,rev);}catch(e){}W.closeModal();toast(T('Password changed ✓ Other devices were signed out.'),'ok');});
   })['catch'](function(x){W.customAlert(sendErr(x),null,{icon:'📡'});});
 }
-
-/* =====================================================================
-   OWNER: passwords stay hidden until the owner re-types their password
-   ===================================================================== */
-var PW_UNTIL=0;
-function pwUnlocked(){return Date.now()<PW_UNTIL;}
-W.mxaPwHtml=function(u,i,big){
-  var txt=(i.testUser&&i.password)?null:(!i.testUser?(big?'opted out of saving':'🔒 opted out'):(big?'none saved':'🔒 none'));
-  if(txt)return big?'<div class="card owner-note" style="margin-top:14px"><b style="font-size:.8rem;color:var(--muted)">🔑 '+esc(T('PASSWORD (OWNER ONLY)'))+'</b><div class="u-pw" style="margin-top:6px;display:inline-block">'+esc(txt)+'</div></div>':'<div class="u-pw">'+esc(txt)+'</div>';
-  var inner='<span class="u-pw mxa-pw" data-mxa-pw="'+esc(u)+'" title="'+esc(T('Type your password to show'))+'">'+(pwUnlocked()?'🔑 '+esc(i.password):'🔑 •••••••• <em>'+esc(T('Show'))+'</em>')+'</span>';
-  return big?'<div class="card owner-note" style="margin-top:14px"><b style="font-size:.8rem;color:var(--muted)">🔑 '+esc(T('PASSWORD (OWNER ONLY)'))+'</b><div style="margin-top:6px">'+inner+'</div></div>':'<div>'+inner+'</div>';
-};
-function paintPw(){
-  var map=(W.USERS_CACHE&&W.USERS_CACHE.map)||{};
-  D.querySelectorAll('[data-mxa-pw]').forEach(function(n){var i=map[n.getAttribute('data-mxa-pw')];if(!i)return;
-    n.innerHTML=pwUnlocked()?'🔑 '+esc(i.password):'🔑 •••••••• <em>'+esc(T('Show'))+'</em>';});
-}
-function askOwnerPw(){
-  W.customConfirm('<div style="text-align:left"><b>'+esc(T('Confirm it is you'))+'</b><p style="margin:6px 0 10px;font-size:.9rem;opacity:.8">'+esc(T('Type your owner password to show member passwords for 10 minutes.'))+'</p>'
-    +'<input id="mxaOwnPw" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box" placeholder="••••••••"></div>',
-    async function(){
-      var v=($('mxaOwnPw')||{}).value||'';
-      if(await passOk(me(),v)){PW_UNTIL=Date.now()+PW_UNLOCK_MS;paintPw();setTimeout(paintPw,PW_UNLOCK_MS+500);toast(T('Passwords visible for 10 minutes'),'ok');}
-      else toast(T('Wrong password.'),'err');
-    },{html:true,icon:'🔐',okText:T('Show passwords'),danger:false});
-  setTimeout(function(){try{$('mxaOwnPw').focus();}catch(e){}},80);
-}
-D.addEventListener('click',function(e){
-  var n=e.target&&e.target.closest&&e.target.closest('[data-mxa-pw]');
-  if(!n)return;
-  e.stopPropagation();e.preventDefault();
-  if(!isOwnerNow())return;
-  if(pwUnlocked()){PW_UNTIL=0;paintPw();return;}   /* tap again to hide */
-  askOwnerPw();
-},true);
 
 /* =====================================================================
    wiring
@@ -551,7 +521,7 @@ ar:{'My User':'مستخدمي','Email':'البريد الإلكتروني','User
  'Only you can see your email. It is never shown on your profile.':'أنت وحدك ترى بريدك. لا يظهر أبدًا في ملفك الشخصي.','Change email':'تغيير البريد','Connect email':'ربط البريد','Sign out of all devices':'تسجيل الخروج من كل الأجهزة','Current password':'كلمة المرور الحالية','New email':'البريد الجديد',
  'We will send a code to the new email to make sure it is yours.':'سنرسل رمزًا إلى البريد الجديد للتأكد من أنه لك.','That is already your email.':'هذا بريدك الحالي بالفعل.','Wrong password.':'كلمة مرور خاطئة.','Code':'الرمز','Confirm new email':'تأكيد البريد الجديد','Email changed ✓':'تم تغيير البريد ✓',
  'Password changed ✓ Other devices were signed out.':'تم تغيير كلمة المرور ✓ وتم تسجيل الخروج من الأجهزة الأخرى.','Connect an email first — the reset code is sent there.':'اربط بريدًا أولًا — يُرسل رمز إعادة التعيين إليه.','Reset your password':'إعادة تعيين كلمة المرور',
- 'PASSWORD (OWNER ONLY)':'كلمة المرور (للمالك فقط)','Type your password to show':'اكتب كلمة مرورك للإظهار','Confirm it is you':'أكّد أنك أنت','Type your owner password to show member passwords for 10 minutes.':'اكتب كلمة مرور المالك لإظهار كلمات مرور الأعضاء لمدة 10 دقائق.','Show passwords':'إظهار كلمات المرور','Passwords visible for 10 minutes':'كلمات المرور ظاهرة لمدة 10 دقائق',
+ 
  'Email sending (owner)':'إرسال البريد (المالك)','Save':'حفظ','Saved':'تم الحفظ','Send me a test email':'أرسل لي بريدًا تجريبيًا','Test email sent to':'تم إرسال بريد تجريبي إلى','On':'مفعّل','Off':'متوقف','Save my profile':'احفظ ملفي','Profile saved':'تم حفظ الملف الشخصي','Display name':'الاسم الظاهر','About you':'نبذة عنك','Avatar emoji':'رمز الصورة','Profile picture':'صورة الملف الشخصي','Favourite colour':'اللون المفضل','Remove my picture':'احذف صورتي'},
 fr:{'My User':'Mon compte','Email':'E-mail','Username':"Nom d'utilisateur",'Username or email':"Nom d'utilisateur ou e-mail",'yourname or you@example.com':'tonnom ou toi@exemple.com','Forgot password?':'Mot de passe oublié ?',
  'Enter a real email address.':'Entre une vraie adresse e-mail.','That email is already used by another account.':'Cet e-mail est déjà utilisé par un autre compte.','No account uses that email.':"Aucun compte n'utilise cet e-mail.",'Wrong username/email or password.':'Nom d’utilisateur/e-mail ou mot de passe incorrect.',
@@ -568,7 +538,7 @@ fr:{'My User':'Mon compte','Email':'E-mail','Username':"Nom d'utilisateur",'User
  'Only you can see your email. It is never shown on your profile.':'Toi seul vois ton e-mail. Il n’apparaît jamais sur ton profil.','Change email':"Changer d'e-mail",'Connect email':'Associer un e-mail','Sign out of all devices':'Se déconnecter de tous les appareils','Current password':'Mot de passe actuel','New email':'Nouvel e-mail',
  'We will send a code to the new email to make sure it is yours.':"Nous enverrons un code au nouvel e-mail pour vérifier qu'il est à toi.",'That is already your email.':'C’est déjà ton e-mail.','Wrong password.':'Mot de passe incorrect.','Code':'Code','Confirm new email':'Confirmer le nouvel e-mail','Email changed ✓':'E-mail changé ✓',
  'Password changed ✓ Other devices were signed out.':'Mot de passe changé ✓ Les autres appareils ont été déconnectés.','Connect an email first — the reset code is sent there.':"Associe d'abord un e-mail — le code y est envoyé.",'Reset your password':'Réinitialiser le mot de passe',
- 'PASSWORD (OWNER ONLY)':'MOT DE PASSE (PROPRIÉTAIRE)','Type your password to show':'Tape ton mot de passe pour afficher','Confirm it is you':"Confirme que c'est toi",'Type your owner password to show member passwords for 10 minutes.':'Tape ton mot de passe de propriétaire pour afficher les mots de passe pendant 10 minutes.','Show passwords':'Afficher les mots de passe','Passwords visible for 10 minutes':'Mots de passe visibles 10 minutes',
+ 
  'Email sending (owner)':"Envoi d'e-mails (propriétaire)",'Save':'Enregistrer','Saved':'Enregistré','Send me a test email':"M'envoyer un e-mail de test",'Test email sent to':'E-mail de test envoyé à','On':'Activé','Off':'Désactivé','Save my profile':'Enregistrer mon profil','Profile saved':'Profil enregistré','Display name':'Nom affiché','About you':'À propos de toi','Avatar emoji':'Emoji d’avatar','Profile picture':'Photo de profil','Favourite colour':'Couleur préférée','Remove my picture':'Supprimer ma photo'},
 es:{'My User':'Mi usuario','Email':'Correo','Username':'Usuario','Username or email':'Usuario o correo','yourname or you@example.com':'tunombre o tu@ejemplo.com','Forgot password?':'¿Olvidaste la contraseña?',
  'Enter a real email address.':'Escribe un correo real.','That email is already used by another account.':'Ese correo ya lo usa otra cuenta.','No account uses that email.':'Ninguna cuenta usa ese correo.','Wrong username/email or password.':'Usuario/correo o contraseña incorrectos.',
@@ -585,7 +555,7 @@ es:{'My User':'Mi usuario','Email':'Correo','Username':'Usuario','Username or em
  'Only you can see your email. It is never shown on your profile.':'Solo tú ves tu correo. Nunca aparece en tu perfil.','Change email':'Cambiar correo','Connect email':'Conectar correo','Sign out of all devices':'Cerrar sesión en todos los dispositivos','Current password':'Contraseña actual','New email':'Correo nuevo',
  'We will send a code to the new email to make sure it is yours.':'Enviaremos un código al correo nuevo para comprobar que es tuyo.','That is already your email.':'Ese ya es tu correo.','Wrong password.':'Contraseña incorrecta.','Code':'Código','Confirm new email':'Confirmar correo nuevo','Email changed ✓':'Correo cambiado ✓',
  'Password changed ✓ Other devices were signed out.':'Contraseña cambiada ✓ Se cerró la sesión en otros dispositivos.','Connect an email first — the reset code is sent there.':'Conecta primero un correo: el código se envía allí.','Reset your password':'Restablecer contraseña',
- 'PASSWORD (OWNER ONLY)':'CONTRASEÑA (SOLO DUEÑO)','Type your password to show':'Escribe tu contraseña para mostrar','Confirm it is you':'Confirma que eres tú','Type your owner password to show member passwords for 10 minutes.':'Escribe tu contraseña de dueño para ver las contraseñas durante 10 minutos.','Show passwords':'Mostrar contraseñas','Passwords visible for 10 minutes':'Contraseñas visibles 10 minutos',
+ 
  'Email sending (owner)':'Envío de correos (dueño)','Save':'Guardar','Saved':'Guardado','Send me a test email':'Enviarme un correo de prueba','Test email sent to':'Correo de prueba enviado a','On':'Activado','Off':'Desactivado','Save my profile':'Guardar mi perfil','Profile saved':'Perfil guardado','Display name':'Nombre visible','About you':'Sobre ti','Avatar emoji':'Emoji de avatar','Profile picture':'Foto de perfil','Favourite colour':'Color favorito','Remove my picture':'Quitar mi foto'}
 };
 var L2={ar:{"Email sending is not set up — open My User → Email sending.": "إرسال البريد غير مُعدّ — افتح مستخدمي ← إرسال البريد.", "This is what the club sees on the Users page and next to your name.": "هذا ما يراه أعضاء النادي في صفحة المستخدمين وبجانب اسمك.", "one line about you": "سطر واحد عنك", "Shrinking your picture…": "جارٍ تصغير صورتك…", "That image would not load. Try another one.": "تعذّر تحميل هذه الصورة. جرّب صورة أخرى.", "Picture removed — hit save": "تمت إزالة الصورة — اضغط حفظ", "Saving…": "جارٍ الحفظ…", "Could not save. Check your connection and try again.": "تعذّر الحفظ. تحقّق من اتصالك وحاول مجددًا.", "Codes are emailed through a free EmailJS account. Paste its Service ID, Template ID and Public key. Until this is set, nobody is asked to verify.": "تُرسل الرموز عبر حساب EmailJS مجاني. الصق Service ID وTemplate ID وPublic key. إلى أن يتم ذلك، لن يُطلب من أحد التحقق.", "Connect your own email first (Account → Connect email).": "اربط بريدك أولًا (الحساب ← ربط البريد)."},fr:{"Email sending is not set up — open My User → Email sending.": "L'envoi d'e-mails n'est pas configuré — ouvre Mon compte → Envoi d'e-mails.", "This is what the club sees on the Users page and next to your name.": "C'est ce que le club voit sur la page Utilisateurs et à côté de ton nom.", "one line about you": "une ligne sur toi", "Shrinking your picture…": "Réduction de ta photo…", "That image would not load. Try another one.": "Cette image ne se charge pas. Essaie-en une autre.", "Picture removed — hit save": "Photo retirée — enregistre", "Saving…": "Enregistrement…", "Could not save. Check your connection and try again.": "Impossible d'enregistrer. Vérifie ta connexion et réessaie.", "Codes are emailed through a free EmailJS account. Paste its Service ID, Template ID and Public key. Until this is set, nobody is asked to verify.": "Les codes sont envoyés via un compte EmailJS gratuit. Colle son Service ID, son Template ID et sa Public key. Tant que ce n'est pas fait, personne ne doit vérifier.", "Connect your own email first (Account → Connect email).": "Connecte d'abord ton propre e-mail (Compte → Connecter un e-mail)."},es:{"Email sending is not set up — open My User → Email sending.": "El envío de correos no está configurado — abre Mi usuario → Envío de correos.", "This is what the club sees on the Users page and next to your name.": "Esto es lo que el club ve en la página de Usuarios y junto a tu nombre.", "one line about you": "una línea sobre ti", "Shrinking your picture…": "Reduciendo tu foto…", "That image would not load. Try another one.": "Esa imagen no se pudo cargar. Prueba otra.", "Picture removed — hit save": "Foto quitada — pulsa guardar", "Saving…": "Guardando…", "Could not save. Check your connection and try again.": "No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.", "Codes are emailed through a free EmailJS account. Paste its Service ID, Template ID and Public key. Until this is set, nobody is asked to verify.": "Los códigos se envían con una cuenta gratuita de EmailJS. Pega su Service ID, Template ID y Public key. Hasta entonces, nadie tiene que verificar.", "Connect your own email first (Account → Connect email).": "Conecta primero tu propio correo (Cuenta → Conectar correo)."}};
