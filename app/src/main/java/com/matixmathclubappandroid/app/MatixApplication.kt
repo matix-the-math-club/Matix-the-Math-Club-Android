@@ -37,14 +37,6 @@ class MatixApplication : Application() {
                 o.beforeSend = io.sentry.SentryOptions.BeforeSendCallback { event, _ -> scrubEvent(event) }
                 o.beforeBreadcrumb = io.sentry.SentryOptions.BeforeBreadcrumbCallback { crumb, _ -> scrubCrumb(crumb) }
             }
-            // TEMPORARY (MAT-24 check): a debug build sends one test event, once per install. Remove after the check.
-            if (BuildConfig.DEBUG) {
-                val prefs = getSharedPreferences("mx_sentry_test", MODE_PRIVATE)
-                if (!prefs.getBoolean("sent", false)) {
-                    io.sentry.Sentry.captureMessage("matix android test")
-                    prefs.edit().putBoolean("sent", true).apply()
-                }
-            }
         } catch (_: Throwable) {
             // Error reporting must never stop the app from starting.
         }
