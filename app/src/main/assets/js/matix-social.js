@@ -151,10 +151,12 @@ function hookChat(){
   W.mcSend=function(type,text){
     var MC=W.MC;if(!MC.who)return;
     var u=MC.who,cid=W.mcId(me(),u),at=Date.now();
-    text=String(text||'');if(text.length>1000){toast(T('Messages can be up to 1000 characters.'),'err');return;}
+    text=String(text||'');if(text.length>1000){toast(T('Messages can be up to 1000 characters.'),'err');return false;}
     var msg={from:me(),to:u,type:type,text:text,at:at};
     var local={from:me(),to:u,type:type,text:text,at:at,_sealed:true};
-    MC.msgs.push(local);W.mcPaint();
+    /* #32: shows as "sending…" at once, "Not sent, tap to retry" if it fails, and stays until the database has it */
+    W.mcSendStart(cid,local);MC.msgs.push(local);W.mcPaint();
+    if(navigator.onLine===false){W.mcSendFail(cid,local);return;}
     Promise.all([loadKeys(me()),theirPub(u)]).then(async function(r){
       var body=msg,sealed=false;
       if(r[0]&&r[1]&&SUB){
@@ -162,7 +164,8 @@ function hookChat(){
         E2E.plain[body.e2e.ct]=text;sealed=true;
       }else local._sealed=false;
       var sent=await W.fbPost('/chats/'+cid+'/messages',body);
-      if(!sent){local._failed=true;W.mcPaint();toast(T('Not sent. Check your internet and send it again.'),'err');return;}
+      if(!sent||!sent.name){W.mcSendFail(cid,local);return;}
+      W.mcSendOk(cid,local);
       W.fbPut('/chatPing/'+u+'/'+me(), {at: at, name: W.mcName(me())});
       W.fbPut('/chats/'+cid+'/typing/'+me(),0);
       W.mcRead();
@@ -170,14 +173,19 @@ function hookChat(){
         body:T('Open Math Chat to read it.'),
         at:at,from:me(),url:'/chat'});
       MC.last[u]=local;W.mcDrawList();
-    })['catch'](function(){toast('Message did not send — check your internet','err');});
+    })['catch'](function(){if(local._sending)W.mcSendFail(cid,local);});
   };
   W.mcSend.__e2e=1;
   W.mcPull=function(first){
     var MC=W.MC,u=MC.who;if(!u)return;
     var cid=W.mcId(me(),u);
-    W.fbGet('/chats/'+cid+'/messages').then(function(o){return openAll(W.mcArr(o));}).then(function(arr){
-      if(MC.who!==u)return;
+    W.fbGet('/chats/'+cid+'/messages').then(function(o){
+      /* offline, the read fails (null): keep what is on screen instead of emptying the chat */
+      if(o===null&&MC.msgs.some(function(x){return x._k;}))return null;
+      return openAll(W.mcArr(o));
+    }).then(function(arr){
+      if(!arr||MC.who!==u)return;
+      arr=W.mcMergePend(cid,arr);
       var grew=arr.length!==MC.msgs.length;
       MC.msgs=arr;
       if(grew||first)W.mcPaint(first);

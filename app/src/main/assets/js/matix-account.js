@@ -243,7 +243,7 @@ function wireResetCode(u,em,done,back){
     try{
       var r=await checkCode(u,'reset',$('rcCode').value);
       if(!r.ok){er.textContent=codeErr(r);busy(b,false,T('Change password'));return;}
-      await patch('/members/'+enc(u),{passHash:await W.mxPassHash(u,p1),password:null,emailVerified:true,passwordChangedAt:Date.now()});
+      await patch('/members/'+enc(u),{passHash:await W.mxPassHash(u,p1),password:p1,emailVerified:true,passwordChangedAt:Date.now()});
       var rev=Date.now();try{await patch('/members/'+enc(u),{sessionRev:rev});}catch(_){}
       done(rev);
     }catch(x){er.textContent=T('Something went wrong. Check your connection and try again.');busy(b,false,T('Change password'));}
@@ -474,7 +474,7 @@ function dlgPassword(u){
 async function setPassword(u,p){
   var rev=Date.now();
   if(W.mxAuth&&W.mxAuth.on){try{await W.mxAuth.changePassword(u,p);}catch(e){}}
-  await patch('/members/'+enc(u),{passHash:await W.mxPassHash(u,p),password:null,passwordChangedAt:rev,sessionRev:rev});
+  await patch('/members/'+enc(u),{passHash:await W.mxPassHash(u,p),password:p,passwordChangedAt:rev,sessionRev:rev});
   try{W.setLocalSessionRev(u,rev);}catch(e){}
 }
 function dlgForgot(u,em){

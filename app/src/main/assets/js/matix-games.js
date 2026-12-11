@@ -1902,7 +1902,7 @@ var TQUEST={id:'t_quest',icon:'🧭',name:'Topic Quest',thumb:'star.png',bg:'bg_
   down:function(g,x,y){var s=g.state;if(g.over)return;if(s.show){s.show=null;this.next(g);return;}var b=hitBtn(g,x,y);if(b)this.pick(g,String(b.v));},
   key:function(g,k){var s=g.state;if(s.show&&(k==='Enter'||k===' ')){s.show=null;this.next(g);return;}var b=keyBtn(g,k);if(b)this.pick(g,String(b.v));},
   finish:function(g){var s=g.state,hw=s.hw;g.over=true;g.paused=true;var u=who();
-    if(u)fbJ('/homework_done/'+encodeURIComponent(hw.cls)+'/'+encodeURIComponent(hw.hid)+'/'+encodeURIComponent(u),'PUT',{right:s.right,n:hw.n,at:Date.now()})['catch'](function(){});
+    if(u)fbJ('/homework_done/'+encodeURIComponent(hw.cls)+'/'+encodeURIComponent(hw.hid)+'/'+encodeURIComponent(u),'PUT',{right:s.right,n:hw.n,at:Date.now()}).then(function(){var b=D.getElementById('mxhw');if(b&&b.parentNode)fillHomework(b.parentNode);})['catch'](function(){});
     var end=$('mxgEnd');end.hidden=false;var stars=s.right===hw.n?3:s.right>=hw.n/2?2:1;
     end.innerHTML='<div class="mxg-card"><div class="mxg-big">'+'⭐'.repeat(stars)+'</div><h2>'+E(T('Homework done!'))+'</h2><p class="mxg-final">'+s.right+' / '+hw.n+'</p><p>'+E(T('Your teacher can see your score.'))+'</p>'
       +'<div class="mxg-btns"><button type="button" class="mxm-btn pri" id="mxgQuit">'+E(T('Back to my class'))+'</button></div></div>';
