@@ -49,7 +49,7 @@
         {logo:1,h:'Welcome to Matix',p:'Sign in and math! A free math club where you learn, play and chat about math, from Grade 1 to college.'},
         {e:'🦉',h:'Math Learn',p:'Find your level, then follow your own course: a short video, exercises, and a game in every chapter.'},
         {e:'🎮',h:'Math games',p:'Jump over lava, fly rockets and race the clock. Every game is powered by math answers.'},
-        {e:'💬',h:'Chat and friends',p:'Add friends and talk math in Math Chat. Messages are end-to-end encrypted, so only you and your friend can read them.'},
+        {e:'💬',h:'Chat and friends',p:'Add friends and talk math in Math Chat. When you and your friend both have the latest Matix app, messages are end-to-end encrypted, so only the two of you can read them.'},
         {e:'🆘',h:'Need help?',p:'Stuck in a lesson? A help button gives you the steps in words.'},
         {e:'🧑‍🎨',h:'Your 3D avatar',p:'Build your own avatar, and win new hair, hats and outfits from chests as you learn.'}
     ];
@@ -81,7 +81,7 @@
     var STEPS=[
         {kind:'home',e:'🏠',h:'Home',p:'Your starting point: continue your course, jump into games and videos, and see the tip of the day.'},
         {kind:'learn',e:'🦉',h:'Math Learn',p:'Your course lives here. Start with "Find your level", then go unit by unit. Chapter tests open chests.'},
-        {kind:'chat',e:'🧮',h:'Math Chat',p:'Private, encrypted chats with your friends.'},
+        {kind:'chat',e:'🧮',h:'Math Chat',p:'Private chats with your friends.'},
         {kind:'messages',e:'🔔',h:'Inbox',p:'Friend requests, club news and messages show up here.'},
         {kind:'myuser',e:'👤',h:'My User',p:'Your profile and your 3D avatar. Tap Customize to change your look.'}
     ];

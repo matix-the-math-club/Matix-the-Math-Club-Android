@@ -9,7 +9,8 @@
         ECDH(my private, their public) -> HKDF-SHA-256. Firebase only ever
         stores {iv, ct} + the two public keys used, never the text.
       - if the other person has not opened 1.0.7 yet (no public key) the
-        message falls back to the old scrambler and the chat says so.
+        message falls back to the old scrambler (matix-crypt.js, which is
+        NOT encryption: anyone with the code can undo it) and the chat says so.
    2. Friends: requests, accept / decline, remove, friends list, "Friends"
       tab, and an add-friend button in Math Chat.
       /friends/<u>/<v> = {at}   (both sides, once accepted)
