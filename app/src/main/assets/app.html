@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Matix — Workspace</title>
+<!-- MAT-24: Sentry error reporting, started first so it sees early errors. SDK 11.26.0 bundled locally (works offline). -->
+<script src="js/vendor/sentry.tracing.min.js"></script>
+<script src="js/matix-sentry.js"></script>
 <style>
   :root{
     --bg:#ffffff;--card:#ffffff;--sidebar:#f7f7f5;--sidebar2:#efeeec;--text:#2c2c2b;--muted:#7d7a75;

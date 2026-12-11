@@ -68,4 +68,6 @@ dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
     // Math Chat notifications when the app is closed (checks about every 15 minutes)
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+    // MAT-24: Sentry error reporting (crashes and ANRs). No NDK package: the app ships no native code of its own.
+    implementation("io.sentry:sentry-android-core:8.68.0")
 }
