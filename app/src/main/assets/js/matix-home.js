@@ -48,6 +48,7 @@ function render(c){
         +'<div class="mh-stats"><span>⭐ <b>'+(S.xp||0)+'</b> '+E(T('points'))+'</span><span>🔥 <b>'+((S.streak&&S.streak.n)||0)+'</b> '+E(T('day streak'))+'</span></div>'
         :'<p>'+E(T('A few quick questions, then your own course with a game for every chapter.'))+'</p>')
       +'<button type="button" class="mh-go" id="mhGo">'+(placed?'🦉 '+E(T('Continue my course')):'🧭 '+E(T('Find my level')))+' →</button></section>'
+    +'<button type="button" class="mh-ad" id="mhAd"><img alt="" src="vids/matix-ad/matix-ad.jpg"><span class="mh-adp">▶</span><span class="mh-adt"><b>'+E(T('Matix in 45 seconds'))+'</b><small>'+E(T('Take the tour, sound on'))+'</small></span></button>'
     +'<div id="mxhw" class="mxc-hw"></div>'
     +'<div class="mh-quick">'+[['learn','🦉','Math Learn','#f97316'],['chat','🧮','Math Chat','#0ea5e9'],['friends','🤝','Friends','#22c55e'],['points','⭐','Points','#f59e0b']].map(function(q){
         return '<button type="button" class="mh-q" data-k="'+q[0]+'" style="--qc:'+q[3]+'"><span>'+q[1]+'</span><b>'+E(T(q[2]))+'</b></button>';}).join('')+'</div>'
@@ -65,6 +66,7 @@ function render(c){
   c.querySelectorAll('[data-vid]').forEach(function(b){b.onclick=function(){try{W.mxCourse.open(b.dataset.vid);}catch(e){}};});
   c.querySelectorAll('[data-unit]').forEach(function(b){b.onclick=function(){W.openTab({kind:'learn'});};});
   D.getElementById('mhGo').onclick=function(){W.openTab({kind:'learn'});};
+  D.getElementById('mhAd').onclick=openAd;
   c.querySelectorAll('[data-findlevel]').forEach(function(b){b.onclick=function(){W.openTab({kind:'learn'});};});
   /* #26: 📝 homework from the teacher (students a teacher made); stays hidden for everyone else */
   try{if(W.mxArcade&&W.mxArcade.homework)W.mxArcade.homework(c);}catch(e){}
@@ -74,6 +76,25 @@ function render(c){
   c.querySelectorAll('.mh-tile').forEach(function(b){b.onclick=function(){W.openTab({kind:b.dataset.k});};});
 }
 W.renderHome=render;
+
+/* the 45-second Matix ad: tall on phones, wide on tablets, unfolded foldables and Mac (like the lessons) */
+function openAd(){
+  if(D.getElementById('mhAdPl'))return;
+  var tall=W.innerHeight>W.innerWidth*1.25,ov=D.createElement('div');ov.id='mhAdPl';ov.className='mh-adpl';
+  ov.innerHTML='<button type="button" class="mh-adx" aria-label="'+E(T('Close'))+'">✕</button><video controls autoplay playsinline poster="vids/matix-ad/matix-ad.jpg" src="vids/matix-ad/matix-ad'+(tall?'-tall':'')+'.mp4"></video>';
+  D.body.appendChild(ov);
+  var v=ov.querySelector('video'),pushed=false;
+  v.addEventListener('error',function(){if(/-tall\.mp4$/.test(v.getAttribute('src')||'')){v.src='vids/matix-ad/matix-ad.mp4';v.play().catch(function(){});}});
+  function close(fromBack){try{v.pause();}catch(e){}ov.remove();W.removeEventListener('popstate',onPop);D.removeEventListener('keydown',onKey);if(!fromBack&&pushed){try{history.back();}catch(e){}}}
+  function onPop(){pushed=false;close(true);}
+  function onKey(e){if(e.key==='Escape')close(false);}
+  try{history.pushState({mxad:1},'');pushed=true;}catch(e){}
+  W.addEventListener('popstate',onPop);D.addEventListener('keydown',onKey);
+  ov.querySelector('.mh-adx').onclick=function(){close(false);};
+  v.addEventListener('ended',function(){close(false);});
+  var p=v.play();if(p&&p.catch)p.catch(function(){});
+}
+W.mxOpenAd=openAd;
 
 /* ---------- 🎮 3D avatar builder (My User); Math Learn chests unlock new parts ---------- */
 function A3(){return W.mxAvatar3D;}
@@ -156,7 +177,14 @@ css.textContent='.mh{max-width:760px;margin:0 auto;padding:16px 16px 120px}'
  +'.mh-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:18px}'
  +'.mh-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;border-radius:22px;border:1px solid var(--border,rgba(0,0,0,.08));background:var(--card,#fff);color:var(--text,inherit);font:inherit;text-align:left;cursor:pointer;transition:transform .18s cubic-bezier(.3,1.4,.5,1),box-shadow .2s}'
  +'.mh-tile:hover{transform:translateY(-3px);box-shadow:0 12px 24px -14px rgba(0,0,0,.35)}.mh-tile:active{transform:scale(.97)}'
- +'.mh-ic{font-size:2rem}.mh-tile small{opacity:.65}.mh-foot{text-align:center;opacity:.6;margin-top:22px}';
+ +'.mh-ic{font-size:2rem}.mh-tile small{opacity:.65}.mh-foot{text-align:center;opacity:.6;margin-top:22px}'
+ +'.mh-ad{position:relative;display:flex;align-items:center;gap:14px;width:100%;margin:16px 0 0;padding:10px;border:0;border-radius:24px;background:#14151a;color:#fff;font:inherit;text-align:left;cursor:pointer;transition:transform .18s cubic-bezier(.3,1.4,.5,1)}'
+ +'.mh-ad:active{transform:scale(.97)}.mh-ad img{width:132px;aspect-ratio:16/9;object-fit:cover;border-radius:16px;flex:none}'
+ +'.mh-adp{position:absolute;left:52px;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;background:#ff4fa3;display:flex;align-items:center;justify-content:center;font-size:1.1rem;box-shadow:0 4px 14px rgba(0,0,0,.4)}'
+ +'.mh-adt{display:flex;flex-direction:column;gap:2px}.mh-adt b{font-size:1.15rem}.mh-adt small{opacity:.7}'
+ +'.mh-adpl{position:fixed;inset:0;z-index:100010;background:#000;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}'
+ +'.mh-adpl video{width:100%;height:100%;object-fit:contain;background:#000}'
+ +'.mh-adx{position:absolute;z-index:1;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));width:48px;height:48px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:1.3rem;cursor:pointer}';
 css.textContent+='.mh-avcard{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 16px;padding:16px;border-radius:24px;background:linear-gradient(135deg,rgba(139,92,246,.18),rgba(236,72,153,.14))}.mh-avcard img{width:96px;height:96px}.mh-avcard h3{margin:0}.mh-avcard p{margin:4px 0 0;opacity:.75}.mh-avcard .mh-go{width:auto;margin-left:auto;padding:0 24px;min-height:52px;background:linear-gradient(135deg,#f97316,#ec4899);color:#fff}'
  +'.mh-custom{position:fixed;inset:0;z-index:100006;overflow:auto;background:var(--bg,#f8f6f2);color:var(--text,#14151a);padding:calc(12px + env(safe-area-inset-top,0px)) 16px 40px}.mh-ctop{display:flex;align-items:center;gap:12px;max-width:760px;margin:0 auto 12px}.mh-ctop b{font-size:1.3rem}.mh-back{border:0;border-radius:999px;padding:10px 16px;background:var(--card,#fff);font:inherit;font-weight:800;cursor:pointer}.mh-cbody{max-width:760px;margin:0 auto}'
  +'.mh-custom .mh-3d{width:min(320px,80vw);height:min(320px,80vw)}.mh-custom .mh-avtop{flex-direction:column;text-align:center}'
