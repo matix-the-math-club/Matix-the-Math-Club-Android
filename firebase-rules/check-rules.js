@@ -1,0 +1,149 @@
+#!/usr/bin/env node
+/* =====================================================================
+   Checks the three stage rule files against the LOCAL Firebase Database Emulator
+   (never the live database). Fake members only: no real data.
+
+     java -jar ~/.cache/firebase/emulators/firebase-database-emulator-v*.jar --port 9000 &
+     node firebase-rules/check-rules.js
+
+   Each row: who does what, and whether stage 1 / 2 / 3 should allow it.
+   ===================================================================== */
+'use strict';
+const HOST = process.env.EMU || 'http://127.0.0.1:9000';
+const NS = 'matix-rules-check';
+const SUF = '@users.matixthemathclub.com';
+const fs = require('fs');
+const path = require('path');
+
+/* unsigned token: the emulator accepts it, the live database never would */
+function tok(uid, email) {
+  const b = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  return b({ alg: 'none', typ: 'JWT' }) + '.' + b({ iss: 'https://securetoken.google.com/' + NS, aud: NS, sub: uid, user_id: uid,
+    email, email_verified: false, iat: now, exp: now + 3600, auth_time: now, firebase: { sign_in_provider: 'password', identities: { email: [email] } } }) + '.';
+}
+const WHO = {
+  old: null,                                        /* store app 1.2.4 / 1.2.5, website today: no token */
+  bob: tok('bob', 'bob' + SUF),                     /* imported member, linked (uid = username) */
+  ghadi: tok('ghadi', 'ghadi' + SUF),               /* forever owner */
+  zed: tok('zed', 'zed' + SUF),                     /* owner by /roles */
+  dave: tok('dave', 'dave' + SUF),                  /* banned, linked */
+  thief: tok('R4nd0mUid_thief_0000000000aa', 'carl' + SUF), /* made an Auth account for carl, who is not linked yet */
+  fake: tok('R4nd0mUid_fake_00000000000bb', 'ghadi' + SUF), /* Auth email of an owner, wrong uid */
+  gmail: tok('ghadi', 'ghadi@gmail.com'),           /* right uid, wrong email domain */
+  kid: tok('R4nd0mUid_newkid_000000000cc', 'newkid' + SUF), /* brand-new sign-up from 1.2.6 */
+};
+async function call(who, method, p, body) {
+  /* the apps send the token as ?auth=, like mxDbUrl in js/matix-auth.js */
+  const q = `${HOST}${p}.json?ns=${NS}` + (WHO[who] ? '&auth=' + WHO[who] : '');
+  const headers = { 'Content-Type': 'application/json' };
+  if (who === 'admin') headers.Authorization = 'Bearer owner';
+  const r = await fetch(q, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  return r.status;
+}
+const H = 'a'.repeat(64);
+const SEED = {
+  members: { bob: { passHash: H, joinedAt: 1 }, ghadi: { passHash: H }, zed: { passHash: H }, dave: { passHash: H }, carl: { password: 'mx2:x', joinedAt: 1 } },
+  authLinks: { bob: 'bob', ghadi: 'ghadi', zed: 'zed', dave: 'dave' },
+  directory: { bob: { joinedAt: 1 }, carl: { joinedAt: 1 } },
+  roles: { zed: 'owner' }, bans: { dave: { by: 'ghadi' } },
+  emailIndex: { k_bob: 'bob', k_ghadi: 'ghadi' },
+  chats: { bob__ghadi: { messages: { m1: { text: 'x' } } } },
+  learn: { xp: { bob: 1 } }, arcade: { top: { g1: { bob: 5 } } }, site: { playstore: { on: true } },
+  config: { minVersion: '1.2.6', legacyOpen: true, emailjs: { serviceId: 's' } },
+  mxlive: { '111111': { meta: { host: 'bob' }, alive: 1 }, '222222': { meta: { host: 'bob' }, alive: { '.sv': 'timestamp' } } },
+};
+/* [who, method, path, body, stage1, stage2, stage3, steps done first]  (true = allowed) */
+const CASES = [
+  ['old', 'GET', '/', undefined, false, false, false],
+  ['old', 'DELETE', '/members', undefined, false, false, false],
+  ['old', 'PUT', '/spam', { x: 1 }, false, false, false],
+  ['old', 'GET', '/members', undefined, true, true, false],
+  ['old', 'GET', '/members/bob', undefined, true, true, false],
+  ['old', 'PATCH', '/members/bob', { password: 'mx2:new', passHash: H }, true, true, false],
+  ['old', 'PUT', '/members/oldjoin', { password: 'mx2:p', joinedAt: 2, testUser: true }, true, true, false],
+  ['old', 'GET', '/bans/bob', undefined, true, true, false],
+  ['old', 'POST', '/bugs', { t: 'x' }, true, true, false],
+  ['old', 'PUT', '/learn/xp/bob', 5, true, true, false],
+  ['old', 'PUT', '/roles/carl', 'owner', true, true, false],
+  ['old', 'PUT', '/authLinks/carl', 'x', false, false, false],
+  ['old', 'PUT', '/config/legacyOpen', true, false, false, false],
+  ['old', 'PUT', '/config/minVersion', '9.9.9', false, false, false],
+  ['old', 'PUT', '/config/emailjs', { serviceId: 's' }, true, true, false],
+  ['old', 'GET', '/emailIndex', undefined, false, false, false],
+  ['old', 'GET', '/emailIndex/k_bob', undefined, true, true, true],
+  ['old', 'GET', '/authCodes', undefined, false, false, false],
+  ['old', 'GET', '/chats', undefined, false, false, false],
+  ['old', 'GET', '/chats/bob__ghadi', undefined, true, true, false],
+  ['old', 'GET', '/arcade/top', undefined, true, true, true],
+  ['old', 'GET', '/site', undefined, true, true, true],
+  ['old', 'GET', '/config/minVersion', undefined, true, true, true],
+  ['old', 'GET', '/directory/bob', undefined, true, true, true],
+  ['bob', 'GET', '/members/bob', undefined, true, true, true],
+  ['bob', 'GET', '/members/carl', undefined, true, true, false],
+  ['bob', 'GET', '/members', undefined, true, true, false],
+  ['bob', 'PATCH', '/members/bob', { passHash: H, sessionRev: 3 }, true, true, true],
+  ['bob', 'PATCH', '/members/bob', { password: 'mx2:p', passHash: H }, true, true, false],
+  ['bob', 'PATCH', '/members/bob', { password: null, passHash: H }, true, true, true],
+  ['bob', 'GET', '/directory', undefined, true, true, true],
+  ['bob', 'POST', '/bugs', { t: 'x' }, true, true, true],
+  ['bob', 'PUT', '/roles/bob', 'owner', true, true, false],
+  ['bob', 'PUT', '/emailIndex/k_new', 'bob', true, true, true],
+  ['bob', 'PUT', '/emailIndex/k_ghadi', 'bob', true, true, false],
+  ['bob', 'GET', '/chats/bob__ghadi', undefined, true, true, true],
+  ['bob', 'PUT', '/friends/bob/ghadi', true, true, true, true],
+  ['bob', 'PUT', '/friends/carl/zed', true, true, true, false],
+  ['ghadi', 'GET', '/members', undefined, true, true, true],
+  ['ghadi', 'PUT', '/roles/carl', 'admin', true, true, true],
+  ['ghadi', 'DELETE', '/friends/carl', undefined, true, true, true],
+  ['zed', 'GET', '/members', undefined, true, true, true],
+  ['dave', 'POST', '/bugs', { t: 'x' }, true, true, false],
+  ['dave', 'GET', '/learn', undefined, true, true, true],
+  ['thief', 'PUT', '/authLinks/carl', 'R4nd0mUid_thief_0000000000aa', false, false, false],
+  ['thief', 'GET', '/members/carl', undefined, true, true, false],
+  ['thief', 'GET', '/chats/bob__ghadi', undefined, true, true, false],
+  ['fake', 'GET', '/members/ghadi', undefined, true, true, false],
+  ['fake', 'GET', '/members', undefined, true, true, false],
+  ['gmail', 'GET', '/members/ghadi', undefined, true, true, false],
+  ['kid', 'PUT', '/authLinks/newkid', 'R4nd0mUid_newkid_000000000cc', true, true, true],
+  ['kid', 'PUT', '/members/newkid', { passHash: H, joinedAt: 3 }, true, true, true, [['kid', 'PUT', '/authLinks/newkid', 'R4nd0mUid_newkid_000000000cc']]],
+  ['kid', 'PUT', '/directory/newkid', { joinedAt: 3, testUser: true }, true, true, true, [['kid', 'PUT', '/authLinks/newkid', 'R4nd0mUid_newkid_000000000cc']]],
+  /* the link must come first: once /members/newkid exists, nobody can link it any more */
+  ['kid', 'PUT', '/authLinks/newkid', 'R4nd0mUid_newkid_000000000cc', false, false, false, [['old', 'PUT', '/members/newkid', { password: 'mx2:p' }]]],
+  ['thief', 'PUT', '/authLinks/newkid', 'R4nd0mUid_thief_0000000000aa', false, false, false],
+  ['old', 'PUT', '/mxlive/222222/players/p1', { name: 'Lina', score: 0 }, true, true, true],
+  ['old', 'PUT', '/mxlive/222222/clk/p1', { '.sv': 'timestamp' }, true, true, true],
+  ['old', 'PUT', '/mxlive/222222/meta', { host: 'carl' }, true, true, false],
+  ['bob', 'PUT', '/mxlive/222222/pub', { state: 'q1' }, true, true, true],
+  ['old', 'DELETE', '/mxlive/222222', undefined, true, true, false],
+  ['old', 'DELETE', '/mxlive/111111', undefined, true, true, true],
+  ['bob', 'PUT', '/mxlive/333333', { meta: { host: 'bob' }, pub: { state: 'lobby' } }, true, true, true],
+];
+async function seed(stage) {
+  const rules = fs.readFileSync(path.join(__dirname, ['', 'stage1-fence.json', 'stage2-dual.json', 'stage3-locked.json'][stage]), 'utf8');
+  let r = await fetch(`${HOST}/.settings/rules.json?ns=${NS}`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: rules });
+  if (!r.ok) throw new Error('rules not accepted: ' + (await r.text()));
+  r = await call('admin', 'PUT', '/', SEED);
+  if (r !== 200) throw new Error('seed ' + r);
+}
+(async () => {
+  let bad = 0;
+  for (const stage of [1, 2, 3]) {
+    for (const c of CASES) {
+      await seed(stage); /* fresh data for every row */
+      for (const pre of c[7] || []) await call('admin', pre[1], pre[2], pre[3]);
+      const st = await call(c[0], c[1], c[2], c[3]);
+      const allowed = st === 200, want = c[3 + stage];
+      if (allowed !== want) { bad++; console.log(`stage ${stage} WRONG: ${c[0]} ${c[1]} ${c[2]} -> ${st} (wanted ${want ? 'allowed' : 'denied'})`); }
+    }
+    console.log(`stage ${stage}: ${CASES.length} rows checked`);
+  }
+  /* stage 2 with the switch off behaves like stage 3 for old apps */
+  await seed(2); await call('admin', 'PUT', '/config/legacyOpen', false);
+  for (const [w, m, p, b] of [['old', 'GET', '/members/bob'], ['old', 'POST', '/bugs', { t: 1 }]]) {
+    const st = await call(w, m, p, b); if (st === 200) { bad++; console.log('stage 2 legacyOpen=false WRONG: ' + m + ' ' + p + ' allowed'); }
+  }
+  const st = await call('bob', 'GET', '/members/bob'); if (st !== 200) { bad++; console.log('stage 2 legacyOpen=false WRONG: bob cannot read own record'); }
+  console.log(bad ? `${bad} problem(s)` : 'all rows as expected');
+  process.exit(bad ? 1 : 0);
+})().catch((e) => { console.error(e.message); process.exit(2); });

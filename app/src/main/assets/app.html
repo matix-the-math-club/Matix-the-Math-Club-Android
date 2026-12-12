@@ -2655,7 +2655,9 @@ function mxPassFields(u,p,extra){return mxPassHash(u,p).then(function(h){var o={
 function mxPassCheck(u,pass,m){
   if(!pass)return Promise.resolve(false);
   return mxPassHash(u,pass).then(function(h){
-    if(m&&m.passHash)return h===m.passHash;
+    if(m&&m.passHash&&h===m.passHash)return true;
+    /* 1.2.6: store app 1.2.4 changes and resets passwords by writing only "password", so a passHash can be older than it.
+       The plain password, when there is one, is then the current one: accept it and bring passHash up to date. */
     if(m&&m.password){if(m.password!==pass)return false;fbPatch('/members/'+encodeURIComponent(u),MX_KEEP_PLAIN_PASSWORD?{passHash:h}:{passHash:h,password:null});return true;}
     return false; /* no passHash and no password in /members: nobody signs in by password */
   });
@@ -2711,10 +2713,24 @@ function fileToDataURL(f){return new Promise(function(res,rej){var r=new FileRea
 /* ---------- Firebase REST ---------- */
 /* 1.2.5: every call carries the Firebase Auth token when there is one (js/matix-auth.js) */
 function fbU(path,base){var u=(base||FB)+path+'.json';return window.mxDbUrl?window.mxDbUrl(u):Promise.resolve(u);}
-function fbGet(path,base){return fbU(path,base).then(function(u){return fetch(u);}).then(function(r){return r.json();}).then(function(d){return mxCryptXform(base||FB,path,d,'dec');})['catch'](function(){return null;});}
-function fbPut(path,data,base){return fbU(path,base).then(function(u){return fetch(u,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(mxCryptXform(base||FB,path,data,'enc'))});}).then(function(r){return r.json();}).then(function(d){return mxCryptXform(base||FB,path,d,'dec');})['catch'](function(){return null;});}
-function fbPost(path,data,base){return fbU(path,base).then(function(u){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(mxCryptXform(base||FB,path,data,'enc',true))});}).then(function(r){return r.json();})['catch'](function(){return null;});}
-function fbPatch(path,data,base){return fbU(path,base).then(function(u){return fetch(u,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(mxCryptXform(base||FB,path,data,'enc'))});}).then(function(r){return r.json();}).then(function(d){return mxCryptXform(base||FB,path,d,'dec');})['catch'](function(){return null;});}
+/* 1.2.6: a refused call (rules say no: 401) gives null like a failed one, instead of {error:"Permission denied"},
+   which older code counted as a member called "error" or a record without a password. */
+function fbJson(r){if(!r.ok)throw new Error('db '+r.status);return r.json();}
+function fbGet(path,base){return fbU(path,base).then(function(u){return fetch(u);}).then(fbJson).then(function(d){return mxCryptXform(base||FB,path,d,'dec');})['catch'](function(){return null;});}
+function fbPut(path,data,base){return fbU(path,base).then(function(u){return fetch(u,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(mxCryptXform(base||FB,path,data,'enc'))});}).then(fbJson).then(function(d){return mxCryptXform(base||FB,path,d,'dec');})['catch'](function(){return null;});}
+function fbPost(path,data,base){return fbU(path,base).then(function(u){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(mxCryptXform(base||FB,path,data,'enc',true))});}).then(fbJson)['catch'](function(){return null;});}
+function fbPatch(path,data,base){return fbU(path,base).then(function(u){return fetch(u,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(mxCryptXform(base||FB,path,data,'enc'))});}).then(fbJson).then(function(d){return mxCryptXform(base||FB,path,d,'dec');})['catch'](function(){return null;});}
+/* 1.2.6: the member list. /directory holds names only (joinedAt, testUser); /members is private once the database is locked.
+   Members who joined from an old app are only in /members, so both are read (until the database is locked, see FIREBASE_LOCKDOWN_PLAN.md). */
+function fbMembers(){
+  return Promise.all([fbGet('/directory'),fbGet('/members')]).then(function(r){
+    var out={},d=r[0]||{},m=r[1]||{},k;
+    for(k in m)if(m[k]&&typeof m[k]==='object')out[k]={joinedAt:m[k].joinedAt||null,testUser:m[k].testUser!==false};
+    for(k in d)if(d[k]&&typeof d[k]==='object')out[k]={joinedAt:d[k].joinedAt||(out[k]&&out[k].joinedAt)||null,testUser:d[k].testUser!==false};
+    return out;
+  });
+}
+function fbDirectory(u,joinedAt){return fbPut('/directory/'+encodeURIComponent(u),{joinedAt:joinedAt||Date.now(),testUser:true});}
 function fbDel(path,base){return fbU(path,base).then(function(u){return fetch(u,{method:'DELETE'});})['catch'](function(){});}
 
 /* ---------- auth ---------- */
@@ -2769,14 +2785,22 @@ function doSignIn(rawU,pass){
   var u=normUser(rawU);
   if(!u||!pass)return Promise.resolve(false);
   if(navigator.onLine===false){toast('No internet connection. Connect and try again.','err');return Promise.resolve(false);}
-  return fbGet('/members/'+encodeURIComponent(u)).then(function(data){
-    return mxPassCheck(u,pass,data);
+  /* 1.2.6: Firebase Auth first. Its token is what lets this member read /members/<u> once the database is locked.
+     Only when Auth says no (account not moved yet, or a password changed in an old app since the last import)
+     does the old check run, and that only works while the database still allows old apps (stage 1-2). */
+  var A=window.mxAuth&&mxAuth.on?mxAuth:null;
+  try{sessionStorage.setItem('mx_short_pw',pass.length<6?'1':'');sessionStorage.setItem('mx_auth_tried',u);}catch(e){}
+  return (A?A.signIn(u,pass):Promise.resolve('off')).then(function(res){
+    if(res==='ok')return true;
+    return fbGet('/members/'+encodeURIComponent(u)).then(function(data){return mxPassCheck(u,pass,data);}).then(function(ok){
+      if(ok&&A&&res==='no')A.link(u,pass);   /* remembers "not moved yet" for the owner's next import run */
+      return ok;
+    });
   }).then(function(ok){
     if(!ok)return false;
     return fbGet('/bans/'+encodeURIComponent(u)).then(function(b){
-      if(b){toast('This account has been suspended by the owner.','err');return false;}
+      if(b){if(A)A.signOut(u);toast('This account has been suspended by the owner.','err');return false;}
       setUser(u);
-      if(window.mxAuth&&mxAuth.on)return mxAuth.link(u,pass).then(function(){return true;},function(){return true;});
       return true;
     });
   });
@@ -2787,14 +2811,25 @@ function doJoin(rawU,pass){
   if(u.length>24)return Promise.resolve('long');
   if(!pass||pass.length<6)return Promise.resolve('shortpass');
   if(mxReservedName(u))return Promise.resolve('reserved');
-  return fbGet('/members/'+encodeURIComponent(u)).then(function(ex){
+  return mxNameTaken(u).then(function(ex){
     if(ex)return 'taken';
     setUser(u);
-    return (window.mxAuth&&mxAuth.on?mxAuth.link(u,pass):Promise.resolve()).then(function(){return mxPassFields(u,pass,{joinedAt:Date.now(),testUser:true});}).then(function(rec){return fbPut('/members/'+encodeURIComponent(u),rec);}).then(function(){
-      fbPut('/profiles/'+encodeURIComponent(u),{displayName:u,bio:'',updatedAt:Date.now()});
-      setUser(u);return 'ok';
+    /* 1.2.6: the Auth account and its /authLinks entry come first (the rules only allow the link before /members/<u> exists) */
+    return (window.mxAuth&&mxAuth.on?mxAuth.create(u,pass):Promise.resolve('off')).then(function(c){
+      if(c==='taken'||c==='weak'){clearUser();return c==='weak'?'shortpass':'taken';}
+      var now=Date.now();
+      return mxPassFields(u,pass,{joinedAt:now,testUser:true}).then(function(rec){return fbPut('/members/'+encodeURIComponent(u),rec);}).then(function(saved){
+        if(saved==null){clearUser();return 'offline';}
+        fbDirectory(u,now);
+        fbPut('/profiles/'+encodeURIComponent(u),{displayName:u,bio:'',updatedAt:now});
+        setUser(u);return 'ok';
+      });
     });
   });
+}
+/* 1.2.6: is a username taken? /directory is public; /members can only be read while old apps are still allowed */
+function mxNameTaken(u){
+  return Promise.all([fbGet('/directory/'+encodeURIComponent(u)),fbGet('/members/'+encodeURIComponent(u))]).then(function(r){return !!(r[0]||r[1]);});
 }
 function verifyPassword(u,pass){
   if(!pass)return Promise.resolve(false);
@@ -2819,7 +2854,7 @@ $('gBtn').onclick=async function(){
   if(authMode==='join'){
     var r=await doJoin(u,p);
     if(r==='ok'){enterApp();}
-    else{e.textContent={short:'Username needs at least 2 English letters or numbers (a-z, 0-9, _).',shortpass:'Password too short (min 6).',long:'Username can be up to 24 letters.',reserved:'That username is reserved.',taken:'That username is already taken.'}[r]||'Could not create account.';b.disabled=false;}
+    else{e.textContent={short:'Username needs at least 2 English letters or numbers (a-z, 0-9, _).',shortpass:'Password too short (min 6).',long:'Username can be up to 24 letters.',reserved:'That username is reserved.',taken:'That username is already taken.',offline:'Could not create the account. Check your connection and try again.'}[r]||'Could not create account.';b.disabled=false;}
   }else{
     var ok=await doSignIn(u,p);
     if(ok){enterApp();}else{e.textContent='Wrong username or password.';b.disabled=false;}
@@ -3158,7 +3193,7 @@ function homeSkel(n){var s='';for(var i=0;i<n;i++)s+='<div class="stat skel"></d
 function homeStats(){
   Promise.all([fbGet('/points/'+encodeURIComponent(ME)),fbGet('/hubprojects'),
                fbGet('/notifications/'+encodeURIComponent(ME)),Promise.resolve(null),
-               fbGet('/members')]).then(function(r){
+               fbMembers()]).then(function(r){
     var box=$('dashStats');if(!box)return;
     function count(o,f){if(!o)return 0;var k=Object.keys(o);return f?k.filter(function(x){return f(o[x]||{});}).length:k.length;}
     var st=[{i:'⭐',n:Number(r[0])||0,l:'Points',k:'points'},
@@ -3361,7 +3396,7 @@ function renderMessages(c){
   var messageTarget=$('msgBody');
   msgPrefs=loadPrefs();
   try{msgSeen=parseInt(localStorage.getItem('mx_messages_seen_'+ME)||'0',10)||0;}catch(e){msgSeen=0;}
-  Promise.all([fbGet('/follows/'+encodeURIComponent(ME)),fbGet('/members'),fbGet('/profiles'),fbGet('/profile_comments/'+encodeURIComponent(ME)),fbGet('/notifications/'+encodeURIComponent(ME)),fbGet('/changelog'),fbGet('/funny_memes'),fbGet('/lessons'),fbGet('/deletions'),fbGet('/roles/'+encodeURIComponent(ME))]).then(function(res){
+  Promise.all([fbGet('/follows/'+encodeURIComponent(ME)),fbMembers(),fbGet('/profiles'),fbGet('/profile_comments/'+encodeURIComponent(ME)),fbGet('/notifications/'+encodeURIComponent(ME)),fbGet('/changelog'),fbGet('/funny_memes'),fbGet('/lessons'),fbGet('/deletions'),fbGet('/roles/'+encodeURIComponent(ME))]).then(function(res){
     if(!messageTarget||$('msgBody')!==messageTarget)return;
     var follows=res[0]||{},members=res[1]||{},comments=res[3]||{},stored=res[4]||{},changelog=res[5]||{},memes=res[6]||{},lessons=res[7]||{},dels=res[8]||{};
     msgOwner=(res[9]==='owner'||isOwner());msgApprove=msgOwner||res[9]==='manager';msgProfiles=res[2]||{};
@@ -4055,7 +4090,7 @@ function lrnStreakPop(){
 /* ---------- friends ---------- */
 function lrnViewFriends(b){
   b.innerHTML='<div class="lrn-empty">'+lrnIco('people','lrn-big')+'<div>Loading friends...</div></div>';
-  Promise.all([fbGet('/learn/xp'),fbGet('/members'),fbGet('/learn/friends/'+lrnU()),
+  Promise.all([fbGet('/learn/xp'),fbMembers(),fbGet('/learn/friends/'+lrnU()),
                fbGet('/profiles')]).then(function(r){
     var xp=r[0]||{},mem=r[1]||{},fr=r[2]||{},pro=r[3]||{},me=lrnU(),rows=[],seen={};
     LP.friends=fr;
@@ -4983,7 +5018,7 @@ function lrnQuestBump(got){
 function lrnFqId(a,b){return [normUser(a),normUser(b)].sort().join('__');}
 function lrnViewQuests(b){
   b.innerHTML='<div class="lrn-empty">Loading your quests\u2026</div>';
-  Promise.all([fbGet('/members'),fbGet('/learn/fq')]).then(function(r){
+  Promise.all([fbMembers(),fbGet('/learn/fq')]).then(function(r){
     LP.members=Object.keys(r[0]||{});
     LP.fqAll=r[1]||{};
     lrnDrawQuests(b);
@@ -5919,7 +5954,7 @@ function avatarHtml(u,i,cls){
 var USERS_CACHE=null;
 function loadUsersData(){
   if(USERS_CACHE)return Promise.resolve(USERS_CACHE);
-  return Promise.all([fbGet('/members'),fbGet('/roles'),fbGet('/profiles'),fbGet('/hubprojects'),fbGet('/points'),fbGet('/follows'),fbGet('/lessons'),fbGet('/funny_memes'),fbGet('/profile_comments'),fbGet('/ideas',IDEAS_FB)]).then(function(res){
+  return Promise.all([fbMembers(),fbGet('/roles'),fbGet('/profiles'),fbGet('/hubprojects'),fbGet('/points'),fbGet('/follows'),fbGet('/lessons'),fbGet('/funny_memes'),fbGet('/profile_comments'),fbGet('/ideas',IDEAS_FB)]).then(function(res){
     var members=res[0]||{},roles=res[1]||{},profiles=res[2]||{},games=res[3]||{},points=res[4]||{},follows=res[5]||{},lessons=res[6]||{},memes=res[7]||{},pcomments=res[8]||{},ideas=res[9]||{};
     var map={};
     Object.keys(RESERVED_MEMBERS).forEach(function(u){map[u]={testUser:true,builtin:true};});
@@ -6218,7 +6253,7 @@ function renderPoints(c){
 function loadPoints(){
   Promise.all([
     fbGet('/points'),fbGet('/roles'),fbGet('/profiles'),
-    fbGet('/members'),fbGet('/member_notes'),fbGet('/point_requests')
+    fbMembers(),fbGet('/member_notes'),fbGet('/point_requests')
   ]).then(function(r){
     PT.points=r[0]||{};PT.roles=r[1]||{};PT.profiles=r[2]||{};
     PT.members=r[3]||{};PT.notes=r[4]||{};PT.reqs=r[5]||{};

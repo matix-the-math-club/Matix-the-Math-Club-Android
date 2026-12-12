@@ -14,7 +14,7 @@ android {
         targetSdk = 37 // Retained as explicitly requested; raise for a new Play submission.
         // One build for open testing and production: upload the same AAB to both tracks.
         versionCode = 36
-        versionName = "1.2.6"
+        versionName = "1.2.5"
     }
 
     // Release signing stays in Android Studio or your own CI environment.

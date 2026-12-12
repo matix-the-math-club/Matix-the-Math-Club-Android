@@ -1,0 +1,385 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "learn": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "profiles": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "calls": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "hubprojects": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "points": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "learnai": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "notifications": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "point_requests": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "chatMeta": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "bugs": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "profile_comments": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "ideas": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "follows": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "lessons": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "home": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "apppages": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "presence": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "member_notes": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "homework_done": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "hints": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "funny_memes": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "course": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "chatPing": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "call_invites": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "student_of": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "homework": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "exercises": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "classes": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "friendReq": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "friendSent": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "schools": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "parents": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "ai_chats": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "ai_memory": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "arcade": {
+      ".read": "true",
+      "top": {
+        ".read": true
+      },
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "changelog": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "roles": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "bans": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "teachers": {
+      ".read": "true",
+      "$u": {
+        ".write": "true"
+      }
+    },
+    "school_admins": {
+      ".read": "true",
+      "$u": {
+        ".write": "true"
+      }
+    },
+    "teacher_school": {
+      ".read": "true",
+      "$u": {
+        ".write": "true"
+      }
+    },
+    "members": {
+      ".read": true,
+      "$u": {
+        ".read": "true",
+        ".write": "true",
+        "password": {
+          ".validate": "newData.isString()"
+        },
+        "passHash": {
+          ".validate": "newData.isString() && newData.val().length === 64"
+        }
+      }
+    },
+    "directory": {
+      ".read": "true",
+      "$u": {
+        ".read": true,
+        ".write": "true",
+        ".validate": "newData.hasChildren() && (!newData.child('joinedAt').exists() || newData.child('joinedAt').isNumber())"
+      }
+    },
+    "authLinks": {
+      "$u": {
+        ".read": "auth != null",
+        ".write": "(auth != null && auth.token.email === $u + '@users.matixthemathclub.com' && !data.exists() && newData.val() === auth.uid && !root.child('members').child($u).exists()) || ((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && (auth.token.email.replace('@users.matixthemathclub.com', '') === 'ghadi' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'yara' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'marwan'))",
+        ".validate": "newData.isString() && $u.matches(/^[a-z0-9_]{2,24}$/)"
+      }
+    },
+    "emailIndex": {
+      ".read": false,
+      "$k": {
+        ".read": true,
+        ".write": "true"
+      }
+    },
+    "authCodes": {
+      ".read": false,
+      "$u": {
+        ".read": "true",
+        ".write": "true"
+      }
+    },
+    "deletions": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "deletion_backups": {
+      ".read": "true",
+      "$k": {
+        ".read": "true",
+        ".write": "true"
+      }
+    },
+    "config": {
+      ".read": "true",
+      "minVersion": {
+        ".read": true
+      },
+      "oldAppNotice": {
+        ".read": true
+      },
+      "legacyOpen": {
+        ".read": true
+      },
+      "$k": {
+        ".write": "$k !== 'legacyOpen' && $k !== 'minVersion' && $k !== 'oldAppNotice'"
+      }
+    },
+    "site": {
+      ".read": true,
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "siteContent": {
+      ".read": true,
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "site_prefs": {
+      "$u": {
+        ".read": "true",
+        ".write": "true"
+      },
+      ".read": true
+    },
+    "friends": {
+      "$u": {
+        ".read": "true",
+        ".write": "true",
+        "$f": {
+          ".write": "true"
+        }
+      },
+      ".read": true
+    },
+    "e2eKeys": {
+      ".read": "true",
+      "$u": {
+        ".write": "true"
+      }
+    },
+    "chats": {
+      ".read": false,
+      "$id": {
+        ".read": "true",
+        ".write": "true"
+      }
+    },
+    "mxlive": {
+      ".read": true,
+      "$pin": {
+        ".write": true
+      }
+    },
+    "mxhosts": {
+      ".read": true,
+      "$u": {
+        ".write": true
+      }
+    },
+    "mxquiz": {
+      ".read": "true",
+      "$u": {
+        ".write": "true"
+      }
+    }
+  }
+}

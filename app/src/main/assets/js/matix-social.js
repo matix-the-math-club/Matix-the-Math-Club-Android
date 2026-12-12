@@ -340,7 +340,7 @@ function renderFriends(c){
     +'<input class="mc-search" id="frQ" placeholder="'+esc(T('Search the club…'))+'" style="width:100%;margin:6px 0 14px">'
     +'<div id="frBody"><div class="u-loading">'+esc(T('Loading…'))+'</div></div></div>';
   var q='';
-  Promise.all([frLoad(true),W.fbGet('/members'),W.fbGet('/profiles')]).then(function(r){
+  Promise.all([frLoad(true),(W.fbMembers?W.fbMembers():W.fbGet('/members')),W.fbGet('/profiles')]).then(function(r){
     var members=Object.keys(r[1]||{});(W.MC_CORE||[]).forEach(function(x){if(members.indexOf(x)<0)members.push(x);});
     PROF=r[2]||{};
     function row(v){

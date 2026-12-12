@@ -195,13 +195,21 @@ async function doJoinEmail(rawU,pass,email){
   if(!pass||pass.length<6)return 'shortpass';
   if(!validEmail(email))return 'email';
   if(W.mxReservedName?W.mxReservedName(u):(W.RESERVED_MEMBERS&&W.RESERVED_MEMBERS[u]))return 'reserved';
-  var ex=await get('/members/'+enc(u));
+  /* 1.2.6: /directory is public; /members can only be read while old apps are still allowed */
+  var ex=typeof W.mxNameTaken==='function'?await W.mxNameTaken(u):await get('/members/'+enc(u)).catch(function(){return null;});
   if(ex)return 'taken';
   if(!(await emailFree(email,u)))return 'emailtaken';
   if(typeof W.setUser==='function')W.setUser(u);
-  if(W.mxAuth&&W.mxAuth.on){try{await W.mxAuth.link(u,pass);}catch(e){}}
-  await put('/members/'+enc(u),await passFields(u,pass,{joinedAt:Date.now(),testUser:true,email:email,emailVerified:false}));
-  try{await put('/profiles/'+enc(u),{displayName:u,bio:'',updatedAt:Date.now()});}catch(e){}
+  /* 1.2.6: Auth account + /authLinks first: the rules only allow the link before /members/<u> exists */
+  if(W.mxAuth&&W.mxAuth.on){
+    var c='off';try{c=await W.mxAuth.create(u,pass);}catch(e){}
+    if(c==='taken'||c==='weak'){try{W.clearUser();}catch(e){}return c==='weak'?'shortpass':'taken';}
+    if(c==='off'&&W.MX_LEGACY===false){try{W.clearUser();}catch(e){}return 'offline';}
+  }
+  var now=Date.now();
+  await put('/members/'+enc(u),await passFields(u,pass,{joinedAt:now,testUser:true,email:email,emailVerified:false}));
+  try{if(typeof W.fbDirectory==='function')await W.fbDirectory(u,now);}catch(e){}
+  try{await put('/profiles/'+enc(u),{displayName:u,bio:'',updatedAt:now});}catch(e){}
   if(typeof W.setUser==='function')W.setUser(u);
   return 'ok';
 }
@@ -218,7 +226,7 @@ async function onGateBtn(){
         W.enterApp();return;
       }
       e.textContent=T({short:'Username needs at least 2 English letters or numbers (a-z, 0-9, _).',shortpass:'Password too short (min 6).',reserved:'That username is reserved.',long:'Username can be up to 24 letters.',taken:'That username is already taken.',
-        email:'Enter a real email address.',emailtaken:'That email is already used by another account.'}[r]||'Could not create account.');
+        email:'Enter a real email address.',emailtaken:'That email is already used by another account.',offline:'Could not create the account. Check your connection and try again.'}[r]||'Could not create account.');
     }else{
       var id=String(u||'').trim();
       if(id.indexOf('@')>0){
@@ -256,7 +264,12 @@ function showForgot(prefU){
       if(normE(m.email)!==em){er.textContent=T('That username and email do not match.');busy(b,false,T('Send reset code'));return;}
       await issueCode(u,'reset',em);
       showResetCode(u,em);
-    }catch(x){er.textContent=sendErr(x);busy(b,false,T('Send reset code'));}
+    }catch(x){
+      /* 1.2.6: once the database is locked, a signed-out device cannot read the account or save a new password:
+         that needs the club's reset service (FIREBASE_LOCKDOWN_PLAN.md, step 9). Until it exists, the owner resets it. */
+      er.textContent=/^db 40[13]/.test(String(x&&x.message))?T('Resetting a password needs the club’s help for now. Ask the owner (or your teacher) for a new password.'):sendErr(x);
+      busy(b,false,T('Send reset code'));
+    }
   };
 }
 function resetCodeHtml(em){
@@ -526,8 +539,85 @@ function dlgForgot(u,em){
    ===================================================================== */
 W.renderMyUser=renderMyUser;
 W.mxaEmailCheck=emailCheck;
+/* =====================================================================
+   1.2.6 MOVE TO FIREBASE AUTH (MAT-22)
+   - Members kept signed in from an older version have no Auth token on this device:
+     they type their password once, and stay signed in as before.
+   - Passwords under 6 characters: asked to choose a new one.
+   While old apps are still allowed (/config/legacyOpen not false) both can wait ("Later",
+   asked again the next day). Once the database is locked the password step cannot be skipped,
+   because nothing loads without the token.
+   ===================================================================== */
+var AUTH_LATER='mx_auth_later_';
+function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function ssTake(k){try{var v=sessionStorage.getItem(k);sessionStorage.removeItem(k);return v;}catch(e){return null;}}
+function authAsk(u,locked,done){
+  lockShell('<div class="mxa-ic">🔐</div><h2>'+esc(T('Type your password once'))+'</h2>'
+    +'<p class="mxa-sub">'+esc(T('Matix is making accounts safer. Type your password one time on this device, and you stay signed in as before.'))+'</p>'
+    +fld('Password','auP','password','••••••••','current-password')
+    +'<button class="mxa-btn" id="auGo">'+esc(T('Continue'))+'</button><div class="mxa-err" id="auErr"></div>'
+    +'<div class="mxa-row"><button class="mxa-link" id="auForgot">'+esc(T('Forgot password?'))+'</button>'
+    +(locked?'':'<button class="mxa-link" id="auLater">'+esc(T('Later'))+'</button>')+'</div>');
+  onEnter(['auP'],'auGo');
+  setTimeout(function(){try{$('auP').focus();}catch(e){}},150);
+  function finish(){unlock();done();}
+  if($('auLater'))$('auLater').onclick=function(){lsSet(AUTH_LATER+u,String(Date.now()));finish();};
+  /* the reset screen lives on the sign-in page: sign out, and it opens there with the username filled in */
+  $('auForgot').onclick=function(){try{sessionStorage.setItem('mx_open_forgot',u);}catch(e){}try{W.doSignOut();}catch(e){location.reload();}};
+  $('auGo').onclick=async function(){
+    var b=this,er=$('auErr'),p=$('auP').value;er.textContent='';if(!p)return;
+    busy(b,true,T('Checking…'));
+    var r='off';try{r=await W.mxAuth.signIn(u,p);}catch(e){}
+    if(r==='ok'){finish();return;}
+    if(r==='off'){er.textContent=T('Could not reach the server. Check your connection and try again.');busy(b,false,T('Continue'));return;}
+    /* not moved to Firebase Auth yet: the old check still works while old apps are allowed */
+    if(!locked&&await passOk(u,p)){try{W.mxAuth.link(u,p);}catch(e){}finish();return;}
+    er.textContent=T('Wrong password.');busy(b,false,T('Continue'));
+  };
+}
+function shortAsk(u,done){
+  lockShell('<div class="mxa-ic">🔑</div><h2>'+esc(T('Choose a longer password'))+'</h2>'
+    +'<p class="mxa-sub">'+esc(T('Your password is shorter than 6 characters. Pick a new one with at least 6, so your account stays safe.'))+'</p>'
+    +fld('New password','spN','password','••••••••','new-password')+fld('Repeat new password','spN2','password','••••••••','new-password')
+    +'<button class="mxa-btn" id="spGo">'+esc(T('Change password'))+'</button><div class="mxa-err" id="spErr"></div>'
+    +'<div class="mxa-row"><button class="mxa-link" id="spLater">'+esc(T('Later'))+'</button></div>');
+  onEnter(['spN','spN2'],'spGo');
+  function finish(){unlock();done();}
+  $('spLater').onclick=finish;
+  $('spGo').onclick=async function(){
+    var b=this,er=$('spErr'),n1=$('spN').value,n2=$('spN2').value;er.textContent='';
+    if(!n1||n1.length<6){er.textContent=T('Password too short (min 6).');return;}
+    if(n1!==n2){er.textContent=T('The two passwords are different.');return;}
+    busy(b,true,T('Saving…'));
+    try{await setPassword(u,n1);toast(T('Password changed ✓ Other devices were signed out.'),'ok');finish();}
+    catch(x){er.textContent=T('Something went wrong. Check your connection and try again.');busy(b,false,T('Change password'));}
+  };
+}
+var authChecking=false;
+async function authCheck(){
+  var u=me();
+  if(!u||authChecking||!W.mxAuth||!W.mxAuth.on)return;
+  authChecking=true;
+  try{
+    var legacy=typeof W.mxLoadConfig==='function'?await W.mxLoadConfig():true;
+    var locked=legacy===false;
+    var tried=ssTake('mx_auth_tried')===u;   /* just signed in with the password on this screen */
+    if(!W.mxAuth.hasSession(u)&&!tried){
+      var later=+lsGet(AUTH_LATER+u)||0;
+      if(locked||Date.now()-later>86400000)await new Promise(function(res){authAsk(u,locked,res);});
+    }
+    if(ssTake('mx_short_pw')==='1')await new Promise(function(res){shortAsk(u,res);});
+  }finally{authChecking=false;}
+}
+/* opened from "Forgot password?" on the password-once screen */
+setTimeout(function(){var f=ssTake('mx_open_forgot');if(f&&!me()){try{showForgot(f);}catch(e){}}},400);
+W.mxaAuthCheck=authCheck;
 var _enter=W.enterApp;
-W.enterApp=function(){var r=_enter.apply(this,arguments);setTimeout(emailCheck,60);return r;};
+W.enterApp=function(){var r=_enter.apply(this,arguments);setTimeout(function(){authCheck().then(emailCheck,emailCheck);},60);return r;};
+/* members kept signed in are let in by app.html before this file loads (if(getUser())enterApp()), so the wrapper
+   above never runs for them: check them here. (The email check keeps its old behaviour for them.) */
+if(W.ME)setTimeout(function(){authCheck();},300);
 function wireGate(){var b=$('gBtn');if(b)b.onclick=onGateBtn;patchGate();try{W.refreshGate();}catch(e){}}
 wireGate();
 if(me()&&$('app')&&$('app').style.display!=='none')setTimeout(emailCheck,300);
