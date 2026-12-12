@@ -2639,8 +2639,9 @@ body.dark .tb-panel,body.dark .ws-menu{background:rgba(30,30,38,.9)}
    ===================================================================== */
 var FB='https://matix-1d538-default-rtdb.firebaseio.com';
 var IDEAS_FB='https://matix-the-math-club-views-default-rtdb.firebaseio.com';
-/* 1.2.5: built-in accounts keep only a salted SHA-256 of their password, never the password itself. */
-var VALID_MEMBERS={ghadi:'cfa55941ac963e735fad8a4784c9bf89dc209af312c3aa8a0becc8e34cfe116c',dahlia:'031b84614eb20fbdd012ad394468a8ca047a8744f5c9e2f0fba25761e55a9b54',yara:'56132c7645a1fc3adcc29b38836fea63d9c5ce1d47c2ca59d9f1b20bd3107264',jad:'dee28f671b47771135eb341504bee1faf47858894761fb267505ff9c8dab3cfd',marwan:'686fe4a0acedb96af229ca61cf05658e3b665aea130f819bb35c2618d00225db',mak:'aaa67bb837dc6326cb583855f8b2495e79e406a82fc0b48fa0637362449f8f85',hicham:'569a6aff836d571f6bffd27e3d38fe14898470e29f04c87cffcc1575e9e7d579'};
+/* 1.2.6: names reserved for the built-in accounts. Names only: no password or hash for any account lives in code.
+   A built-in account signs in with the passHash / password saved in its /members record, like every other member. */
+var RESERVED_MEMBERS={ghadi:1,dahlia:1,yara:1,jad:1,marwan:1,mak:1,hicham:1};
 function mxHex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2);}).join('');}
 function mxPassHash(u,p){return crypto.subtle.digest('SHA-256',new TextEncoder().encode('matix:'+u+':'+p)).then(mxHex);}
 /* MAT-18: store apps 1.2.4 and older only read the plain "password" field, so every password write keeps it next to passHash
@@ -2656,10 +2657,10 @@ function mxPassCheck(u,pass,m){
   return mxPassHash(u,pass).then(function(h){
     if(m&&m.passHash)return h===m.passHash;
     if(m&&m.password){if(m.password!==pass)return false;fbPatch('/members/'+encodeURIComponent(u),MX_KEEP_PLAIN_PASSWORD?{passHash:h}:{passHash:h,password:null});return true;}
-    return !!(VALID_MEMBERS[u]&&VALID_MEMBERS[u]===h);
+    return false; /* no passHash and no password in /members: nobody signs in by password */
   });
 }
-function mxReservedName(u){return !!VALID_MEMBERS[u]||normUser(u)!==u;}
+function mxReservedName(u){return !!RESERVED_MEMBERS[u]||normUser(u)!==u;}
 var OWNERS=['ghadi','yara','marwan']; /* forever owners, same as the website */
 
 /* ---------- helpers ---------- */
@@ -3550,7 +3551,6 @@ document.addEventListener('keydown',function(e){
    ADDED: logo, roles, lessons, changelog, users directory
    =================================================================== */
 var LOGO_SVG=mxSvgTag('svg/brand/matix-tile.svg');
-var BUILTIN_MEMBERS={ghadi:1,dahlia:1,yara:1,jad:1,marwan:1,mak:1,hicham:1};
 function setLogos(){var g=$('gateLogo'),w=$('wsLogo');if(g)g.innerHTML=LOGO_SVG;if(w)w.innerHTML=LOGO_SVG;}
 function loadRole(){if(!ME)return;fbGet('/roles/'+encodeURIComponent(ME)).then(function(r){if(r==='owner'&&!ROLE_OWNER){ROLE_OWNER=true;var el2=$('sbRole');if(el2)el2.textContent='Owner';renderNav();}});}
 
@@ -5922,7 +5922,7 @@ function loadUsersData(){
   return Promise.all([fbGet('/members'),fbGet('/roles'),fbGet('/profiles'),fbGet('/hubprojects'),fbGet('/points'),fbGet('/follows'),fbGet('/lessons'),fbGet('/funny_memes'),fbGet('/profile_comments'),fbGet('/ideas',IDEAS_FB)]).then(function(res){
     var members=res[0]||{},roles=res[1]||{},profiles=res[2]||{},games=res[3]||{},points=res[4]||{},follows=res[5]||{},lessons=res[6]||{},memes=res[7]||{},pcomments=res[8]||{},ideas=res[9]||{};
     var map={};
-    Object.keys(BUILTIN_MEMBERS).forEach(function(u){map[u]={testUser:true,builtin:true};});
+    Object.keys(RESERVED_MEMBERS).forEach(function(u){map[u]={testUser:true,builtin:true};});
     Object.keys(members).forEach(function(u){var m=members[u]||{};var e=map[u]||{};map[u]={testUser:m.testUser!==false,builtin:!!e.builtin,joinedAt:m.joinedAt||null};});
     function ensureUser(n){n=normUser(n||'');if(!n)return;if(!map[n])map[n]={testUser:true,builtin:false,joinedAt:null};}
     Object.keys(profiles).forEach(ensureUser);
