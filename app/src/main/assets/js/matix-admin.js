@@ -25,7 +25,7 @@ function loadRoles(force){
   if(!force&&Date.now()-rolesAt<15000)return Promise.resolve(ROLES);
   return W.fbGet('/roles').then(function(r){ROLES=r||{};rolesAt=Date.now();return ROLES;});
 }
-function roleOf(u){var r=String(ROLES[u]||'').toLowerCase();if(LADDER.indexOf(r)>-1)return r;return (W.MC_CORE||[]).indexOf(u)>-1?'member':'user';}
+function roleOf(u){var r=String(ROLES[u]||'').toLowerCase();if(LADDER.indexOf(r)>-1)return r;return 'user';}
 
 function setRole(u,role){
   return W.fbPut('/roles/'+enc(u),role).then(function(r){

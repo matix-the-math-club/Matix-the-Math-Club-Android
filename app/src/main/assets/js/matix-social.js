@@ -311,7 +311,7 @@ function frRemove(v){
     W.fbPut('/learn/friends/'+u+'/'+v,null),W.fbPut('/learn/friends/'+v+'/'+u,null)]);
 }
 var PROF={};
-function name(u){var p=PROF[u]||(W.MC&&W.MC.profiles&&W.MC.profiles[u]);return (p&&p.displayName)||(W.MC_DISPLAY&&W.MC_DISPLAY[u])||u;}
+function name(u){var p=PROF[u]||(W.MC&&W.MC.profiles&&W.MC.profiles[u]);return (p&&p.displayName)||u;}
 function avatar(u){
   var p=PROF[u]||{};
   var inner=p.profileImage||p.photo?('<img src="'+esc(p.profileImage||p.photo)+'" alt="">'):(p.emoji?esc(p.emoji):esc(name(u).charAt(0).toUpperCase()));
@@ -341,7 +341,7 @@ function renderFriends(c){
     +'<div id="frBody"><div class="u-loading">'+esc(T('Loading…'))+'</div></div></div>';
   var q='';
   Promise.all([frLoad(true),(W.fbMembers?W.fbMembers():W.fbGet('/members')),W.fbGet('/profiles')]).then(function(r){
-    var members=Object.keys(r[1]||{});(W.MC_CORE||[]).forEach(function(x){if(members.indexOf(x)<0)members.push(x);});
+    var members=Object.keys(r[1]||{});
     PROF=r[2]||{};
     function row(v){
       var s=frState(v),btns;

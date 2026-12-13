@@ -194,7 +194,7 @@ async function doJoinEmail(rawU,pass,email){
   if(u.length>24)return 'long';
   if(!pass||pass.length<6)return 'shortpass';
   if(!validEmail(email))return 'email';
-  if(W.mxReservedName?W.mxReservedName(u):(W.RESERVED_MEMBERS&&W.RESERVED_MEMBERS[u]))return 'reserved';
+  if(W.mxReservedName&&W.mxReservedName(u))return 'reserved';
   /* 1.2.6: /directory is public; /members can only be read while old apps are still allowed */
   var ex=typeof W.mxNameTaken==='function'?await W.mxNameTaken(u):await get('/members/'+enc(u)).catch(function(){return null;});
   if(ex)return 'taken';

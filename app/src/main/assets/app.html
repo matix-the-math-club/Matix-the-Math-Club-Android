@@ -2639,9 +2639,6 @@ body.dark .tb-panel,body.dark .ws-menu{background:rgba(30,30,38,.9)}
    ===================================================================== */
 var FB='https://matix-1d538-default-rtdb.firebaseio.com';
 var IDEAS_FB='https://matix-the-math-club-views-default-rtdb.firebaseio.com';
-/* 1.2.6: names reserved for the built-in accounts. Names only: no password or hash for any account lives in code.
-   A built-in account signs in with the passHash / password saved in its /members record, like every other member. */
-var RESERVED_MEMBERS={ghadi:1,dahlia:1,yara:1,jad:1,marwan:1,mak:1,hicham:1};
 function mxHex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2);}).join('');}
 function mxPassHash(u,p){return crypto.subtle.digest('SHA-256',new TextEncoder().encode('matix:'+u+':'+p)).then(mxHex);}
 /* MAT-18: store apps 1.2.4 and older only read the plain "password" field, so every password write keeps it next to passHash
@@ -2662,7 +2659,8 @@ function mxPassCheck(u,pass,m){
     return false; /* no passHash and no password in /members: nobody signs in by password */
   });
 }
-function mxReservedName(u){return !!RESERVED_MEMBERS[u]||normUser(u)!==u;}
+/* A name that normUser() would change (like "matix", which signs in as ghadi) can't be taken. Names that already exist are refused by mxNameTaken. */
+function mxReservedName(u){return normUser(u)!==u;}
 var OWNERS=['ghadi','yara','marwan']; /* forever owners, same as the website */
 
 /* ---------- helpers ---------- */
@@ -3161,7 +3159,7 @@ function renderLearnLocked(c){c.innerHTML='<div class="empty" style="padding-top
 function renderHome(c){
   var hr=new Date().getHours();
   var greet=hr<5?'Good night':(hr<12?'Good morning':(hr<18?'Good afternoon':'Good evening'));
-  var nm=(typeof MC_DISPLAY!=='undefined'&&MC_DISPLAY[normUser(ME)])||ME;
+  var nm=ME;
   c.innerHTML='<div class="wrap">'
    +'<div class="dash-hero"><div class="dh-glow"></div>'
      +'<div class="dh-top"><span class="badge">'+esc(tr('Workspace'))+'</span><span class="dh-kbd">Ctrl</span><span class="dh-kbd">K</span></div>'
@@ -5957,16 +5955,15 @@ function loadUsersData(){
   return Promise.all([fbMembers(),fbGet('/roles'),fbGet('/profiles'),fbGet('/hubprojects'),fbGet('/points'),fbGet('/follows'),fbGet('/lessons'),fbGet('/funny_memes'),fbGet('/profile_comments'),fbGet('/ideas',IDEAS_FB)]).then(function(res){
     var members=res[0]||{},roles=res[1]||{},profiles=res[2]||{},games=res[3]||{},points=res[4]||{},follows=res[5]||{},lessons=res[6]||{},memes=res[7]||{},pcomments=res[8]||{},ideas=res[9]||{};
     var map={};
-    Object.keys(RESERVED_MEMBERS).forEach(function(u){map[u]={testUser:true,builtin:true};});
-    Object.keys(members).forEach(function(u){var m=members[u]||{};var e=map[u]||{};map[u]={testUser:m.testUser!==false,builtin:!!e.builtin,joinedAt:m.joinedAt||null};});
-    function ensureUser(n){n=normUser(n||'');if(!n)return;if(!map[n])map[n]={testUser:true,builtin:false,joinedAt:null};}
+    Object.keys(members).forEach(function(u){var m=members[u]||{};map[u]={testUser:m.testUser!==false,joinedAt:m.joinedAt||null};});
+    function ensureUser(n){n=normUser(n||'');if(!n)return;if(!map[n])map[n]={testUser:true,joinedAt:null};}
     Object.keys(profiles).forEach(ensureUser);
     Object.keys(lessons).forEach(function(k){ensureUser((lessons[k]||{}).createdBy);});
     Object.keys(ideas).forEach(function(k){var d=ideas[k]||{};ensureUser(d.by||d.createdBy);});
     Object.keys(memes).forEach(function(k){ensureUser((memes[k]||{}).postedBy);});
     Object.keys(map).forEach(function(u){
       var p=profiles[u]||{};var e=map[u];
-      e.role=roles[u]||(e.builtin?'member':'user');
+      e.role=roles[u]||'user';
       e.bio=p.bio||p.about||'';e.emoji=safeEmoji(p.emoji||p.avatar);e.img=profileImg(p);e.hasBadge=!!p.hasBadge;
       e.lessons=[];e.ideas=[];e.memes=0;e.comments=[];
       e.points=(points[u]&&(points[u].total!=null?points[u].total:points[u]))||0;
@@ -6739,8 +6736,6 @@ function saveCustomTheme(t){
    MATH CHAT  — native Matix rebuild of the club chat page
    Same database as the website: /chats/<a__b>/messages, /chatMeta, /presence
    ===================================================================== */
-var MC_CORE=['ghadi','dahlia','yara','jad','marwan','mak','hicham'];
-var MC_DISPLAY={ghadi:'Ghadi',dahlia:'Dahlia',yara:'Yara',jad:'Jad',marwan:'Marwan',mak:'Mohammad-ali',hicham:'Hicham'};
 var MC_STICKERS=['π','∞','√','∑','∫','θ','Δ','λ','φ','≠','≈','≤','≥','±','÷','×','∈','∀','∃','🧮','📐','📏','📊','📈','🤓','💯','➕','➖','🟰'];
 var MC_EMOJI=['���','😂','😍','👍','🎉','🔥','😎','🤔','😭','🙌','❤️','😅','🤯','👏','🥳','😴','🤝','🙏','💪','✅','🙋','🙄','🙊','🙃'];
 var MC={who:null,users:{},roles:{},profiles:{},msgs:[],last:{},unread:{},poll:null,slow:null,typing:0,otherRead:0,otherTyping:0,online:false,q:''};
@@ -6749,7 +6744,7 @@ function mcId(a,b){return [a,b].sort().join('__');}
 function mcName(u){
   var p=MC.profiles[u];
   if(p&&p.displayName)return p.displayName;
-  return MC_DISPLAY[u]||u;
+  return u;
 }
 /* #7: school roles live in /school_admins and /teachers, not /roles; read them once per session */
 var SCHOOL_ROLES={teachers:{},admins:{},me:null};
