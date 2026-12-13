@@ -190,8 +190,8 @@ function playFor(l,k){var A=W.mxArcade;if(!A){toast(T('Games could not load.'),'
   var t=topicOf(l),gs=gradeGames(gradeNum(l.grade)),g=gs.length?gs[(k==null?Math.floor(Math.random()*gs.length):k)%gs.length]:null;
   if(g&&t&&A.startTopic)A.startTopic(g.id,t.id);else if(t&&A.quest)A.quest(t);else if(g)A.start(g.id);}
 function breakGame(l,k){var gs=gradeGames(gradeNum(l.grade));return gs.length?gs[k%gs.length]:null;}
-/* 🎯 the old practice course on the same topic */
-function practice(l){closePlayer(true);setTimeout(function(){W.LX_PENDING_TOPIC=T(l.title);try{W.openTab({kind:'learn'});}catch(e){}},60);}
+/* 🎯 practice: back to My course in Math Learn */
+function practice(l){closePlayer(true);setTimeout(function(){try{W.openTab({kind:'learn'});}catch(e){}},60);}
 
 /* Find my level: two questions per grade from the lesson quizzes; go up while both are right */
 function findLevel(done){
