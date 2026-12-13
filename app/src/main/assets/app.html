@@ -6,6 +6,7 @@
 <title>Matix — Workspace</title>
 <!-- MAT-24: Sentry error reporting, started first so it sees early errors. SDK 11.26.0 bundled locally (works offline). -->
 <script src="js/vendor/sentry.tracing.min.js"></script>
+<script src="js/matix-version.js"></script>
 <script src="js/matix-sentry.js"></script>
 <script src="js/matix-stats.js"></script>
 <style>
@@ -7456,8 +7457,9 @@ function barPanelFill(){
   if(n)n.textContent=logged?('@'+ME):'Not signed in';
   if(r)r.textContent=logged?myRoleLabel():'sign in to see your profile';
   if(a)a.textContent=logged?initials(ME):'?';
-  if(i)i.innerHTML='Matix — the Math Club · v2.0.0<br>'
-    +(document.body.classList.contains('desktop')?'Desktop app':'Browser')
+  var V=window.MX_VERSION||{}; /* js/matix-version.js (MAT-32) */
+  if(i)i.innerHTML='Matix — the Math Club · v'+esc(String(V.name||'?'))+(V.build?' ('+esc(String(V.build))+')':'')+'<br>'
+    +esc(typeof V.where==='function'?V.where():'Browser')
     +' · '+(document.body.classList.contains('dark')?'Dark':'Light')+' mode · brightness '+getBright()+'%'+' · '+(LANG_NAMES[getLang()]||'English')
     +(logged?('<br>Signed in as @'+esc(ME)+(isOwner()?' (owner)':'')):'');
   applyMotion(getMotion());applyQuiet(getQuiet());
