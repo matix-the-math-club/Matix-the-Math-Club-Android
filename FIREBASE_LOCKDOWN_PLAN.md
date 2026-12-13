@@ -62,8 +62,11 @@ Other things I found on the way:
   out**. With locked rules that can't work, and it can't be made safe without a small server step (see step 9).
 - Kept-signed-in members skip the email check: `app.html` lets them in before `matix-account.js` loads.
   The new password check handles this. I left the email check as it was.
-- `/config` is readable by every member and holds `geminiKey` (and the EmailJS keys). The key still works
-  after the lockdown, so remove it if it's unused (Matix AI is gone), or rotate it.
+- `/config` is readable by every member and holds `geminiKey` (and the EmailJS keys). Tracked in **MAT-27**.
+  No current code (apps 1.2.5+, website) reads it. Store app 1.2.4 reads it at start, keeps a copy on the
+  device, and **writes that copy back** to `/config/geminiKey` when the database's copy is missing or different.
+  So turn the key off in Google AI Studio first, then delete it from `/config` (it may come back, but dead).
+  Without a working key, 1.2.4's Matix AI shows "No AI key yet" or an error in the chat; nothing crashes.
 - `matix-stats.js` still sends `app_version '1.2.5'` from 1.2.6. I didn't touch it (PostHog), but it means
   PostHog can't tell you how many people are on 1.2.6. Use Play Console / App Store Connect for that.
 
