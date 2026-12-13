@@ -183,4 +183,6 @@ for (const s of [1, 2, 3]) {
   fs.writeFileSync(path.join(out, files[s]), json);
   console.log(files[s], (json.length / 1024).toFixed(1) + ' KB');
 }
+/* the ideas board database (separate Firebase project, MAT-26) */
+require('./build-ideas-rules.js').writeAll();
 module.exports = { build };

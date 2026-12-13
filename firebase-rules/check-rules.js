@@ -7,10 +7,13 @@
      node firebase-rules/check-rules.js
 
    Each row: who does what, and whether stage 1 / 2 / 3 should allow it.
+   The ideas board database (MAT-26) is checked after the main one, in its own namespace,
+   with ideas-stage1-fence.json / ideas-stage2-readonly.json / ideas-stage3-closed.json.
    ===================================================================== */
 'use strict';
 const HOST = process.env.EMU || 'http://127.0.0.1:9000';
 const NS = 'matix-rules-check';
+const NS_IDEAS = 'matix-ideas-check';
 const SUF = '@users.matixthemathclub.com';
 const fs = require('fs');
 const path = require('path');
@@ -33,9 +36,9 @@ const WHO = {
   gmail: tok('ghadi', 'ghadi@gmail.com'),           /* right uid, wrong email domain */
   kid: tok('R4nd0mUid_newkid_000000000cc', 'newkid' + SUF), /* brand-new sign-up from 1.2.6 */
 };
-async function call(who, method, p, body) {
+async function call(who, method, p, body, ns) {
   /* the apps send the token as ?auth=, like mxDbUrl in js/matix-auth.js */
-  const q = `${HOST}${p}.json?ns=${NS}` + (WHO[who] ? '&auth=' + WHO[who] : '');
+  const q = `${HOST}${p}.json?ns=${ns || NS}` + (WHO[who] ? '&auth=' + WHO[who] : '');
   const headers = { 'Content-Type': 'application/json' };
   if (who === 'admin') headers.Authorization = 'Bearer owner';
   const r = await fetch(q, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -126,6 +129,52 @@ async function seed(stage) {
   r = await call('admin', 'PUT', '/', SEED);
   if (r !== 200) throw new Error('seed ' + r);
 }
+/* ---------- ideas board database (separate project; the apps never send a token there) ---------- */
+const IDEAS_SEED = {
+  ideas: {
+    i1: { text: 'A streak tracker', by: 'bob', at: 1, votes: 1 },
+    i2: { text: 'Old idea', by: 'carl', at: 2, votes: 3, voters: { bob: true, zed: true } },
+    i3: { text: 'Written before the shape checks', by: 'zed', at: 3, votes: 1, note: 'an extra field' },
+  },
+};
+const IDEA_OK = { text: 'Multiplayer tournaments', by: 'bob', at: 1765600000000, votes: 1, voters: {} };
+const IDEAS_CASES = [
+  ['old', 'GET', '/', undefined, false, false, false],
+  ['old', 'PUT', '/spam', { x: 1 }, false, false, false],
+  ['old', 'GET', '/ideas', undefined, true, true, false],
+  ['old', 'GET', '/ideas/i1', undefined, true, true, false],
+  /* post, vote, delete exactly as the apps do (renderIdeas / loadIdeas in app.html) */
+  ['old', 'POST', '/ideas', IDEA_OK, true, false, false],
+  ['old', 'PATCH', '/ideas/i1', { votes: 2, voters: { bob: true } }, true, false, false],
+  ['old', 'PATCH', '/ideas/i2', { votes: 4, voters: { bob: true, zed: true, dave: true } }, true, false, false],
+  ['old', 'DELETE', '/ideas/i1', undefined, true, false, false],
+  /* an idea saved earlier with an extra field can still be voted on and deleted */
+  ['old', 'PATCH', '/ideas/i3', { votes: 2, voters: { bob: true } }, true, false, false],
+  ['old', 'DELETE', '/ideas/i3', undefined, true, false, false],
+  /* whole-branch writes */
+  ['old', 'DELETE', '/ideas', undefined, false, false, false],
+  ['old', 'PUT', '/ideas', { x: IDEA_OK }, false, false, false],
+  /* shape checks */
+  ['old', 'POST', '/ideas', Object.assign({}, IDEA_OK, { text: 'x'.repeat(2001) }), false, false, false],
+  ['old', 'POST', '/ideas', Object.assign({}, IDEA_OK, { text: '' }), false, false, false],
+  ['old', 'POST', '/ideas', Object.assign({}, IDEA_OK, { votes: 'lots' }), false, false, false],
+  ['old', 'POST', '/ideas', Object.assign({}, IDEA_OK, { at: 'today' }), false, false, false],
+  ['old', 'POST', '/ideas', Object.assign({}, IDEA_OK, { by: 5 }), false, false, false],
+  ['old', 'POST', '/ideas', Object.assign({}, IDEA_OK, { voters: { bob: 'yes' } }), false, false, false],
+  ['old', 'POST', '/ideas', Object.assign({}, IDEA_OK, { extra: 'x'.repeat(100) }), false, false, false],
+  ['old', 'PUT', '/ideas/i1/text', 'x'.repeat(2001), false, false, false],
+  /* a main-project token means nothing here (in the emulator it is just "signed in"): same answers */
+  ['bob', 'GET', '/', undefined, false, false, false],
+  ['bob', 'GET', '/ideas', undefined, true, true, false],
+];
+async function seedIdeas(stage) {
+  const { files } = require('./build-ideas-rules.js');
+  const rules = fs.readFileSync(path.join(__dirname, files[stage]), 'utf8');
+  let r = await fetch(`${HOST}/.settings/rules.json?ns=${NS_IDEAS}`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: rules });
+  if (!r.ok) throw new Error('ideas rules not accepted: ' + (await r.text()));
+  r = await call('admin', 'PUT', '/', IDEAS_SEED, NS_IDEAS);
+  if (r !== 200) throw new Error('ideas seed ' + r);
+}
 (async () => {
   let bad = 0;
   for (const stage of [1, 2, 3]) {
@@ -144,6 +193,15 @@ async function seed(stage) {
     const st = await call(w, m, p, b); if (st === 200) { bad++; console.log('stage 2 legacyOpen=false WRONG: ' + m + ' ' + p + ' allowed'); }
   }
   const st = await call('bob', 'GET', '/members/bob'); if (st !== 200) { bad++; console.log('stage 2 legacyOpen=false WRONG: bob cannot read own record'); }
+  for (const stage of [1, 2, 3]) {
+    for (const c of IDEAS_CASES) {
+      await seedIdeas(stage);
+      const st = await call(c[0], c[1], c[2], c[3], NS_IDEAS);
+      const allowed = st === 200, want = c[3 + stage];
+      if (allowed !== want) { bad++; console.log(`ideas stage ${stage} WRONG: ${c[0]} ${c[1]} ${c[2]} -> ${st} (wanted ${want ? 'allowed' : 'denied'})`); }
+    }
+    console.log(`ideas stage ${stage}: ${IDEAS_CASES.length} rows checked`);
+  }
   console.log(bad ? `${bad} problem(s)` : 'all rows as expected');
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e.message); process.exit(2); });

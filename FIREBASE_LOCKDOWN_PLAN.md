@@ -1,6 +1,7 @@
 # Locking the matix database without locking out old users (MAT-15, MAT-22)
 
-Database: `matix-1d538-default-rtdb`. Everything here was done locally. Nothing was published, pushed,
+Databases: `matix-1d538-default-rtdb` (main) and `matix-the-math-club-views-default-rtdb` (the ideas board,
+a separate Firebase project: see [The ideas board database](#the-ideas-board-database-mat-26)). Everything here was done locally. Nothing was published, pushed,
 or changed in Firebase, EmailJS or the stores, and the live database was never read.
 
 ## Status (Dec 12, 2026)
@@ -137,6 +138,54 @@ teacher. Signed-out visitors also lose arcade leaderboards and store buttons.
 as the app (step 8). The stage-3 rules already keep what signed-out visitors and PIN-only students need:
 `/arcade/top`, `/site`, `/siteContent`, `/config/minVersion`, and Matix Present players, answers and heartbeats.
 
+## The ideas board database (MAT-26)
+
+The Ideas page doesn't use the main database. `IDEAS_FB` in `app.html` points at
+`matix-the-math-club-views-default-rtdb`, which belongs to a **separate Firebase project**. The website doesn't use it.
+
+What the apps do there, all without a token:
+
+| What | Where in `app.html` | Request |
+|---|---|---|
+| Show the board | `loadIdeas` | `GET /ideas` (the whole list) |
+| Post an idea | `renderIdeas` | `POST /ideas` with `{text, by, at, votes: 1, voters: {}}` |
+| Vote | `loadIdeas` | `PATCH /ideas/<id>` with `{votes, voters: {<username>: true}}` |
+| Delete (shown to the poster and owners; checked in the app only) | `loadIdeas` | `DELETE /ideas/<id>` |
+| Owner data screen | owner data load | `GET /ideas` |
+
+Versions: store apps **1.2.4 and 1.2.5** and the current code all do exactly this. One more thing in 1.2.4 only:
+Matix AI's `post_idea` tool wrote `{text, author, at, votes: 0}` to the **main** database's `/ideas`, which
+the board never shows. That is why `ideas` is in the main rules' `CONTENT` list. Matix AI is gone from 1.2.5.
+
+**Why the main plan's sign-in check can't just be copied:**
+- Rules can only read their own database. The ideas rules can't see the main database's `/authLinks`,
+  `/roles`, `/bans` or `/config/legacyOpen`, so they can't tell who is signed in as whom, who is an owner,
+  or which stage the main database is in.
+- A Firebase Auth token belongs to one project. A token from `matix-1d538` isn't valid in the ideas project
+  unless that project also gets Auth (a second copy of every account) or a server makes tokens for it.
+- **Watch out in 1.2.6:** `mxDbUrl` (`js/matix-auth.js`) adds the main project's token to *every*
+  `firebaseio.com` address, the ideas database included. The ideas database will most likely refuse a token
+  from another project, even with open rules, so with the API key in, 1.2.6's Ideas page would stop loading.
+  Confirm this in step 0's test project. So the ideas move below has to ship in the same update as the key.
+
+| Option | Good | Bad |
+|---|---|---|
+| **A. 1.2.6 moves the board into the main database's `/ideas`** and the old ideas are copied over; the ideas database goes read-only, then closed | one database, one set of rules (`/ideas` is already covered: members read and write, banned members can't); no second Auth; fixes the token problem above | old apps (ideas database) and 1.2.6 (main) see two boards while both are in use, until the copy is repeated; in the main rules any member can delete any idea (the app only offers it to the poster and owners), the same as other shared lists |
+| B. Turn on Auth in the ideas project too | the board stays where it is | every member needs a second Auth account and a second import; two token refreshes; `mxDbUrl` needs to know which token goes where |
+| C. A server (Firebase Function / Vercel) that checks the main token and writes ideas | real per-member checks | a server to write, run and pay for, for one small page |
+| D. Stage 1 fence only, forever | no app work | anyone can still post, vote and delete any idea without the app |
+
+**Pick: A.** The ideas database gets its own three rule files (`firebase-rules/build-ideas-rules.js`):
+
+| File | Publish when | Old apps (1.2.4 / 1.2.5) |
+|---|---|---|
+| `ideas-stage1-fence.json` | any time (step 1b) | work exactly as now. Closes reading the whole database, new branches, and wiping or replacing all of `/ideas` at once. Each idea must have the shape the apps write: `text` a string of 1–2000 characters, `by` a string, `at` and `votes` numbers, `voters` a map of `true`, no other fields. Ideas already in the database aren't touched. |
+| `ideas-stage2-readonly.json` | at the lock (step 10b), after the last copy | still see the board; posting, voting and deleting fail quietly |
+| `ideas-stage3-closed.json` | when old apps are gone (step 12) | nothing (they're behind the update screen by then) |
+
+`check-rules.js` checks all three against the local emulator: 22 rows per stage (the apps' real post, vote
+and delete; whole-branch writes; wrong shapes; an old idea with an extra field can still be voted on).
+
 ## Rollout order
 
 Timings assume Play and Apple review take a few days. "Old versions keep working" ends at step 10.
@@ -145,16 +194,20 @@ Timings assume Play and Apple review take a few days. "Old versions keep working
 |---|---|---|---|
 | **0** | **Test the hash import in a throwaway Firebase project** (10 minutes): make a members JSON with 2 fake users (one 4-character password), run the import tool, `firebase auth:import … --project <test-project>`, then sign in with the REST `signInWithPassword` call. Confirms the hash format and that short passwords sign in. The Auth emulator can't check this: it ignores imported hash settings. | you | — |
 | **1** | Back up the database (console → Export JSON). Publish **`stage1-fence.json`**. Smoke-test 1.2.4, 1.2.5, the website, a teacher page and Matix Present. | you, **today** | work |
+| **1b** | **Ideas database** (project `matix-the-math-club-views`): look at its live rules (Realtime Database → Rules) and note them down, back it up (Data → ⋮ → Export JSON), then publish **`ideas-stage1-fence.json`** there. Smoke-test posting, voting and deleting an idea in 1.2.4 and 1.2.5. | you, with step 1 | work |
 | **2** | Turn on the **Email/Password** provider in Firebase Auth (and nothing else, no anonymous). | you | work |
 | **3** | Export the database again. Run `node tools/firebase-auth-import/import-members.js <export.json>`. Then `firebase auth:import auth-users.json --hash-algo=SHA256 --rounds=1 --hash-input-order=SALT_FIRST --project matix-1d538`, then `firebase database:update / db-links.json --project matix-1d538`. Check the counts it prints and `skipped.txt` (members with no password at all can't sign in today either). Delete the output folder afterwards. | you, **before any app has the API key** | work |
-| **4** | Put the Web API key in `MX_FB_API_KEY` (`js/matix-auth.js`, both repos). Ship **1.2.6** (code 36) to production on Play and to the App Store. | you | work |
+| **3b** | **Ideas copy:** look at the main database's `/ideas` first (stray ideas from 1.2.4's Matix AI, with `author` instead of `by`: delete them, or rename the field). Export the ideas database's `/ideas` and add it to the main database's `/ideas` (`firebase database:update /ideas ideas.json --project matix-1d538`; the keys are unique, so nothing is overwritten). | you, just before step 4 | work |
+| **4** | Put the Web API key in `MX_FB_API_KEY` (`js/matix-auth.js`, both repos). Ship **1.2.6** (code 36) to production on Play and to the App Store. 1.2.6 must also read and write ideas in the main database's `/ideas` (drop `IDEAS_FB`), or its Ideas page breaks (see MAT-26). | you | work |
 | **5** | Set `/config/legacyOpen = true`, then publish **`stage2-dual.json`**. (Order matters: without the switch, stage 2 is stage 3.) | you, any time after step 3 | work |
 | **6** | Deploy the website changes. The arcade version is now 33, so old apps load the new `arcade.js`. Then set `/config/oldAppNotice = "soft"`. | you, when 1.2.6 is live in both stores | work, see "please update" once a day |
-| **7** | Re-run step 3 every few days while stage 2 is on: it moves members who joined from an old app, and updates Auth for those who changed their password in an old app. It's safe to repeat (members who signed up in 1.2.6 are left alone). | you | work |
+| **7** | Re-run step 3 every few days while stage 2 is on: it moves members who joined from an old app, and updates Auth for those who changed their password in an old app. It's safe to repeat (members who signed up in 1.2.6 are left alone). Also copy ideas posted from old apps since step 3b: only keys not yet in the main `/ideas` (a key already there would lose the votes 1.2.6 users gave it). | you | work |
 | **8** | Website on Firebase Auth: load `matix-auth.js` on the site and route `req()` in `site.js`, `api()`/`watch()` in `matix-present.js` (EventSource needs `?auth=` too), and `matix-school.js` through it. Teacher-made accounts call `mxAuth.create` for each student (it signs up *as the student* over REST without signing the teacher out). | code, before stage 3 | — |
 | **9** | Forgot-password and "new password for a student/teacher" need a small server step once locked: a Vercel function (the site already has a Vercel copy) or a Firebase Function that keeps codes server-side and sets the new password with the Admin SDK. Until it exists, the app tells signed-out members to ask the owner. | code + a server, before stage 3 (or accept owner-only resets for a while) | — |
 | **10** | **Lock:** when 1.2.6+ is ≥ 90–95 % of active installs (Play Console / App Store Connect), at least **3–4 weeks** after step 4, and steps 8–9 are done: run step 3 once more, set `/config/oldAppNotice = "hard"` and `/config/minVersion = "1.2.6"`, check `/roles` has no unexpected `owner`, then set `/config/legacyOpen = false`. Watch for a day (undo = set it back to `true`). | you | stop (hard update screen) |
+| **10b** | Copy the last new ideas (as in step 7), then publish **`ideas-stage2-readonly.json`** in the ideas project. | you, with step 10 | stopped already |
 | **11** | Publish **`stage3-locked.json`**. Apply `strip-passwords.json` from the last import run (removes every plain `password`). In 1.2.7, set `MX_KEEP_PLAIN_PASSWORD` to plain `false` and remove the old-check fallback. | you | — |
+| **12** | When 1.2.4 / 1.2.5 are no longer in use (Play Console / App Store Connect show no active installs): publish **`ideas-stage3-closed.json`**, keep the step-1b export, and later delete the ideas database. | you | — |
 
 **Has to be in 1.2.6 (all done on the local branch):** Auth-first sign-in, `mxAuth.create` at sign-up,
 `/directory`, the password-once and longer-password screens, the `minVersion` screen, the `legacyOpen` switch,

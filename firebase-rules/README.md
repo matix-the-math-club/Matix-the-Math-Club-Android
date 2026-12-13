@@ -9,12 +9,21 @@ Nothing in this folder has been published. The plan, and why each stage exists, 
 | `stage2-dual.json` | after the import (plan steps 3–5) | keep working while `/config/legacyOpen` is `true` |
 | `stage3-locked.json` | after the stage-3 checklist in the plan | stop working (they get the "please update" screen) |
 
+The ideas board has its own database in a separate Firebase project (`matix-the-math-club-views`), so it has its own
+files, published in **that** project's console (plan section "The ideas board database", MAT-26):
+
+| File | Publish when | Old apps (1.2.4 / 1.2.5) |
+|---|---|---|
+| `ideas-stage1-fence.json` | with stage 1 (plan step 1b) | keep working exactly as now |
+| `ideas-stage2-readonly.json` | at the lock, after the last copy into the main `/ideas` (step 10b) | see the board, can't post or vote |
+| `ideas-stage3-closed.json` | when old apps are gone (step 12) | — |
+
 `../firebase-rules.json` is now a copy of `stage3-locked.json`. The old draft in it locked everybody out,
 including 1.2.6 (see the plan, "What the old draft gets wrong").
 
 ## Changing the rules
 
-Edit `build-rules.js`, then:
+Edit `build-rules.js` (or `build-ideas-rules.js` for the ideas database), then (this builds both):
 
 ```bash
 node firebase-rules/build-rules.js
@@ -41,7 +50,11 @@ java -jar ~/.cache/firebase/emulators/firebase-database-emulator-v*.jar --port 9
 node firebase-rules/check-rules.js
 ```
 
-Last run: all 62 rows as expected in all three stages, plus the stage-2 switch (`legacyOpen` = `false`) behaving like stage 3.
+It then checks the ideas database files: 22 requests per stage (the apps' own post, vote and delete, whole-branch writes,
+wrong shapes) in a second emulator namespace.
+
+Last run (Dec 13, 2026): all 62 rows as expected in all three stages, plus the stage-2 switch (`legacyOpen` = `false`) behaving like stage 3,
+and all 22 ideas rows in all three ideas stages.
 
 ## Firebase Rules Simulator (Rules Playground) spot checks
 

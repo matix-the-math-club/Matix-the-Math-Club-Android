@@ -1,0 +1,33 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "ideas": {
+      ".read": true,
+      "$id": {
+        ".write": true,
+        "text": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 2000"
+        },
+        "by": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 64"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "votes": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "voters": {
+          ".validate": "newData.hasChildren()",
+          "$u": {
+            ".validate": "newData.val() === true && $u.length <= 64"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}
