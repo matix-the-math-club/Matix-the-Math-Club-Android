@@ -87,7 +87,7 @@ How it works:
 
 See `QA_REPORT.md`. Compilation is not proof of complete on-device correctness: upload pickers, WebRTC calls, speech recognition, keyboard behavior, popup handling, and device-specific WebView behavior need a real Android run.
 
-The optional Learn Anything server at `http://127.0.0.1:8787` is not included or started by this app. On a phone that address refers to the phone, not your development computer. Remote Firebase, AI services, and any configured server must be available and allow the app's origin. Prefer HTTPS for remote endpoints; arbitrary cleartext servers and mixed content are blocked. Loopback/emulator cleartext exceptions are declared only for local development.
+Remote Firebase and any configured server must be available and allow the app's origin. Prefer HTTPS for remote endpoints; arbitrary cleartext servers and mixed content are blocked. Loopback/emulator cleartext exceptions are declared only for local development.
 
 Android WebView does not guarantee desktop folder-upload (`webkitdirectory`) or browser speech-recognition support. Use ordinary/multiple file selection where directory selection is unavailable. Browser-managed remote downloads open externally; blob/data downloads are not bridged.
 

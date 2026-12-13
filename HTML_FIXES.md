@@ -8,7 +8,6 @@ The bundled `app/src/main/assets/app.html` comes directly from the supplied `app
 - Games list / My projects / project detail / editor: responses no longer update a removed or replaced screen.
 - Messages: late notification responses no longer render into missing `msgBody`; message builders also guard missing output targets.
 - Users list/detail and Changelog: guard asynchronous responses and failure handlers after navigation.
-- AI key test: ignore output if the settings result element has been removed.
 
 The initial local test reproduced `Cannot set properties of null (setting innerHTML)` on Home, Games, and Messages. The repaired normal/rapid-navigation tests completed without uncaught JavaScript exceptions.
 

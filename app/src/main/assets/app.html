@@ -132,7 +132,6 @@
   .pcard .pn{font-weight:700;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pcard .pb{font-size:.8rem;color:var(--muted);margin-top:2px}
   .tag{display:inline-block;font-size:.66rem;font-weight:700;padding:1px 7px;border-radius:20px;background:var(--blue-soft);color:var(--blue);margin-left:6px;vertical-align:middle}
-  .tag.ai{background:#efe9ff;color:var(--brand)}
   .tag.draft{background:#f0efed;color:var(--muted)}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
   .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:20px}
@@ -450,7 +449,6 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--brand);b
 .pcard{transition:transform .14s,box-shadow .14s}
 .pcard:hover{transform:translateY(-3px)}
 .tag.draft{background:var(--soft);color:var(--muted)}
-.tag.ai{background:linear-gradient(135deg,rgba(91,70,201,.16),rgba(247,166,0,.16));color:var(--brand2)}
 .btn.sm{transition:transform .1s}
 .btn.sm:active{transform:scale(.96)}
 .seg button.active{box-shadow:0 2px 8px rgba(91,70,201,.28)}
@@ -585,13 +583,6 @@ body.dark .tb-panel{background:#1e1e22}
 .u-ban.on{border-color:#16a34a;color:#16a34a}
 .btn.liked{color:#e5484d;border-color:rgba(229,72,77,.45)}
 
-.ai-keyrow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-.ai-keyrow input{flex:1;min-width:200px;padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font-family:ui-monospace,Menlo,monospace;font-size:.82rem}
-.ai-keyok{font-size:.8rem;color:var(--muted);margin-bottom:12px}
-.ai-keyok .lnk{border:none;background:none;color:var(--brand);font-weight:700;cursor:pointer;text-decoration:underline;font-size:.8rem;padding:0}
-.ai-head .lnk{border:none;background:none;color:var(--muted);cursor:pointer;font-size:.78rem;padding:4px 8px;flex-shrink:0;white-space:nowrap}
-.ai-head .lnk:hover{color:var(--brand)}
-body.dark .ai-keyrow input{background:#1d1d1d}
 
 /* ---------- Math Chat ---------- */
 .mc{display:flex;height:100%;overflow:hidden}
@@ -3256,7 +3247,7 @@ function gamesList(c){
     arr.sort(function(a,b){return likeCount(b)-likeCount(a);});
     var g=gameGrid;
     if(!arr.length){g.innerHTML='<div class="empty"><div class="big">🎮</div>No games yet — be the first to publish one!</div>';return;}
-    g.innerHTML='<div class="grid">'+arr.map(function(p){return '<div class="pcard" data-open="'+p.id+'">'+thumbBox(p)+'<div class="meta"><div class="pn">'+esc(p.name||'Untitled')+(p.madeWithAI?'<span class="tag ai">✨ AI</span>':'')+'</div><div class="pb">by @'+esc(p.author||'?')+' · '+(iLike(p)?'❤':'🤍')+' '+likeCount(p)+'</div></div></div>';}).join('')+'</div>';
+    g.innerHTML='<div class="grid">'+arr.map(function(p){return '<div class="pcard" data-open="'+p.id+'">'+thumbBox(p)+'<div class="meta"><div class="pn">'+esc(p.name||'Untitled')+'</div><div class="pb">by @'+esc(p.author||'?')+' · '+(iLike(p)?'❤':'🤍')+' '+likeCount(p)+'</div></div></div>';}).join('')+'</div>';
     g.querySelectorAll('[data-open]').forEach(function(card){card.onclick=function(){gamesView={name:'project',id:card.dataset.open};renderGames(c);};});
   });
 }
@@ -3269,7 +3260,7 @@ function gamesMine(c){
     o=o||{};var arr=Object.keys(o).map(function(k){var v=o[k]||{};v.id=k;return v;}).filter(function(v){return (v.author||'')===ME;}).sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);});
     var g=gameGrid;
     if(!arr.length){g.innerHTML='<div class="empty"><div class="big">📁</div>You haven’t made any games yet. Click “✨ New game” to start.</div>';return;}
-    g.innerHTML='<div class="grid">'+arr.map(function(p){var draft=p.published===false;return '<div class="pcard">'+thumbBox(p)+'<div class="meta"><div class="pn">'+esc(p.name||'Untitled')+(draft?'<span class="tag draft">Draft</span>':(p.madeWithAI?'<span class="tag ai">✨ AI</span>':''))+'</div><div class="pb">❤ '+(p.loves||0)+'</div><div class="row" style="margin-top:9px;flex-wrap:wrap"><button class="btn sm ghost" data-open="'+p.id+'">Open</button><button class="btn sm ghost" data-edit="'+p.id+'">✏️ Edit</button><button class="btn sm ghost" data-pub="'+p.id+'" data-d="'+(draft?1:0)+'">'+(draft?'Publish':'Unpublish')+'</button><button class="btn sm danger" data-del="'+p.id+'">Delete</button></div></div></div>';}).join('')+'</div>';
+    g.innerHTML='<div class="grid">'+arr.map(function(p){var draft=p.published===false;return '<div class="pcard">'+thumbBox(p)+'<div class="meta"><div class="pn">'+esc(p.name||'Untitled')+(draft?'<span class="tag draft">Draft</span>':'')+'</div><div class="pb">❤ '+(p.loves||0)+'</div><div class="row" style="margin-top:9px;flex-wrap:wrap"><button class="btn sm ghost" data-open="'+p.id+'">Open</button><button class="btn sm ghost" data-edit="'+p.id+'">✏️ Edit</button><button class="btn sm ghost" data-pub="'+p.id+'" data-d="'+(draft?1:0)+'">'+(draft?'Publish':'Unpublish')+'</button><button class="btn sm danger" data-del="'+p.id+'">Delete</button></div></div></div>';}).join('')+'</div>';
     g.querySelectorAll('[data-open]').forEach(function(b){b.onclick=function(){gamesView={name:'project',id:b.dataset.open};renderGames(c);};});
     g.querySelectorAll('[data-pub]').forEach(function(b){b.onclick=function(){fbPatch('/hubprojects/'+b.dataset.pub,{published:b.dataset.d==='1'}).then(function(){gamesMine(c);});};});
     g.querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){customConfirm('Delete this game permanently?',function(){fbDel('/hubprojects/'+b.dataset.del).then(function(){gamesMine(c);toast('Game deleted');});});};});
@@ -3284,7 +3275,7 @@ function gamesProject(c,id){
     if(!gameTarget||$('gProj')!==gameTarget)return;
     if(!p){$('gProj').innerHTML='<div class="empty">Game not found.</div>';return;}
     var mine=ME===p.author||isOwner();
-    var h='<div class="page-title" style="font-size:1.7rem">'+esc(p.name||'Untitled')+(p.madeWithAI?'<span class="tag ai">✨ AI</span>':'')+'</div>';
+    var h='<div class="page-title" style="font-size:1.7rem">'+esc(p.name||'Untitled')+'</div>';
     h+='<div class="row" style="margin-bottom:14px"><div class="page-sub" style="margin:0">by @'+esc(p.author||'?')+'</div><button class="btn sm ghost'+(iLike(p)?' liked':'')+'" id="loveBtn" style="margin-left:auto">'+(iLike(p)?'❤':'🤍')+' '+likeCount(p)+'</button>'+(mine?'<button class="btn sm ghost" id="editBtn">✏ Edit</button><button class="btn sm danger" id="delBtn">Delete</button>':'')+'</div>';
     h+='<iframe class="stage" id="gStage" sandbox="allow-scripts allow-same-origin"></iframe>';
     $('gProj').innerHTML=h;
@@ -3488,7 +3479,7 @@ function renderGamePlay(c,id){
   fbGet('/hubprojects/'+id).then(function(p){
     var w=$('gPlay');if(!w)return;
     if(!p){w.innerHTML='<div class="empty"><div class="big">🎮</div>This game was deleted or could not be found.</div>';return;}
-    var h='<div class="page-title" style="font-size:1.6rem">'+esc(p.name||'Untitled')+(p.madeWithAI?'<span class="tag ai">✨ AI</span>':'')+'</div>';
+    var h='<div class="page-title" style="font-size:1.6rem">'+esc(p.name||'Untitled')+'</div>';
     h+='<div class="row" style="margin-bottom:14px"><div class="page-sub" style="margin:0">by @'+esc(p.author||'?')+'</div></div>';
     h+='<iframe class="stage" id="gPlayStage" sandbox="allow-scripts allow-same-origin"></iframe>';
     w.innerHTML=h;
@@ -8127,7 +8118,7 @@ body.dark .lx-mist{background:rgba(229,100,88,.12);border-color:rgba(229,100,88,
 }
 
 /* =====================================================================
-   LABS LAYER 2 CSS — gate, page heroes, AI chat, translator, theme,
+   LABS LAYER 2 CSS — gate, page heroes, translator, theme,
    global matix reskin
    ===================================================================== */
 
@@ -8501,7 +8492,7 @@ function lbPaintFeatured(){
 function lbPaintGrid(){
   var g=$('lbGrid');if(!g)return;
   g.innerHTML='';
-  var subs={games:'Play & build',ideas:'Suggest & vote',learn:'AI lessons + practice',points:'Leaderboard',ai:'Club-built math brain',theme:'Matix colours',translate:'AR \u00B7 EN \u00B7 FR \u2014 made by us',discussions:'Talk math',chat:'Rooms & calls',messages:'Your inbox',users:'The club',bugs:'Report a problem'};
+  var subs={games:'Play & build',ideas:'Suggest & vote',learn:'AI lessons + practice',points:'Leaderboard',theme:'Matix colours',translate:'AR \u00B7 EN \u00B7 FR \u2014 made by us',discussions:'Talk math',chat:'Rooms & calls',messages:'Your inbox',users:'The club',bugs:'Report a problem'};
   STATIC.concat(isOwner()?OWNER_SECTIONS:[]).forEach(function(s){
     if(s.kind==='home')return;
     var t=el('button','lb-tile','<span class="ti">'+esc(s.icon)+'</span><b>'+esc(tr(s.name))+'</b><span>'+esc(tr(subs[s.kind]||'Open'))+'</span>');
@@ -11949,18 +11940,6 @@ body.mx-kb .lb-dock{display:none}
 @media (max-width:360px){.lb-dock button[data-dock]{min-width:42px !important;padding:6px 6px !important}.lb-dock button small{font-size:.54rem}}
 @media (min-width:900px){.lb-dock button[data-dock]{min-width:72px;padding:9px 14px}.lb-dock button small{font-size:.68rem}.lb-dock button[data-dock]>span{font-size:1.2rem}}
 
-/* ===== 4. AI answer rendering (mx5-*) ===== */
-.mx5-work{margin:8px 0 2px;padding:10px 12px;border-radius:12px;background:var(--mxa-accent-soft,rgba(91,141,239,.12));border:1px solid var(--mxa-line,rgba(0,0,0,.1));color:var(--mxa-ink,#1c1d22)}
-.mx5-work>span{display:block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mxa-dim,#555);margin-bottom:4px}
-.mx5-steps{margin:0;padding-left:1.25em;display:grid;gap:4px;line-height:1.45;color:inherit}
-.mx5-md{line-height:1.55;overflow-wrap:anywhere}.mx5-md p{margin:.4em 0}.mx5-md ul,.mx5-md ol{margin:.3em 0;padding-left:1.3em}
-.mx5-code{margin:8px 0;padding:10px 12px;border-radius:10px;overflow-x:auto;font:600 .82rem/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:rgba(20,21,26,.07);color:var(--mxa-ink,#1c1d22);white-space:pre}
-body.dark .mx5-code{background:rgba(255,255,255,.08);color:#ecedf2}
-.mx5-note{opacity:.75}
-.mx5-eng{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;font-size:.72rem;font-weight:700;background:rgba(20,21,26,.07);color:var(--mxa-ink,#1c1d22)}
-.mx5-eng.on{background:rgba(32,160,96,.15);color:#0d7a45}
-body.dark .mx5-eng{background:rgba(255,255,255,.1);color:#e8e8ee}body.dark .mx5-eng.on{background:rgba(60,200,130,.18);color:#6fe3a8}
-@media(max-width:480px){.mx5-hide-sm{display:none}}
 
 /* ===== 5. MATH LEARN ADVENTURE (mlv-*) ===== */
 .mlv{--tc:#6a5cff;max-width:1040px;margin:0 auto;padding:clamp(12px,3vw,28px) clamp(12px,3vw,24px) 130px;color:var(--mxa-ink,#1c1d22);font-size:clamp(.95rem,.9rem + .25vw,1.08rem);box-sizing:border-box}

@@ -52,7 +52,8 @@ const CONTENT = ['learn', 'profiles', 'calls', 'hubprojects', 'points', 'learnai
   'point_requests', 'chatMeta', 'bugs', 'profile_comments', 'ideas', 'follows', 'lessons', 'home', 'apppages',
   'presence', 'member_notes', 'homework_done', 'hints', 'funny_memes', 'course', 'chatPing', 'call_invites',
   'student_of', 'homework', 'exercises', 'classes', 'friendReq', 'friendSent', 'schools', 'parents',
-  'ai_chats', 'ai_memory' /* store app 1.2.4 only (Matix AI, removed in 1.2.5) */];
+  'ai_chats', 'ai_memory' /* store app 1.2.4 only (Matix AI, removed in 1.2.5). No current code uses them:
+                             remove both here, and their data, once 1.2.4 is no longer in use (MAT-29). */];
 
 function build(stage) {
   const owner = OWNER(stage);
