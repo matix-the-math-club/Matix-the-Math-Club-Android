@@ -2,7 +2,7 @@
    Matix privacy links (1.1.1)
    Google Play requires a privacy policy link inside the app. It is shown:
    - on the sign-in / create-account screen
-   - in Settings → About
+   - in Settings → About (as "About & Privacy", the whole page)
    - in My User (with how to delete your account)
    - in the More menu
    Also: deleted-account backups are erased after 30 days, as the privacy
@@ -11,11 +11,12 @@
 (function(){
 'use strict';
 var D=document,W=window;
-var URL_PRIVACY='https://matixthemathclub.com/privacy/';
+var URL_PRIVACY='https://matixthemathclub.com/privacy/#privacy'; /* the Privacy policy part of the About & Privacy page */
+var URL_ABOUT='https://matixthemathclub.com/privacy/';
 var DELETE_MAIL='mailto:ghadimatix@gmail.com?subject=Delete%20my%20Matix%20account';
 function $(id){return D.getElementById(id);}
 function T(s){try{return typeof W.tr==='function'?W.tr(s):s;}catch(e){return s;}}
-function link(txt){return '<a href="'+URL_PRIVACY+'" target="_blank" rel="noopener">'+T(txt)+'</a>';}
+function link(txt,url){return '<a href="'+(url||URL_PRIVACY)+'" target="_blank" rel="noopener">'+T(txt)+'</a>';}
 
 function gate(){
   var card=D.querySelector('#gateAuth .gate-card');
@@ -26,7 +27,7 @@ function gate(){
 }
 function settings(){
   var i=$('tbInfo');if(!i||i.querySelector('.mx-legal-a'))return;
-  var a=D.createElement('div');a.className='mx-legal-a';a.innerHTML=link('Privacy Policy');i.appendChild(a);
+  var a=D.createElement('div');a.className='mx-legal-a';a.innerHTML=link('About & Privacy',URL_ABOUT);i.appendChild(a);
 }
 function myUser(){
   var wrap=D.querySelector('.mxa-me');if(!wrap||$('muPrivacy'))return;
