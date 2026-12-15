@@ -63,7 +63,7 @@ function isOwnerNow(){try{return typeof W.isOwner==='function'&&W.isOwner();}cat
 var CFG=null;
 /* strict: a failed read rejects instead of looking like "email sending is off" (two-step sign-in needs to know) */
 function loadCfg(force,strict){
-  if(CFG&&!force)return Promise.resolve(CFG);
+  if(CFG&&!force&&emailReady())return Promise.resolve(CFG);   /* "off" is never remembered */
   return get('/config/emailjs').then(function(v){v=v||{};
     CFG={serviceId:MXA_EMAILJS.serviceId||v.serviceId||'',templateId:MXA_EMAILJS.templateId||v.templateId||'',publicKey:MXA_EMAILJS.publicKey||v.publicKey||''};
     return CFG;
@@ -75,9 +75,10 @@ var PURPOSE={
   reset:{subject:'Reset your Matix password',message:'Use this code to reset your Matix password. If you did not ask for this, you can ignore this email.'},
   change:{subject:'Confirm your new Matix email',message:'Use this code to confirm this new email address for your Matix account.'},
   signin:{subject:'Your Matix sign-in code',message:'Use this code for two-step sign-in on Matix. If you did not try to sign in, ignore this email and change your password.'},
+  alias:{subject:'Confirm your Matix backup email',message:'Use this code to add this address as the backup email of your Matix account.'},
   test:{subject:'Matix email test',message:'Email sending works. This is a test code.'}
 };
-/* MAT-21: "purpose" (verify / reset / change / signin / test) lets the EmailJS template use fixed text per purpose;
+/* MAT-21: "purpose" (verify / reset / change / signin / alias / test) lets the EmailJS template use fixed text per purpose;
    subject and message are still sent so the current template and store apps 1.2.4 and older keep working. */
 async function sendMail(to,user,code,purpose){
   await loadCfg();
@@ -136,14 +137,50 @@ function sendErr(e){
 }
 
 /* ---------- account data ---------- */
-async function lookupEmail(e){var u=await get('/emailIndex/'+await emailKey(e));return typeof u==='string'?u:null;}
-async function emailFree(e,u){var o=await lookupEmail(e);return !o||o===u;}
+/* One email can be on many accounts.
+   /emailIndex/<hash> = one username (store apps 1.2.5 and older read only this: the first account that verified the email).
+   /emailAccounts/<hash>/<user> = true: every account with this email, as main or as backup email. */
+async function emailUsers(e){
+  var k=await emailKey(e);
+  var r=await Promise.all([get('/emailIndex/'+k),get('/emailAccounts/'+k)['catch'](function(){return null;})]);
+  var o=typeof r[0]==='string'?[r[0]]:[];
+  Object.keys(r[1]||{}).forEach(function(u){if(r[1][u]&&o.indexOf(u)<0)o.push(u);});
+  return o.slice(0,40);
+}
+/* sign-in by email: the accounts on this email that this password opens; null = no account has it */
+async function emailMatches(e,p){
+  var l=await emailUsers(e);if(!l.length)return null;
+  var ok=await Promise.all(l.map(function(u){return passOk(u,p);}));
+  return l.filter(function(u,i){return ok[i];});
+}
+async function linkEmail(u,e){
+  var k=await emailKey(e);
+  if(typeof await get('/emailIndex/'+k)!=='string')await put('/emailIndex/'+k,u);
+  var v={};v[u]=true;try{await patch('/emailAccounts/'+k,v);}catch(_){}   /* refused: the email still works, only the list of accounts on it misses this one */
+}
+async function unlinkEmail(u,e){
+  try{
+    var k=await emailKey(e),v={};v[u]=null;await patch('/emailAccounts/'+k,v);
+    if(await get('/emailIndex/'+k)!==u)return;
+    var next=(await emailUsers(e)).filter(function(x){return x!==u;})[0];
+    if(next)await put('/emailIndex/'+k,next);else await del('/emailIndex/'+k);
+  }catch(_){}
+}
+/* the backup email is stored scrambled like the main one (older apps don't know it and leave it alone) */
+function mail2(m){var v=m&&m.email2;return typeof v==='string'&&v?normE(W.mxDec?W.mxDec(v):v):'';}
 async function attachEmail(u,e){
   e=normE(e);
-  var m=await get('/members/'+enc(u))||{};
-  if(m.email&&normE(m.email)!==e){try{var ok=await emailKey(m.email);var o=await get('/emailIndex/'+ok);if(o===u)await del('/emailIndex/'+ok);}catch(_){}}
-  await put('/emailIndex/'+await emailKey(e),u);
-  await patch('/members/'+enc(u),{email:e,emailVerified:true,emailVerifiedAt:Date.now()});
+  var m=await get('/members/'+enc(u))||{},old=m.email?normE(m.email):'',two=mail2(m);
+  if(old&&old!==e&&old!==two)await unlinkEmail(u,old);
+  await linkEmail(u,e);
+  var rec={email:e,emailVerified:true,emailVerifiedAt:Date.now()};if(two===e)rec.email2=null;
+  await patch('/members/'+enc(u),rec);
+}
+async function attachBackup(u,e){
+  e=normE(e);var m=await get('/members/'+enc(u))||{},old=mail2(m);
+  if(old&&old!==e)await unlinkEmail(u,old);
+  await linkEmail(u,e);
+  await patch('/members/'+enc(u),{email2:W.mxEnc?W.mxEnc(e):e});
 }
 /* MAT-18: every password write goes through mxPassFields (app.html): passHash, plus the plain password while
    MX_KEEP_PLAIN_PASSWORD is true so store apps 1.2.4 and older can still sign in. */
@@ -186,7 +223,7 @@ W.refreshGate=function(){
   if($('gEmailFld'))$('gEmailFld').style.display=join?'':'none';
   if($('gForgot'))$('gForgot').style.display=join?'none':'';
 };
-function showMainCard(){var m=gateMain();if(m)m.style.display='';if(gateCard)gateCard.style.display='none';}
+function showMainCard(){var m=gateMain();if(m)m.style.display='';if(gateCard){gateCard.style.display='none';gateCard.innerHTML='';}}   /* emptied too: the code form has the same ids as the one in My User */
 function showGateCard(html){patchGate();var m=gateMain();if(m)m.style.display='none';gateCard.innerHTML=html;gateCard.style.display='';try{$('gate').scrollTop=0;}catch(e){}}
 
 async function doJoinEmail(rawU,pass,email){
@@ -200,7 +237,6 @@ async function doJoinEmail(rawU,pass,email){
   /* 1.2.6: /directory is public; /members can only be read while old apps are still allowed */
   var ex=typeof W.mxNameTaken==='function'?await W.mxNameTaken(u):await get('/members/'+enc(u)).catch(function(){return null;});
   if(ex)return 'taken';
-  if(!(await emailFree(email,u)))return 'emailtaken';
   if(typeof W.setUser==='function')W.setUser(u);
   /* 1.2.6: Auth account + /authLinks first: the rules only allow the link before /members/<u> exists */
   if(W.mxAuth&&W.mxAuth.on){
@@ -228,13 +264,14 @@ async function onGateBtn(){
         W.enterApp();return;
       }
       e.textContent=T({short:'Username needs at least 2 English letters or numbers (a-z, 0-9, _).',shortpass:'Password too short (min 6).',reserved:'That username is reserved.',long:'Username can be up to 24 letters.',taken:'That username is already taken.',
-        email:'Enter a real email address.',emailtaken:'That email is already used by another account.',offline:'Could not create the account. Check your connection and try again.'}[r]||'Could not create account.');
+        email:'Enter a real email address.',offline:'Could not create the account. Check your connection and try again.'}[r]||'Could not create account.');
     }else{
       var id=String(u||'').trim();
       if(id.indexOf('@')>0){
-        var found=null;try{found=await lookupEmail(id);}catch(x){}
-        if(!found){e.textContent=T('No account uses that email.');b.disabled=false;return;}
-        id=found;
+        var found=await emailMatches(id,p);
+        if(!found||!found.length){e.textContent=T(found?'Wrong username/email or password.':'No account uses that email.');b.disabled=false;return;}
+        id=found.length>1?await pickAccount(found):found[0];
+        if(!id){b.disabled=false;return;}
       }
       var ok=await W.doSignIn(id,p);
       if(ok){W.enterApp();return;}
@@ -243,6 +280,17 @@ async function onGateBtn(){
     }
   }catch(err){e.textContent=T('Something went wrong. Check your connection and try again.');}
   b.disabled=false;
+}
+
+/* one email, several accounts: only the ones this password opens are shown */
+function pickAccount(list){
+  return new Promise(function(res){
+    showGateCard('<div class="mxa-ic">👥</div><h2>'+esc(T('Which account?'))+'</h2><p class="mxa-sub">'+esc(T('This email has more than one account. Pick the one to open.'))+'</p>'
+      +list.map(function(u,i){return '<button class="mxa-btn mxa-pick" data-i="'+i+'" style="margin-top:8px">@'+esc(u)+'</button>';}).join('')
+      +'<button class="mxa-link" id="pkBack">← '+esc(T('Back to sign in'))+'</button>');
+    gateCard.querySelectorAll('.mxa-pick').forEach(function(n){n.onclick=function(){showMainCard();res(list[+n.dataset.i]);};});
+    $('pkBack').onclick=function(){showMainCard();res(null);};
+  });
 }
 
 /* ---------- forgot password (username + email → code → new password) ---------- */
@@ -264,7 +312,7 @@ function showForgot(prefU){
     try{
       var m=await get('/members/'+enc(u));
       if(!m||!m.email){er.textContent=T('This account has no email connected yet. Ask the owner for help.');busy(b,false,T('Send reset code'));return;}
-      if(normE(m.email)!==em){er.textContent=T('That username and email do not match.');busy(b,false,T('Send reset code'));return;}
+      if(normE(m.email)!==em&&mail2(m)!==em){er.textContent=T('That username and email do not match.');busy(b,false,T('Send reset code'));return;}
       await issueCode(u,'reset',em);
       showResetCode(u,em);
     }catch(x){
@@ -295,7 +343,9 @@ function wireResetCode(u,em,done,back){
     try{
       var r=await checkCode(u,'reset',$('rcCode').value);
       if(!r.ok){er.textContent=codeErr(r);busy(b,false,T('Change password'));return;}
-      await patch('/members/'+enc(u),await passFields(u,p1,{emailVerified:true,passwordChangedAt:Date.now()}));
+      var mm=await get('/members/'+enc(u))||{},ex={passwordChangedAt:Date.now()};
+      if(normE(mm.email)===em)ex.emailVerified=true;   /* a code sent to the backup email says nothing about the main one */
+      await patch('/members/'+enc(u),await passFields(u,p1,ex));
       var rev=Date.now();try{await patch('/members/'+enc(u),{sessionRev:rev});}catch(_){}
       done(rev);
     }catch(x){er.textContent=T('Something went wrong. Check your connection and try again.');busy(b,false,T('Change password'));}
@@ -337,7 +387,6 @@ function lockConnect(u,isNew){
     if(!validEmail(em)){er.textContent=T('Enter a real email address.');return;}
     busy(b,true,T('Sending…'));
     try{
-      if(!(await emailFree(em,u))){er.textContent=T('That email is already used by another account.');busy(b,false,T('Send code'));return;}
       await patch('/members/'+enc(u),{email:em,emailVerified:false});
       await issueCode(u,'verify',em,{email:em});LOCK_SENT=Date.now();
       lockCode(u,em);
@@ -360,7 +409,6 @@ function lockCode(u,em){
       var r=await checkCode(u,'verify',$('lkCode').value);
       if(!r.ok){er.textContent=codeErr(r);busy(b,false,T('Verify'));return;}
       var target=normE(r.rec.email||em);
-      if(!(await emailFree(target,u))){er.textContent=T('That email is already used by another account.');busy(b,false,T('Verify'));return;}
       await attachEmail(u,target);
       unlock();toast(T('Email verified ✓'),'ok');
       try{if(W.ACTIVE!=null&&typeof W.renderContent==='function'){var t=W.activeTab&&W.activeTab();if(t&&t.kind==='myuser')W.renderContent();}}catch(e){}
@@ -444,6 +492,9 @@ function drawAccount(u,m,staff,kid){
     +'<div class="mxa-kv"><span>'+esc(T('Username'))+'</span><b>@'+esc(u)+'</b></div>'
     +'<div class="mxa-kv"><span>'+esc(T('Email'))+'</span><b id="muEm">'+(em?esc(maskEmail(em)):'<i>'+esc(T('not connected'))+'</i>')+'</b>'
     +(em?'<button class="mxa-mini" id="muEmShow">'+esc(T('Show'))+'</button>':'')+'<span class="mxa-chip '+(ver?'ok':'no')+'">'+esc(T(ver?'Verified':'Not verified'))+'</span></div>'
+    +(em&&ver&&!(m.student||kid)?'<div class="mxa-kv"><span>'+esc(T('Backup email'))+'</span><b>'+(mail2(m)?esc(maskEmail(mail2(m))):'<i>'+esc(T('not connected'))+'</i>')+'</b>'
+      +'<button class="mxa-mini" id="muBe">'+esc(T(mail2(m)?'Change':'Add'))+'</button>'+(mail2(m)?'<button class="mxa-mini" id="muBeX">'+esc(T('Remove'))+'</button>':'')+'</div>'
+      +'<p class="mxa-note">'+esc(T('For sign-in and password reset codes when you cannot open your main email.'))+'</p>':'')
     +'<p class="mxa-note">🔒 '+esc(T('Only you can see your email. It is never shown on your profile.'))+'</p>'
     +'<div class="mxa-btns"><button class="btn" id="muChEm">✉️ '+esc(T(em?'Change email':'Connect email'))+'</button>'
     +'<button class="btn" id="muChPw">🔑 '+esc(T('Change password'))+'</button>'
@@ -455,7 +506,10 @@ function drawAccount(u,m,staff,kid){
   $('muChEm').onclick=function(){dlgEmail(u,em);};
   $('muChPw').onclick=function(){dlgPassword(u);};
   $('muForgot').onclick=function(){dlgForgot(u,em);};
-  if($('muTf'))$('muTf').onclick=function(){if(m.twoFactor&&m.twoFactor.on===true)dlgTfOff(u,em);else dlgTfOn(u,em);};
+  if($('muTf'))$('muTf').onclick=function(){if(m.twoFactor&&m.twoFactor.on===true)dlgTfOff(u,m);else dlgTfOn(u,m);};
+  if($('muTfA'))$('muTfA').onclick=function(){if(m.twoFactor&&m.twoFactor.totp)dlgAppOff(u,m);else dlgAppOn(u,m);};
+  if($('muBe'))$('muBe').onclick=function(){dlgBackup(u,em);};
+  if($('muBeX'))$('muBeX').onclick=function(){dlgBackupOff(u);};
   $('muOut').onclick=function(){try{W.doSignOut();}catch(e){}};
   $('muOutAll').onclick=function(){try{W.doSignOutAll();}catch(e){}};
 }
@@ -495,7 +549,6 @@ function dlgEmail(u,cur){
     busy(b,true,T('Sending…'));
     try{
       if(cur&&!(await passOk(u,$('deP').value))){er.textContent=T('Wrong password.');busy(b,false,T('Send code'));return;}
-      if(!(await emailFree(em,u))){er.textContent=T('That email is already used by another account.');busy(b,false,T('Send code'));return;}
       await issueCode(u,'change',em,{email:em});
       dlg('<h2>📬 '+esc(T('Check your email'))+'</h2><div class="mh-sub">'+esc(T('We sent an 8-character code to'))+' <b>'+esc(maskEmail(em))+'</b>.</div>'
         +'<label class="fl">'+esc(T('Code'))+'</label>'+codeInput('deC')+'<div class="err" id="deErr2"></div>'
@@ -509,6 +562,49 @@ function dlgEmail(u,cur){
       };
     }catch(x){er.textContent=sendErr(x);busy(b,false,T('Send code'));}
   };
+}
+/* asks for the current password, then goes on */
+function askPass(title,next){
+  dlg('<h2>'+esc(T(title))+'</h2><label class="fl">'+esc(T('Current password'))+'</label><input id="tfP" type="password" autocomplete="current-password">'
+    +'<div class="err" id="tfErr0"></div><button class="btn block" id="tfNext" style="margin-top:14px">'+esc(T('Continue'))+'</button>');
+  onEnter(['tfP'],'tfNext');
+  $('tfNext').onclick=async function(){
+    var b=this,er=$('tfErr0');er.textContent='';busy(b,true,T('Checking…'));
+    try{if(!(await passOk(me(),$('tfP').value))){er.textContent=T('Wrong password.');busy(b,false,T('Continue'));return;}await next();}
+    catch(x){if(er)er.textContent=T('Something went wrong. Check your connection and try again.');busy(b,false,T('Continue'));}
+  };
+}
+function dlgBackup(u,main){
+  askPass('Backup email',function(){
+    dlg('<h2>✉️ '+esc(T('Backup email'))+'</h2><div class="mh-sub">'+esc(T('We will send a code to the new email to make sure it is yours.'))+'</div>'
+      +'<label class="fl">'+esc(T('Backup email'))+'</label><input id="dbE" type="email" autocomplete="email" placeholder="you@example.com">'
+      +'<div class="err" id="dbErr"></div><button class="btn block" id="dbGo" style="margin-top:14px">'+esc(T('Send code'))+'</button>');
+    onEnter(['dbE'],'dbGo');
+    $('dbGo').onclick=async function(){
+      var b=this,er=$('dbErr'),em=normE($('dbE').value);er.textContent='';
+      if(!validEmail(em)){er.textContent=T('Enter a real email address.');return;}
+      if(em===normE(main)){er.textContent=T('That is already your email.');return;}
+      busy(b,true,T('Sending…'));
+      try{await issueCode(u,'alias',em,{email:em});}catch(x){er.textContent=sendErr(x);busy(b,false,T('Send code'));return;}
+      dlg('<h2>📬 '+esc(T('Check your email'))+'</h2><div class="mh-sub">'+esc(T('We sent an 8-character code to'))+' <b>'+esc(maskEmail(em))+'</b>.</div>'
+        +'<label class="fl">'+esc(T('Code'))+'</label>'+codeInput('dbC')+'<div class="err" id="dbErr2"></div><button class="btn block" id="dbOk" style="margin-top:14px">'+esc(T('Verify'))+'</button>');
+      onEnter(['dbC'],'dbOk');
+      $('dbOk').onclick=async function(){
+        var b2=this,e2=$('dbErr2');e2.textContent='';busy(b2,true,T('Checking…'));
+        try{var r=await checkCode(u,'alias',$('dbC').value);
+          if(!r.ok){e2.textContent=codeErr(r);busy(b2,false,T('Verify'));return;}
+          await attachBackup(u,r.rec.email||em);W.closeModal();toast(T('Backup email saved'),'ok');refreshMe();
+        }catch(x){e2.textContent=T('Something went wrong. Check your connection and try again.');busy(b2,false,T('Verify'));}
+      };
+    };
+  });
+}
+function dlgBackupOff(u){
+  askPass('Remove backup email',async function(){
+    var old=mail2(await get('/members/'+enc(u)));
+    await patch('/members/'+enc(u),{email2:null});if(old)await unlinkEmail(u,old);
+    W.closeModal();toast(T('Backup email removed'),'ok');refreshMe();
+  });
 }
 function dlgPassword(u){
   dlg('<h2>🔑 '+esc(T('Change password'))+'</h2>'
@@ -543,7 +639,9 @@ function dlgForgot(u,em){
 
 /* =====================================================================
    TWO-STEP SIGN-IN (MAT-33), opt-in, off by default
-   /members/<u>/twoFactor = {on:true, since, backup:[{salt,h}]}   (always PATCHed, never the whole member)
+   /members/<u>/twoFactor = {on:true, since, backup:[{salt,h}], totp:{s,at,last,fails,failAt}}   (always PATCHed, never the whole member)
+   - totp: an authenticator app (js/matix-totp.js), s = its scrambled key. With it the app code is asked first and no email
+     is sent unless the member asks for one; it also works while email sending is off.
    - signing in: after the password and the ban check, a code is emailed (purpose "signin"), or a backup code is used.
      A right code is remembered on this device for 30 days (tied to "since", so turning it off and on asks again).
    - email sending off (/config/emailjs empty): nobody can turn it on, and members who have it are let in with a warning.
@@ -582,47 +680,73 @@ async function tfUseBackup(u,code){
   if(rec){try{await del(cp);}catch(e){}}
   return {ok:true,left:tfLeft({backup:b})-1};
 }
+/* a 6-digit code from the authenticator app. A code works once; 5 wrong ones = wait 15 minutes (or use another way). */
+async function tfUseApp(u,code){
+  var p='/members/'+enc(u)+'/twoFactor/totp',t=await get(p);if(!t||!t.s)return {err:'none'};
+  var n=t.failAt&&Date.now()-t.failAt<CODE_MIN*60000?t.fails||0:0;
+  if(n>=MAX_TRIES)return {err:'applocked'};
+  var step=await W.mxTotp.check(W.mxDec?W.mxDec(t.s):t.s,code,t.last);
+  if(!step){await patch(p,{fails:n+1,failAt:Date.now()});return {err:'wrong',left:MAX_TRIES-n-1};}
+  await patch(p,{last:step,fails:null,failAt:null});return {ok:true};
+}
+/* which ways this member has: {app, to:[emails], backup} */
+function tfWays(m,withBackup){
+  var tf=m.twoFactor||{},to=[];
+  if(emailReady()){if(m.email&&(m.emailVerified||!tf.totp))to.push(normE(m.email));if(mail2(m))to.push(mail2(m));}
+  return {app:!!tf.totp,to:to,backup:withBackup};
+}
 /* the code form, shared by the sign-in screen and the My User dialogs */
-function tfForm(go,backup){
+function tfForm(go){
   return '<p class="mxa-sub" id="tfSub">'+esc(T('Sending…'))+'</p>'
     +'<div class="mxa-fld"><label for="tfCode" id="tfLab">'+esc(T('Code'))+'</label>'+codeInput('tfCode')+'</div>'
     +'<button class="mxa-btn" id="tfGo">'+esc(T(go))+'</button><div class="mxa-err" id="tfErr" role="alert"></div>'
-    +'<div class="mxa-row"><button class="mxa-link" id="tfResend">'+esc(T('Send a new code'))+'</button>'
-    +(backup?'<button class="mxa-link" id="tfBk">'+esc(T('Use a backup code'))+'</button>':'')+'</div>';
+    +'<div class="mxa-row" id="tfAlt" style="flex-wrap:wrap"></div>';
 }
-function tfWire(u,em,go,onOk){
-  var bk=false,sent=false;
+function tfWire(u,o,go,onOk){
+  var way=o.app?'app':'mail',to=o.to[0]||'',sent='';
+  function link(id,txt,fn){
+    var b=D.createElement('button');b.type='button';b.className='mxa-link';b.id=id;b.textContent=T(txt);
+    b.onclick=function(){$('tfErr').textContent='';$('tfCode').value='';fn();};$('tfAlt').appendChild(b);
+  }
+  function go2(w){way=w;paint();try{$('tfCode').focus();}catch(e){}}
+  function mailTo(a){to=a;way='mail';if(sent===a)go2('mail');else send(true);}
   function paint(){
     if(!$('tfSub'))return;
-    $('tfSub').innerHTML=bk?esc(T('Type one of the 8 backup codes you saved. Each one works once.'))
-      :sent?esc(T('We emailed a code to'))+' <b>'+esc(maskEmail(em))+'</b>. '+esc(T('It works for 15 minutes.')):esc(T('We could not email a code. Try again, or use a backup code.'));
-    $('tfLab').textContent=T(bk?'Backup code':'Code');
-    if($('tfBk'))$('tfBk').textContent=T(bk?'Use the emailed code':'Use a backup code');
+    $('tfSub').innerHTML=way==='app'?esc(T('Type the 6-digit code your authenticator app shows for Matix.'))
+      :way==='bk'?esc(T('Type one of the 8 backup codes you saved. Each one works once.'))
+      :sent===to&&to?esc(T('We emailed a code to'))+' <b>'+esc(maskEmail(to))+'</b>. '+esc(T('It works for 15 minutes.')):esc(T('We could not email a code. Try again, or use a backup code.'));
+    $('tfLab').textContent=T(way==='bk'?'Backup code':'Code');
+    $('tfCode').placeholder=way==='app'?'123456':'ABCD-EFGH';$('tfCode').inputMode=way==='app'?'numeric':'text';
+    $('tfAlt').innerHTML='';
+    if(way==='mail'&&to)link('tfResend','Send a new code',function(){send(false);});
+    if(o.app&&way!=='app')link('tfApp','Use your authenticator app',function(){go2('app');});
+    if(o.to[0]&&(way!=='mail'||to!==o.to[0]))link('tfMail',o.app?'Email me a code':'Use the emailed code',function(){mailTo(o.to[0]);});
+    if(o.to[1]&&(way!=='mail'||to!==o.to[1]))link('tfMail2','Send it to my backup email',function(){mailTo(o.to[1]);});
+    if(o.backup&&way!=='bk')link('tfBk','Use a backup code',function(){go2('bk');});
   }
   async function send(first){
-    if(!em){paint();return;}
-    try{await issueCode(u,'signin',em);sent=true;TF_FAILS=0;paint();if(!first)toast(T('New code sent'),'ok');}
+    if(!to){paint();return;}
+    var a=to;if($('tfSub'))$('tfSub').textContent=T('Sending…');
+    try{await issueCode(u,'signin',a,{email:a});sent=a;TF_FAILS=0;paint();if(!first)toast(T('New code sent'),'ok');}
     catch(x){
       /* asked again within 45 seconds: the code from before still works */
-      if(first&&String(x&&x.message).indexOf('wait:')===0){sent=true;paint();return;}
+      if(first&&String(x&&x.message).indexOf('wait:')===0){sent=a;paint();return;}
       paint();if($('tfErr'))$('tfErr').textContent=sendErr(x);
     }
   }
   onEnter(['tfCode'],'tfGo');
   setTimeout(function(){try{$('tfCode').focus();}catch(e){}},150);
-  $('tfResend').onclick=function(){$('tfErr').textContent='';bk=false;send(false);};
-  if($('tfBk'))$('tfBk').onclick=function(){bk=!bk;$('tfErr').textContent='';$('tfCode').value='';paint();try{$('tfCode').focus();}catch(e){}};
   $('tfGo').onclick=async function(){
-    var b=this,er=$('tfErr'),v=$('tfCode').value;er.textContent='';if(!v)return;
+    var b=this,er=$('tfErr'),v=$('tfCode').value,w=way;er.textContent='';if(!v)return;
     busy(b,true,T('Checking…'));
     try{
-      var r=bk?await tfUseBackup(u,v):await checkCode(u,'signin',v);
-      if(r.ok){TF_FAILS=0;await onOk(bk?r.left:null);return;}
-      er.textContent=codeErr(r);
+      var r=w==='app'?await tfUseApp(u,v):w==='bk'?await tfUseBackup(u,v):await checkCode(u,'signin',v);
+      if(r.ok){TF_FAILS=0;await onOk(w==='bk'?r.left:null);return;}
+      er.textContent=r.err==='applocked'?T('Too many wrong tries. Wait 15 minutes, or use another way.'):codeErr(r);
     }catch(x){er.textContent=T('Something went wrong. Check your connection and try again.');}
     busy(b,false,T(go));
   };
-  send(true);
+  if(way==='mail')send(true);else paint();
 }
 /* called by doSignIn (app.html) after the password and the ban check: true = go on, false = went back.
    A failed read rejects (the sign-in screen says "check your connection"): it never lets anyone skip the code. */
@@ -630,13 +754,13 @@ async function tfGate(u){
   var m=await get('/members/'+enc(u))||{},tf=m.twoFactor;
   if(!tf||tf.on!==true||tfRemembered(u,tf))return true;
   await loadCfg(true,true);
-  if(!emailReady()){toast(T('Two-step sign-in is on, but Matix cannot send emails right now. You were let in with your password only.'),'err');return true;}
+  if(!emailReady()&&!tf.totp){toast(T('Two-step sign-in is on, but Matix cannot send emails right now. You were let in with your password only.'),'err');return true;}
   return new Promise(function(res){
-    showGateCard('<div class="mxa-ic">🛡️</div><h2>'+esc(T('Two-step sign-in'))+'</h2>'+tfForm('Sign in',true)
-      +'<p class="mxa-sub">'+esc(T('No email and no backup codes? Ask the owner to turn two-step sign-in off.'))+'</p>'
+    showGateCard('<div class="mxa-ic">🛡️</div><h2>'+esc(T('Two-step sign-in'))+'</h2>'+tfForm('Sign in')
+      +'<p class="mxa-sub">'+esc(T('None of these work for you? Ask the owner to turn two-step sign-in off.'))+'</p>'
       +'<button class="mxa-link" id="tfBack">← '+esc(T('Back to sign in'))+'</button>');
     $('tfBack').onclick=function(){W.mx2fa.back=true;showMainCard();res(false);};
-    tfWire(u,m.email,'Sign in',function(left){
+    tfWire(u,tfWays(m,true),'Sign in',function(left){
       tfRemember(u,tf.since);showMainCard();
       if(left!==null)toast(T('Backup codes left:')+' '+left,left<3?'err':'ok');
       res(true);
@@ -647,49 +771,84 @@ W.mx2fa={gate:tfGate,back:false};
 
 /* My User → Two-step sign-in. Student accounts made by a teacher don't get it. */
 function tfSection(u,m,staff){
-  var tf=m.twoFactor,on=!!(tf&&tf.on===true),why='';
-  if(!on){if(!m.email||!m.emailVerified)why='Connect and verify an email first.';else if(!emailReady())why='Email sending is off right now, so this cannot be turned on.';}
+  var tf=m.twoFactor,on=!!(tf&&tf.on===true),app=on&&!!tf.totp,why='';
+  if(!on){if(!m.email||!m.emailVerified)why='For email codes, connect and verify an email first.';else if(!emailReady())why='Email sending is off right now, so email codes cannot be turned on.';}
+  /* the app can be removed only when email codes are left to use */
+  var canApp=!on||!app||(m.email&&m.emailVerified&&emailReady());
   return '<h3 class="mxa-h" style="margin-top:22px">🛡️ '+esc(T('Two-step sign-in'))+' <span class="mxa-chip '+(on?'ok':'no')+'">'+esc(T(on?'On':'Off'))+'</span></h3>'
-    +'<p class="mxa-note">'+esc(T('Asks for an emailed code when you sign in on the website and in the newest app. Older versions of the app still only ask for your password.'))+'</p>'
-    +(on?'<p class="mxa-note">'+esc(T('Backup codes left:'))+' <b>'+tfLeft(tf)+'</b>. '+esc(T('For new backup codes, turn it off and on again.'))+'</p>'
+    +'<p class="mxa-note">'+esc(T('Asks for a code from your email or an authenticator app when you sign in on the website and in the newest app. Older versions of the app still only ask for your password.'))+'</p>'
+    +(on?'<div class="mxa-kv"><span>'+esc(T('Authenticator app'))+'</span><span class="mxa-chip '+(app?'ok':'no')+'">'+esc(T(app?'On':'Off'))+'</span></div>'
+      +'<p class="mxa-note">'+esc(T('Backup codes left:'))+' <b>'+tfLeft(tf)+'</b>. '+esc(T('For new backup codes, turn it off and on again.'))+'</p>'
       :staff?'<p class="mxa-note">⭐ '+esc(T('You look after other people’s accounts, so we suggest turning this on.'))+'</p>':'')
     +(why?'<p class="mxa-note">'+esc(T(why))+'</p>':'')
-    +'<div class="mxa-btns"><button class="btn'+(on?' ghost':'')+'" id="muTf"'+(why?' disabled':'')+'>'+esc(T(on?'Turn off':'Turn on'))+'</button></div>';
+    +'<div class="mxa-btns">'+(canApp?'<button class="btn'+(on?' ghost':'')+'" id="muTfA">📱 '+esc(T(!on?'Use an authenticator app':app?'Remove the authenticator app':'Add an authenticator app'))+'</button>':'')
+    +'<button class="btn ghost" id="muTf"'+(why?' disabled':'')+'>'+(on?'':'✉️ ')+esc(T(on?'Turn off':'Use email codes'))+'</button></div>';
 }
-function dlgTfOn(u,em){
-  dlg('<h2>🛡️ '+esc(T('Turn on two-step sign-in'))+'</h2>'+tfForm('Turn on',false));
-  tfWire(u,em,'Turn on',async function(){
-    var b=await tfMakeBackup(u),since=Date.now();
-    await patch('/members/'+enc(u),{twoFactor:{on:true,since:since,backup:b.list}});
-    tfRemember(u,since);
-    dlg('<h2>🛡️ '+esc(T('Two-step sign-in is on'))+'</h2><div class="mh-sub">'+esc(T('Save these 8 backup codes now. They are shown only once. Each one signs you in one time if you cannot open your email.'))+'</div>'
-      +'<pre id="tfCodes" style="font:700 1.05rem/1.9 ui-monospace,monospace;text-align:center;user-select:all;-webkit-user-select:all;margin:14px 0">'+b.codes.map(esc).join('\n')+'</pre>'
-      +'<div class="mxa-btns"><button class="btn ghost" id="tfCopy">📋 '+esc(T('Copy'))+'</button><button class="btn" id="tfDone">'+esc(T('I saved them'))+'</button></div>');
-    $('tfCopy').onclick=function(){
-      var t=b.codes.join('\n');
-      function old(){try{var s=W.getSelection(),r=D.createRange();r.selectNodeContents($('tfCodes'));s.removeAllRanges();s.addRange(r);if(D.execCommand('copy'))toast(T('Copied'),'ok');}catch(e){}}
-      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){toast(T('Copied'),'ok');},old);else old();
+/* saves twoFactor (extra = the authenticator app, if that is how it was turned on) and shows the backup codes once */
+async function tfStart(u,extra){
+  var b=await tfMakeBackup(u),since=Date.now(),tf={on:true,since:since,backup:b.list};
+  if(extra)tf.totp=extra;
+  await patch('/members/'+enc(u),{twoFactor:tf});
+  tfRemember(u,since);
+  dlg('<h2>🛡️ '+esc(T('Two-step sign-in is on'))+'</h2><div class="mh-sub">'+esc(T('Save these 8 backup codes now. They are shown only once. Each one signs you in one time if you cannot get a code.'))+'</div>'
+    +'<pre id="tfCodes" style="font:700 1.05rem/1.9 ui-monospace,monospace;text-align:center;user-select:all;-webkit-user-select:all;margin:14px 0">'+b.codes.map(esc).join('\n')+'</pre>'
+    +'<div class="mxa-btns"><button class="btn ghost" id="tfCopy">📋 '+esc(T('Copy'))+'</button><button class="btn" id="tfDone">'+esc(T('I saved them'))+'</button></div>');
+  $('tfCopy').onclick=function(){copyText(b.codes.join('\n'),$('tfCodes'));};
+  $('tfDone').onclick=function(){W.closeModal();refreshMe();};
+  refreshMe();
+}
+function copyText(t,node){
+  function old(){try{var s=W.getSelection(),r=D.createRange();r.selectNodeContents(node);s.removeAllRanges();s.addRange(r);if(D.execCommand('copy'))toast(T('Copied'),'ok');}catch(e){}}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){toast(T('Copied'),'ok');},old);else old();
+}
+function dlgTfOn(u,m){
+  dlg('<h2>🛡️ '+esc(T('Turn on two-step sign-in'))+'</h2>'+tfForm('Turn on'));
+  tfWire(u,{app:false,to:[normE(m.email)],backup:false},'Turn on',function(){return tfStart(u,null);});
+}
+/* password → QR code and setup key → a code from the app */
+function dlgAppOn(u,m){
+  askPass('Authenticator app',function(){
+    var s=W.mxTotp.newSecret();
+    dlg('<h2>📱 '+esc(T('Authenticator app'))+'</h2><div class="mh-sub">'+esc(T('Open any authenticator app or browser extension and scan this code.'))+'</div>'
+      +'<div id="tfQr" style="width:190px;height:190px;margin:14px auto;background:#fff;border-radius:12px;overflow:hidden"></div>'
+      +'<div class="mh-sub">'+esc(T('Cannot scan it? Type this setup key in the app instead:'))+'</div>'
+      +'<pre id="tfKey" style="font:700 .95rem/1.7 ui-monospace,monospace;text-align:center;white-space:pre-wrap;user-select:all;-webkit-user-select:all;margin:8px 0">'+esc(W.mxTotp.pretty(s))+'</pre>'
+      +'<div class="mxa-btns" style="justify-content:center"><button class="btn ghost" id="tfKeyCopy">📋 '+esc(T('Copy setup key'))+'</button></div>'
+      +'<label class="fl">'+esc(T('6-digit code from the app'))+'</label><input id="tfA" class="mxa-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456">'
+      +'<div class="err" id="tfAErr" role="alert"></div><button class="btn block" id="tfAGo" style="margin-top:14px">'+esc(T('Turn on'))+'</button>');
+    W.mxTotp.qr($('tfQr'),W.mxTotp.uri(u,s));
+    $('tfKeyCopy').onclick=function(){copyText(s,$('tfKey'));};
+    onEnter(['tfA'],'tfAGo');
+    $('tfAGo').onclick=async function(){
+      var b=this,er=$('tfAErr');er.textContent='';busy(b,true,T('Checking…'));
+      try{
+        var step=await W.mxTotp.check(s,$('tfA').value,0);
+        if(!step){er.textContent=T('That code is not right. Check that the clock on your phone is set to automatic, then type the newest code.');busy(b,false,T('Turn on'));return;}
+        var rec={s:W.mxEnc?W.mxEnc(s):s,at:Date.now(),last:step};
+        if(m.twoFactor&&m.twoFactor.on===true){await patch('/members/'+enc(u)+'/twoFactor',{totp:rec});W.closeModal();toast(T('Authenticator app added'),'ok');refreshMe();}
+        else await tfStart(u,rec);
+      }catch(x){er.textContent=T('Something went wrong. Check your connection and try again.');busy(b,false,T('Turn on'));}
     };
-    $('tfDone').onclick=function(){W.closeModal();refreshMe();};
-    refreshMe();
   });
 }
-function dlgTfOff(u,em){
-  dlg('<h2>🛡️ '+esc(T('Turn off two-step sign-in'))+'</h2><label class="fl">'+esc(T('Current password'))+'</label><input id="tfP" type="password" autocomplete="current-password">'
-    +'<div class="err" id="tfErr0"></div><button class="btn block" id="tfNext" style="margin-top:14px">'+esc(T('Continue'))+'</button>');
-  onEnter(['tfP'],'tfNext');
-  $('tfNext').onclick=async function(){
-    var b=this,er=$('tfErr0');er.textContent='';busy(b,true,T('Checking…'));
-    try{
-      if(!(await passOk(u,$('tfP').value))){er.textContent=T('Wrong password.');busy(b,false,T('Continue'));return;}
-      dlg('<h2>🛡️ '+esc(T('Turn off two-step sign-in'))+'</h2>'+tfForm('Turn off',true));
-      tfWire(u,em,'Turn off',async function(){
-        await patch('/members/'+enc(u),{twoFactor:null});
-        try{localStorage.removeItem(tfKey(u));}catch(e){}
-        W.closeModal();toast(T('Two-step sign-in is off'),'ok');refreshMe();
-      });
-    }catch(x){er.textContent=T('Something went wrong. Check your connection and try again.');busy(b,false,T('Continue'));}
-  };
+function dlgAppOff(u,m){
+  askPass('Remove the authenticator app',function(){
+    dlg('<h2>📱 '+esc(T('Remove the authenticator app'))+'</h2>'+tfForm('Remove'));
+    tfWire(u,tfWays(m,true),'Remove',async function(){
+      await patch('/members/'+enc(u)+'/twoFactor',{totp:null});
+      W.closeModal();toast(T('Authenticator app removed'),'ok');refreshMe();
+    });
+  });
+}
+function dlgTfOff(u,m){
+  askPass('Turn off two-step sign-in',function(){
+    dlg('<h2>🛡️ '+esc(T('Turn off two-step sign-in'))+'</h2>'+tfForm('Turn off'));
+    tfWire(u,tfWays(m,true),'Turn off',async function(){
+      await patch('/members/'+enc(u),{twoFactor:null});
+      try{localStorage.removeItem(tfKey(u));}catch(e){}
+      W.closeModal();toast(T('Two-step sign-in is off'),'ok');refreshMe();
+    });
+  });
 }
 
 /* =====================================================================
@@ -842,6 +1001,9 @@ Object.keys(L2).forEach(function(l){L[l]=L[l]||{};Object.keys(L2[l]).forEach(fun
 /* MAT-33 */
 var L3={"ar": {"Two-step sign-in": "تسجيل الدخول بخطوتين", "We emailed a code to": "أرسلنا رمزًا إلى", "We could not email a code. Try again, or use a backup code.": "تعذّر إرسال الرمز. حاول مجددًا أو استخدم رمزًا احتياطيًا.", "Type one of the 8 backup codes you saved. Each one works once.": "اكتب أحد الرموز الاحتياطية الثمانية التي حفظتها. كل رمز يعمل مرة واحدة.", "Backup code": "رمز احتياطي", "Use a backup code": "استخدم رمزًا احتياطيًا", "Use the emailed code": "استخدم الرمز المرسل بالبريد", "No email and no backup codes? Ask the owner to turn two-step sign-in off.": "لا بريد ولا رموز احتياطية؟ اطلب من المالك إيقاف تسجيل الدخول بخطوتين.", "Two-step sign-in is on, but Matix cannot send emails right now. You were let in with your password only.": "تسجيل الدخول بخطوتين مفعّل، لكن ماتيكس لا يستطيع إرسال البريد الآن. دخلت بكلمة المرور فقط.", "Backup codes left:": "الرموز الاحتياطية المتبقية:", "For new backup codes, turn it off and on again.": "للحصول على رموز احتياطية جديدة، أوقفه ثم فعّله من جديد.", "Asks for an emailed code when you sign in on the website and in the newest app. Older versions of the app still only ask for your password.": "يطلب رمزًا يُرسل بالبريد عند تسجيل الدخول على الموقع وفي أحدث إصدار من التطبيق. الإصدارات القديمة من التطبيق تطلب كلمة المرور فقط.", "You look after other people’s accounts, so we suggest turning this on.": "أنت تهتم بحسابات أشخاص آخرين، لذا ننصحك بتفعيله.", "Connect and verify an email first.": "اربط بريدًا إلكترونيًا وتحقّق منه أولًا.", "Email sending is off right now, so this cannot be turned on.": "إرسال البريد متوقف الآن، لذا لا يمكن تفعيله.", "Turn on": "تفعيل", "Turn off": "إيقاف", "Turn on two-step sign-in": "تفعيل تسجيل الدخول بخطوتين", "Turn off two-step sign-in": "إيقاف تسجيل الدخول بخطوتين", "Two-step sign-in is on": "تم تفعيل تسجيل الدخول بخطوتين", "Two-step sign-in is off": "تم إيقاف تسجيل الدخول بخطوتين", "Save these 8 backup codes now. They are shown only once. Each one signs you in one time if you cannot open your email.": "احفظ هذه الرموز الاحتياطية الثمانية الآن. تظهر مرة واحدة فقط. كل رمز يتيح لك الدخول مرة واحدة إذا لم تستطع فتح بريدك.", "I saved them": "لقد حفظتها", "Copy": "نسخ", "Copied": "تم النسخ", "Continue": "متابعة", "Sign in": "تسجيل الدخول"}, "fr": {"Two-step sign-in": "Connexion en deux étapes", "We emailed a code to": "Nous avons envoyé un code à", "We could not email a code. Try again, or use a backup code.": "Impossible d’envoyer un code. Réessaie, ou utilise un code de secours.", "Type one of the 8 backup codes you saved. Each one works once.": "Tape un des 8 codes de secours que tu as gardés. Chacun marche une seule fois.", "Backup code": "Code de secours", "Use a backup code": "Utiliser un code de secours", "Use the emailed code": "Utiliser le code reçu par e-mail", "No email and no backup codes? Ask the owner to turn two-step sign-in off.": "Plus d’e-mail ni de codes de secours ? Demande au propriétaire de désactiver la connexion en deux étapes.", "Two-step sign-in is on, but Matix cannot send emails right now. You were let in with your password only.": "La connexion en deux étapes est activée, mais Matix ne peut pas envoyer d’e-mails pour le moment. Tu es entré avec ton mot de passe seulement.", "Backup codes left:": "Codes de secours restants :", "For new backup codes, turn it off and on again.": "Pour de nouveaux codes de secours, désactive puis réactive.", "Asks for an emailed code when you sign in on the website and in the newest app. Older versions of the app still only ask for your password.": "Demande un code reçu par e-mail quand tu te connectes sur le site et dans la dernière version de l’app. Les anciennes versions de l’app ne demandent que ton mot de passe.", "You look after other people’s accounts, so we suggest turning this on.": "Tu t’occupes des comptes d’autres personnes : nous te conseillons de l’activer.", "Connect and verify an email first.": "Associe et vérifie d’abord un e-mail.", "Email sending is off right now, so this cannot be turned on.": "L’envoi d’e-mails est désactivé pour le moment : impossible de l’activer.", "Turn on": "Activer", "Turn off": "Désactiver", "Turn on two-step sign-in": "Activer la connexion en deux étapes", "Turn off two-step sign-in": "Désactiver la connexion en deux étapes", "Two-step sign-in is on": "La connexion en deux étapes est activée", "Two-step sign-in is off": "La connexion en deux étapes est désactivée", "Save these 8 backup codes now. They are shown only once. Each one signs you in one time if you cannot open your email.": "Garde ces 8 codes de secours maintenant. Ils ne s’affichent qu’une fois. Chacun te permet de te connecter une fois si tu ne peux pas ouvrir ton e-mail.", "I saved them": "Je les ai gardés", "Copy": "Copier", "Copied": "Copié", "Continue": "Continuer", "Sign in": "Se connecter"}, "es": {"Two-step sign-in": "Inicio de sesión en dos pasos", "We emailed a code to": "Enviamos un código a", "We could not email a code. Try again, or use a backup code.": "No pudimos enviar un código. Inténtalo de nuevo o usa un código de respaldo.", "Type one of the 8 backup codes you saved. Each one works once.": "Escribe uno de los 8 códigos de respaldo que guardaste. Cada uno sirve una vez.", "Backup code": "Código de respaldo", "Use a backup code": "Usar un código de respaldo", "Use the emailed code": "Usar el código del correo", "No email and no backup codes? Ask the owner to turn two-step sign-in off.": "¿Sin correo y sin códigos de respaldo? Pide al dueño que desactive el inicio de sesión en dos pasos.", "Two-step sign-in is on, but Matix cannot send emails right now. You were let in with your password only.": "El inicio de sesión en dos pasos está activado, pero Matix no puede enviar correos ahora. Entraste solo con tu contraseña.", "Backup codes left:": "Códigos de respaldo restantes:", "For new backup codes, turn it off and on again.": "Para tener códigos nuevos, desactívalo y vuelve a activarlo.", "Asks for an emailed code when you sign in on the website and in the newest app. Older versions of the app still only ask for your password.": "Pide un código por correo cuando inicias sesión en la web y en la app más nueva. Las versiones antiguas de la app solo piden tu contraseña.", "You look after other people’s accounts, so we suggest turning this on.": "Cuidas las cuentas de otras personas, así que te sugerimos activarlo.", "Connect and verify an email first.": "Conecta y verifica primero un correo.", "Email sending is off right now, so this cannot be turned on.": "El envío de correos está desactivado ahora, así que no se puede activar.", "Turn on": "Activar", "Turn off": "Desactivar", "Turn on two-step sign-in": "Activar el inicio de sesión en dos pasos", "Turn off two-step sign-in": "Desactivar el inicio de sesión en dos pasos", "Two-step sign-in is on": "El inicio de sesión en dos pasos está activado", "Two-step sign-in is off": "El inicio de sesión en dos pasos está desactivado", "Save these 8 backup codes now. They are shown only once. Each one signs you in one time if you cannot open your email.": "Guarda ahora estos 8 códigos de respaldo. Solo se muestran una vez. Cada uno te deja entrar una vez si no puedes abrir tu correo.", "I saved them": "Ya los guardé", "Copy": "Copiar", "Copied": "Copiado", "Continue": "Continuar", "Sign in": "Iniciar sesión"}};
 Object.keys(L3).forEach(function(l){Object.keys(L3[l]).forEach(function(k){L[l][k]=L3[l][k];});});
+/* MAT-33: authenticator app, backup email, several accounts on one email */
+var L4={"ar": {"Which account?": "أي حساب؟", "This email has more than one account. Pick the one to open.": "لهذا البريد أكثر من حساب. اختر الحساب الذي تريد فتحه.", "Backup email": "بريد احتياطي", "Change": "تغيير", "Add": "إضافة", "Remove": "إزالة", "For sign-in and password reset codes when you cannot open your main email.": "لاستلام رموز الدخول ورموز كلمة المرور المنسية عندما لا يمكنك فتح بريدك الأساسي.", "Backup email saved": "تم حفظ البريد الاحتياطي", "Remove backup email": "إزالة البريد الاحتياطي", "Backup email removed": "تمت إزالة البريد الاحتياطي", "Type the 6-digit code your authenticator app shows for Matix.": "اكتب الرمز المكوّن من 6 أرقام الذي يعرضه تطبيق المصادقة لحساب Matix.", "Use your authenticator app": "استخدم تطبيق المصادقة", "Email me a code": "أرسل لي رمزًا بالبريد", "Send it to my backup email": "أرسله إلى بريدي الاحتياطي", "Too many wrong tries. Wait 15 minutes, or use another way.": "محاولات خاطئة كثيرة. انتظر 15 دقيقة أو استخدم طريقة أخرى.", "None of these work for you? Ask the owner to turn two-step sign-in off.": "لا تنفعك أي من هذه الطرق؟ اطلب من المالك إيقاف تسجيل الدخول بخطوتين.", "For email codes, connect and verify an email first.": "لرموز البريد، اربط بريدًا وتحقق منه أولًا.", "Email sending is off right now, so email codes cannot be turned on.": "إرسال البريد متوقف الآن، لذا لا يمكن تفعيل رموز البريد.", "Asks for a code from your email or an authenticator app when you sign in on the website and in the newest app. Older versions of the app still only ask for your password.": "يطلب رمزًا من بريدك أو من تطبيق مصادقة عند تسجيل الدخول في الموقع وفي أحدث إصدار من التطبيق. الإصدارات القديمة تطلب كلمة المرور فقط.", "Authenticator app": "تطبيق المصادقة", "Use an authenticator app": "استخدام تطبيق مصادقة", "Remove the authenticator app": "إزالة تطبيق المصادقة", "Add an authenticator app": "إضافة تطبيق مصادقة", "Use email codes": "استخدام رموز البريد", "Save these 8 backup codes now. They are shown only once. Each one signs you in one time if you cannot get a code.": "احفظ رموز الاحتياط الثمانية الآن. تظهر مرة واحدة فقط. كل رمز يدخلك مرة واحدة إذا لم تتمكن من الحصول على رمز.", "Open any authenticator app or browser extension and scan this code.": "افتح أي تطبيق أو إضافة متصفح للمصادقة وامسح هذا الرمز.", "Cannot scan it? Type this setup key in the app instead:": "لا يمكنك مسحه؟ اكتب مفتاح الإعداد هذا في التطبيق:", "Copy setup key": "نسخ مفتاح الإعداد", "6-digit code from the app": "الرمز المكوّن من 6 أرقام من التطبيق", "That code is not right. Check that the clock on your phone is set to automatic, then type the newest code.": "هذا الرمز غير صحيح. تأكد من أن وقت هاتفك مضبوط تلقائيًا ثم اكتب أحدث رمز.", "Authenticator app added": "تمت إضافة تطبيق المصادقة", "Authenticator app removed": "تمت إزالة تطبيق المصادقة"}, "fr": {"Which account?": "Quel compte ?", "This email has more than one account. Pick the one to open.": "Cet e-mail a plusieurs comptes. Choisis celui à ouvrir.", "Backup email": "E-mail de secours", "Change": "Changer", "Add": "Ajouter", "Remove": "Retirer", "For sign-in and password reset codes when you cannot open your main email.": "Pour recevoir les codes de connexion et de mot de passe oublié quand tu ne peux pas ouvrir ton e-mail principal.", "Backup email saved": "E-mail de secours enregistré", "Remove backup email": "Retirer l’e-mail de secours", "Backup email removed": "E-mail de secours retiré", "Type the 6-digit code your authenticator app shows for Matix.": "Tape le code à 6 chiffres que ton app d’authentification affiche pour Matix.", "Use your authenticator app": "Utiliser ton app d’authentification", "Email me a code": "M’envoyer un code par e-mail", "Send it to my backup email": "L’envoyer à mon e-mail de secours", "Too many wrong tries. Wait 15 minutes, or use another way.": "Trop d’essais ratés. Attends 15 minutes, ou utilise un autre moyen.", "None of these work for you? Ask the owner to turn two-step sign-in off.": "Rien de tout cela ne marche ? Demande au propriétaire de désactiver la connexion en deux étapes.", "For email codes, connect and verify an email first.": "Pour les codes par e-mail, associe et vérifie d’abord un e-mail.", "Email sending is off right now, so email codes cannot be turned on.": "L’envoi d’e-mails est désactivé pour le moment : impossible d’activer les codes par e-mail.", "Asks for a code from your email or an authenticator app when you sign in on the website and in the newest app. Older versions of the app still only ask for your password.": "Demande un code reçu par e-mail ou donné par une app d’authentification quand tu te connectes sur le site et dans la dernière version de l’app. Les anciennes versions de l’app ne demandent que ton mot de passe.", "Authenticator app": "App d’authentification", "Use an authenticator app": "Utiliser une app d’authentification", "Remove the authenticator app": "Retirer l’app d’authentification", "Add an authenticator app": "Ajouter une app d’authentification", "Use email codes": "Utiliser les codes par e-mail", "Save these 8 backup codes now. They are shown only once. Each one signs you in one time if you cannot get a code.": "Garde ces 8 codes de secours maintenant. Ils ne s’affichent qu’une fois. Chacun te permet de te connecter une fois si tu ne peux pas recevoir de code.", "Open any authenticator app or browser extension and scan this code.": "Ouvre n’importe quelle app ou extension d’authentification et scanne ce code.", "Cannot scan it? Type this setup key in the app instead:": "Impossible de le scanner ? Tape plutôt cette clé de configuration dans l’app :", "Copy setup key": "Copier la clé", "6-digit code from the app": "Code à 6 chiffres de l’app", "That code is not right. Check that the clock on your phone is set to automatic, then type the newest code.": "Ce code n’est pas bon. Vérifie que l’heure de ton téléphone est réglée automatiquement, puis tape le code le plus récent.", "Authenticator app added": "App d’authentification ajoutée", "Authenticator app removed": "App d’authentification retirée"}, "es": {"Which account?": "¿Qué cuenta?", "This email has more than one account. Pick the one to open.": "Este correo tiene más de una cuenta. Elige la que quieres abrir.", "Backup email": "Correo de respaldo", "Change": "Cambiar", "Add": "Añadir", "Remove": "Quitar", "For sign-in and password reset codes when you cannot open your main email.": "Para recibir los códigos de acceso y de contraseña olvidada cuando no puedes abrir tu correo principal.", "Backup email saved": "Correo de respaldo guardado", "Remove backup email": "Quitar el correo de respaldo", "Backup email removed": "Correo de respaldo quitado", "Type the 6-digit code your authenticator app shows for Matix.": "Escribe el código de 6 cifras que muestra tu app de autenticación para Matix.", "Use your authenticator app": "Usar tu app de autenticación", "Email me a code": "Enviarme un código por correo", "Send it to my backup email": "Enviarlo a mi correo de respaldo", "Too many wrong tries. Wait 15 minutes, or use another way.": "Demasiados intentos fallidos. Espera 15 minutos o usa otra opción.", "None of these work for you? Ask the owner to turn two-step sign-in off.": "¿Nada de esto te funciona? Pide al dueño que desactive el inicio de sesión en dos pasos.", "For email codes, connect and verify an email first.": "Para los códigos por correo, conecta y verifica primero un correo.", "Email sending is off right now, so email codes cannot be turned on.": "El envío de correos está desactivado ahora, así que no se pueden activar los códigos por correo.", "Asks for a code from your email or an authenticator app when you sign in on the website and in the newest app. Older versions of the app still only ask for your password.": "Pide un código de tu correo o de una app de autenticación cuando inicias sesión en la web y en la app más nueva. Las versiones antiguas de la app solo piden tu contraseña.", "Authenticator app": "App de autenticación", "Use an authenticator app": "Usar una app de autenticación", "Remove the authenticator app": "Quitar la app de autenticación", "Add an authenticator app": "Añadir una app de autenticación", "Use email codes": "Usar códigos por correo", "Save these 8 backup codes now. They are shown only once. Each one signs you in one time if you cannot get a code.": "Guarda estos 8 códigos de respaldo ahora. Solo se muestran una vez. Cada uno te deja entrar una vez si no puedes recibir un código.", "Open any authenticator app or browser extension and scan this code.": "Abre cualquier app o extensión de autenticación y escanea este código.", "Cannot scan it? Type this setup key in the app instead:": "¿No puedes escanearlo? Escribe esta clave de configuración en la app:", "Copy setup key": "Copiar la clave", "6-digit code from the app": "Código de 6 cifras de la app", "That code is not right. Check that the clock on your phone is set to automatic, then type the newest code.": "Ese código no es correcto. Comprueba que la hora de tu teléfono sea automática y escribe el código más nuevo.", "Authenticator app added": "App de autenticación añadida", "Authenticator app removed": "App de autenticación quitada"}};
+Object.keys(L4).forEach(function(l){Object.keys(L4[l]).forEach(function(k){L[l][k]=L4[l][k];});});
 function mergeL(){try{if(!W.I18N)return;Object.keys(L).forEach(function(l){var d=W.I18N[l]||(W.I18N[l]={});Object.keys(L[l]).forEach(function(k){if(d[k]===undefined)d[k]=L[l][k];});});}catch(e){}}
 mergeL();
 try{W.refreshGate();}catch(e){}
