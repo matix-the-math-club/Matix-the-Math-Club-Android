@@ -1,6 +1,7 @@
 /* First-time intro and tour.
    - Intro: the first time Matix is opened on a device, a few slides say what Matix is.
-   - Tour: the first time someone signs in, a short walk through the main pages.
+   - Tour: the first time someone signs in, a short walk through the main pages. It waits until nothing else is
+     open (email check, a window, a game, the notification question), and hides while something opens on top.
    Both can be replayed: window.mxIntro() and window.mxTour(). */
 (function(){
     'use strict';
@@ -86,10 +87,21 @@
         {kind:'myuser',e:'👤',h:'My User',p:'Your profile and your 3D avatar. Tap Customize to change your look.'}
     ];
     function tourKey(){return 'mx_tour_v1_'+(W.ME||'');}
+    /* is another window on screen? */
+    function busyScreen(){
+        var l=D.querySelectorAll('.modal.open,.cc-modal.open,[role="dialog"],[aria-modal="true"],.mxi');
+        for(var k=0;k<l.length;k++){
+            var r=l[k].getBoundingClientRect(),c=getComputedStyle(l[k]);
+            if(r.width>0&&r.height>0&&r.bottom>0&&r.top<W.innerHeight&&r.right>0&&r.left<W.innerWidth&&c.visibility!=='hidden'&&c.display!=='none'&&+c.opacity>0)return true;
+        }
+        return false;
+    }
     function tour(){
         if(D.querySelector('.mxt')||D.querySelector('.mxi'))return;
         var i=0, card=el('div','mxt');
+        var watch=setInterval(function(){if(!card.isConnected){clearInterval(watch);return;}card.style.display=busyScreen()?'none':'';},300);
         function close(){
+            clearInterval(watch);
             ls(tourKey(),'1');card.classList.remove('on');
             setTimeout(function(){card.remove();},300);
             try{W.openTab({kind:'home'});}catch(e){}
@@ -110,7 +122,9 @@
     function signedIn(){var a=D.getElementById('app');return !!(W.ME&&a&&a.style.display!=='none');}
     function maybeTour(){
         if(!signedIn()||ls(tourKey()))return;
-        if(D.querySelector('.mxi')){setTimeout(maybeTour,800);return;}
+        /* only from Home, and only when nothing else is open: ask again a little later */
+        var t=null;try{t=W.activeTab&&W.activeTab();}catch(e){}
+        if(busyScreen()||(t&&t.kind!=='home')){clearTimeout(maybeTour.t);maybeTour.t=setTimeout(maybeTour,1500);return;}
         tour();
     }
 
