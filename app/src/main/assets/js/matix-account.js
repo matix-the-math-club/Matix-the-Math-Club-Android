@@ -455,6 +455,7 @@ function drawAccount(u,m){
 }
 function drawMail(){
   var box=$('muMail');var c=CFG||{};
+  if(!box)return;   /* MAT-35: the tab was closed while the settings were saving */
   box.innerHTML='<h3 class="mxa-h">📮 '+esc(T('Email sending (owner)'))+' <span class="mxa-chip '+(emailReady()?'ok':'no')+'">'+esc(T(emailReady()?'On':'Off'))+'</span></h3>'
     +'<p class="mxa-note">'+esc(T('Codes are emailed through a free EmailJS account. Paste its Service ID, Template ID and Public key. Until this is set, nobody is asked to verify.'))+'</p>'
     +'<div class="mxa-3"><div><label class="fl">Service ID</label><input id="mjS" value="'+esc(c.serviceId||'')+'" placeholder="service_xxxxxxx"></div>'
@@ -463,12 +464,12 @@ function drawMail(){
     +'<div class="mxa-btns" style="margin-top:12px"><button class="btn" id="mjSave">'+esc(T('Save'))+'</button><button class="btn ghost" id="mjTest">'+esc(T('Send me a test email'))+'</button></div><div class="err" id="mjErr"></div>';
   $('mjSave').onclick=function(){
     var v={serviceId:$('mjS').value.trim(),templateId:$('mjT').value.trim(),publicKey:$('mjK').value.trim(),updatedAt:Date.now(),by:me()};
-    put('/config/emailjs',v).then(function(){return loadCfg(true);}).then(function(){toast(T('Saved'),'ok');drawMail();})['catch'](function(){$('mjErr').textContent=T('Could not save. Check your connection and try again.');});
+    put('/config/emailjs',v).then(function(){return loadCfg(true);}).then(function(){toast(T('Saved'),'ok');drawMail();})['catch'](function(){if($('mjErr'))$('mjErr').textContent=T('Could not save. Check your connection and try again.');});
   };
   $('mjTest').onclick=async function(){
     var b=this;$('mjErr').textContent='';busy(b,true,T('Sending…'));
     try{var m=await get('/members/'+enc(me()))||{};if(!m.email)throw new Error('noemail');await sendMail(m.email,me(),newCode(),'test');toast(T('Test email sent to')+' '+maskEmail(m.email),'ok');}
-    catch(x){$('mjErr').textContent=String(x.message)==='noemail'?T('Connect your own email first (Account → Connect email).'):sendErr(x)+' '+String(x.message||'').slice(0,140);}
+    catch(x){if($('mjErr'))$('mjErr').textContent=String(x.message)==='noemail'?T('Connect your own email first (Account → Connect email).'):sendErr(x)+' '+String(x.message||'').slice(0,140);}
     busy(b,false,T('Send me a test email'));
   };
 }
