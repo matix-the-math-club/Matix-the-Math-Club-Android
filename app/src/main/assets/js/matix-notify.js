@@ -64,7 +64,7 @@
     function prompt(){
         if(!W.ME||isAllowed()||D.getElementById('mxNotifyAsk'))return;
         /* one thing at a time: wait while another dialog, the intro or the tour is on screen */
-        if(D.querySelector('.cc-modal.open,.mxt,.mxi')){setTimeout(prompt,3000);return;}
+        if(D.querySelector('.cc-modal.open,.mxt,.mxi,#mxUpdate,#mxUpdCard')){setTimeout(prompt,3000);return;}
         if(!A&&!('Notification' in W))return;
         if(!A&&Notification.permission==='denied')return;
         var later=+(ls('mx_notify_later')||0);

@@ -77,6 +77,9 @@ class MainActivity : ComponentActivity() {
     /** False between onPause and onResume (the page's timers may only be paused then). */
     private var inForeground = false
 
+    /** Google Play in-app updates: full screen for high-priority releases, in the background for the others. */
+    private lateinit var updates: MatixUpdate
+
     private val assetLoader by lazy {
         WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -102,8 +105,13 @@ class MainActivity : ComponentActivity() {
         sendNotifyState("asked")
     }
 
+    private val updateFlow = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        updates.onFlowResult(result.resultCode)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        updates = MatixUpdate(this, updateFlow)
         MatixNotify.createChannel(this)
         pendingOpenChat = intent?.getStringExtra(MatixNotify.EXTRA_OPEN_CHAT)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
@@ -662,6 +670,7 @@ class MainActivity : ComponentActivity() {
             webView.evaluateJavascript("try{window.mxMemory&&mxMemory.restore();}catch(e){}", null)
         }
         popups.keys.forEach { it.onResume() }
+        updates.onResume()
     }
 
     override fun onPause() {
@@ -697,6 +706,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        updates.onDestroy()
         uploadCallback?.onReceiveValue(null)
         uploadCallback = null
         pendingPermission?.deny()
