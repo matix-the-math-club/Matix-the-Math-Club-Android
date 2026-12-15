@@ -261,6 +261,9 @@
         },
         "passHash": {
           ".validate": "newData.isString() && newData.val().length === 64"
+        },
+        "twoFactor": {
+          ".validate": "newData.child('on').isBoolean() && newData.child('since').isNumber()"
         }
       }
     },

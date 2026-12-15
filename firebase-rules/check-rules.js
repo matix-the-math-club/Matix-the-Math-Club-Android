@@ -88,6 +88,9 @@ const CASES = [
   ['bob', 'PATCH', '/members/bob', { passHash: H, sessionRev: 3 }, true, true, true],
   ['bob', 'PATCH', '/members/bob', { password: 'mx2:p', passHash: H }, true, true, false],
   ['bob', 'PATCH', '/members/bob', { password: null, passHash: H }, true, true, true],
+  ['bob', 'PATCH', '/members/bob', { twoFactor: { on: true, since: 5, backup: [{ salt: 'ab', h: H }] } }, true, true, true], /* MAT-33 */
+  ['bob', 'PATCH', '/members/bob', { twoFactor: null }, true, true, true],
+  ['bob', 'PATCH', '/members/bob', { twoFactor: 'x' }, false, false, false],
   ['bob', 'GET', '/directory', undefined, true, true, true],
   ['bob', 'POST', '/bugs', { t: 'x' }, true, true, true],
   ['bob', 'PUT', '/roles/bob', 'owner', true, true, false],

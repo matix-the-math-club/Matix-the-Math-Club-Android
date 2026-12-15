@@ -272,6 +272,12 @@ All on `claude/kind-brahmagupta-fxjiao`, committed locally only. versionCode 36 
 
 ## Risks to keep in mind
 
+- **Two-step sign-in (MAT-33) is only as strong as the open database.** Until stage 3, anyone who knows how to write to
+  the database can remove `/members/<u>/twoFactor` (or read and replace `/authCodes/<u>`), the same reason as MAT-15 and
+  MAT-20. Store apps 1.2.4 and 1.2.5 don't know about it and sign in with the password alone. It guards the website and
+  1.2.6+ only. The check also runs on the member's own device, so even in stage 3 a Firebase Auth token is given for the
+  password alone: to make the code a real second lock, the server step (step 9) has to check it.
+- `twoFactor` is in the staged rules (shape check only). A wrong or missing code never touches the password.
 - During stage 2, old apps can still change anyone's `/members` record and `/roles` without a token, as today.
   Re-importing (step 7) copies whatever password is in `/members` into Auth, so a password someone tampered with
   during stage 2 would carry over. Keep stage 2 short, and look at how many changed passwords each re-run reports.

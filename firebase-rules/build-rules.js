@@ -81,6 +81,8 @@ function build(stage) {
       /* the plain password is only kept for store apps 1.2.4 / 1.2.5; from stage 3 it can no longer be written */
       'password': { '.validate': stage >= 3 ? 'false' : 'newData.isString()' },
       'passHash': { '.validate': 'newData.isString() && newData.val().length === 64' },
+      /* two-step sign-in (MAT-33): written by the member, or removed by the member or an owner */
+      'twoFactor': { '.validate': "newData.child('on').isBoolean() && newData.child('since').isNumber()" },
     },
   };
   /* public part of the member list: names only (1.2.6 reads this instead of /members) */
