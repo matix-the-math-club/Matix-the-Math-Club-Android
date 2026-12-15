@@ -110,6 +110,11 @@ function build(stage) {
       '.write': L(`(${AUTHED} && ((newData.exists() && newData.val() === ${U} && (!data.exists() || data.val() === ${U})) || (!newData.exists() && data.val() === ${U}))) || ${owner}`),
     },
   };
+  /* every account on an email (MAT-33): /emailAccounts/<hash>/<user> = true. You can add or remove only yourself. */
+  r.emailAccounts = {
+    '.read': stage === 1 ? false : owner,
+    '$k': { '.read': true, '$u': { '.write': L(`${ME('$u')} || ${owner}`), '.validate': 'newData.val() === true' } },
+  };
   /* one-time codes. Stage 3: only your own (verify / change email while signed in).
      Forgot-password while signed out needs the server step described in the plan. */
   r.authCodes = { '.read': stage === 1 ? false : owner, '$u': { '.read': L(`${ME('$u')} || ${owner}`), '.write': L(`${ME('$u')} || ${owner}`) } };

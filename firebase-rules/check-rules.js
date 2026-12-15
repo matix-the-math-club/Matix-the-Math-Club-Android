@@ -96,6 +96,8 @@ const CASES = [
   ['bob', 'PUT', '/roles/bob', 'owner', true, true, false],
   ['bob', 'PUT', '/emailIndex/k_new', 'bob', true, true, true],
   ['bob', 'PUT', '/emailIndex/k_ghadi', 'bob', true, true, false],
+  ['bob', 'PUT', '/emailAccounts/k_ghadi/bob', true, true, true, true],
+  ['bob', 'PUT', '/emailAccounts/k_ghadi/ghadi', true, true, true, false],
   ['bob', 'GET', '/chats/bob__ghadi', undefined, true, true, true],
   ['bob', 'PUT', '/friends/bob/ghadi', true, true, true, true],
   ['bob', 'PUT', '/friends/carl/zed', true, true, true, false],

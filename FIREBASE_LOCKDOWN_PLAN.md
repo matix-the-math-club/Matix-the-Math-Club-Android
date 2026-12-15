@@ -277,6 +277,11 @@ All on `claude/kind-brahmagupta-fxjiao`, committed locally only. versionCode 36 
   MAT-20. Store apps 1.2.4 and 1.2.5 don't know about it and sign in with the password alone. It guards the website and
   1.2.6+ only. The check also runs on the member's own device, so even in stage 3 a Firebase Auth token is given for the
   password alone: to make the code a real second lock, the server step (step 9) has to check it.
+- The authenticator key (`twoFactor/totp/s`) is scrambled, not encrypted: the app has to read it to check a code. While the
+  database is open, someone who reads it and knows the scrambling can make codes. The server step fixes this too.
+- `/emailAccounts` (several accounts on one email) must be in the rules that get published, or sign-in by email finds only
+  the first account. In stage 3 a signed-out device cannot check passwords in `/members`, so sign-in by a shared email
+  needs each name tried with Firebase Auth, or the username.
 - `twoFactor` is in the staged rules (shape check only). A wrong or missing code never touches the password.
 - During stage 2, old apps can still change anyone's `/members` record and `/roles` without a token, as today.
   Re-importing (step 7) copies whatever password is in `/members` into Auth, so a password someone tampered with

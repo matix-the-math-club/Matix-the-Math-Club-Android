@@ -289,6 +289,16 @@
         ".write": "true"
       }
     },
+    "emailAccounts": {
+      ".read": false,
+      "$k": {
+        ".read": true,
+        "$u": {
+          ".write": "true",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
     "authCodes": {
       ".read": false,
       "$u": {
