@@ -77,6 +77,16 @@ function wire(box){
     if(act==='up'||act==='down'){
       var nr=LADDER[i+(act==='up'?1:-1)];if(!nr)return;
       ask((act==='up'?'Promote':'Demote')+' @'+u+' to '+nr+'?',function(){b.disabled=true;setRole(u,nr).then(refresh);},{icon:ICON[nr],okText:act==='up'?'Promote':'Demote'});
+    }else if(act==='tfoff'){
+      /* MAT-33: the way out for a member who lost their email and their backup codes */
+      ask('Turn off two-step sign-in for @'+u+'? They will sign in with only their password. Make sure it is really them asking.',function(){
+        b.disabled=true;
+        W.fbPatch('/members/'+enc(u),{twoFactor:null}).then(function(){return W.fbGet('/members/'+enc(u)+'/twoFactor/on');}).then(function(v){
+          if(v){b.disabled=false;toast('Not saved. Check your internet and try again.','err');return;}
+          b.remove();toast('🛡️ Two-step sign-in is off for @'+u,'ok');
+          W.fbPost('/notifications/'+enc(u),{type:'role',title:'🛡️ Two-step sign-in was turned off',body:'@'+me()+' turned it off for your account. You can turn it on again in My User.',at:Date.now(),from:me()});
+        });
+      },{icon:'🛡️',okText:'Turn off'});
     }else if(act==='del'){
       ask('Delete @'+u+'? Their account, profile, role, comments and follows are removed. A backup is kept, so you can undo it from Messages.',function(){
         b.disabled=true;b.textContent='Deleting…';
@@ -100,7 +110,11 @@ function decorate(){
     var hero=D.querySelector('.u-hero');
     if(hero&&!hero.querySelector('.mxadm')){
       var nm=hero.querySelector('.u-hero-name'),u=nm?nm.textContent.replace(/^@/,'').trim():'';
-      if(u&&u!==me()&&!isOwnerUser(u)){var d2=D.createElement('div');d2.innerHTML=controls(u,true);var bx=d2.firstChild;hero.appendChild(bx);wire(bx);}
+      if(u&&u!==me()&&!isOwnerUser(u)){var d2=D.createElement('div');d2.innerHTML=controls(u,true);var bx=d2.firstChild;hero.appendChild(bx);wire(bx);
+        W.fbGet('/members/'+enc(u)+'/twoFactor/on').then(function(on){
+          if(on!==true||!bx.isConnected||bx.querySelector('[data-act=tfoff]'))return;
+          var tb=D.createElement('button');tb.type='button';tb.dataset.act='tfoff';tb.textContent='🛡️ Turn off two-step sign-in';bx.appendChild(tb);
+        });}
     }
   });
 }

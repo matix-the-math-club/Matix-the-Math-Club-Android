@@ -2782,8 +2782,12 @@ function doSignIn(rawU,pass){
     if(!ok)return false;
     return fbGet('/bans/'+encodeURIComponent(u)).then(function(b){
       if(b){if(A)A.signOut(u);toast('This account has been suspended by the owner.','err');return false;}
-      setUser(u);
-      return true;
+      /* MAT-33: two-step sign-in (js/matix-account.js). Nobody is signed in until the emailed code or a backup code is right. */
+      return (window.mx2fa?mx2fa.gate(u):Promise.resolve(true)).then(function(pass2){
+        if(!pass2){if(A)A.signOut(u);return false;}
+        setUser(u);
+        return true;
+      },function(e){if(A)A.signOut(u);throw e;});
     });
   });
 }
