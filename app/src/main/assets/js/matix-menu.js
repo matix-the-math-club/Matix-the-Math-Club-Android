@@ -85,6 +85,7 @@ function openSheet(from){
     +'<button type="button" class="mxmo-btn" id="mxmoSet">⚙ '+E(T('All settings'))+'</button></div>'
     +'</div>';
   D.body.appendChild(sh);D.body.classList.add('mx-more-open');
+  if(W.mxUpdate)W.mxUpdate.menuButton(sh.querySelector('.mxmo-panel'));   /* "Update Matix", only when there is a newer version */
   function sw(id,label,on){return '<button type="button" class="mxmo-set mxmo-sw" role="switch" aria-checked="'+on+'" data-sw="'+id+'"><span>'+E(label)+'</span><i class="'+(on?'on':'')+'"></i></button>';}
   sh.addEventListener('click',function(e){
     var t=e.target.closest('[data-close],[data-k],[data-ts],[data-sw]');if(!t)return;

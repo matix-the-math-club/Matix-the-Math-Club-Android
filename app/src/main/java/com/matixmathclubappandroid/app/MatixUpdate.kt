@@ -2,11 +2,8 @@ package com.matixmathclubappandroid.app
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.Context
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
-import com.google.android.play.core.appupdate.AppUpdateInfo
-import com.google.android.play.core.appupdate.AppUpdateManager
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.google.android.play.core.appupdate.AppUpdateOptions
 import com.google.android.play.core.install.InstallStateUpdatedListener
@@ -15,27 +12,22 @@ import com.google.android.play.core.install.model.InstallStatus
 import com.google.android.play.core.install.model.UpdateAvailability
 
 /**
- * Google Play in-app updates.
+ * Google Play in-app updates. Nothing opens by itself: the page asks if there is a newer version ([check]) and
+ * shows its Update button (js/matix-update.js); tapping it calls [start].
+ * - Normal (flexible): Play downloads while the user keeps using Matix, then Matix offers to restart.
+ * - Required by the owner (immediate): Play's full-screen update.
  *
- * The release's in-app update priority (0 to 5, inAppUpdatePriority in the Play Developer API) picks the flow:
- * - 4 or 5: immediate. Play's full-screen update page, asked every time Matix starts.
- * - 0 to 3: flexible. Play asks once a day at most, downloads while the user keeps using Matix,
- *   then Matix offers to restart.
- *
- * Copies not installed from Play (debug builds, sideloaded files) get an error from Play, and nothing is shown.
- * This is separate from the minimum-version page (js/matix-update.js), which nobody can skip.
+ * Copies not installed from Play get an error from Play: no button is shown, and [start] opens the Play Store.
  */
 class MatixUpdate(
     private val activity: Activity,
     private val launcher: ActivityResultLauncher<IntentSenderRequest>,
-    private val manager: AppUpdateManager = AppUpdateManagerFactory.create(activity.applicationContext)
+    private val openStore: () -> Unit
 ) {
-    private val prefs = activity.getSharedPreferences("matix_update", Context.MODE_PRIVATE)
-    /** A new update is offered once per start of the app, not every time it comes back on screen. */
-    private var offered = false
-    /** Play's own page is open; don't start a second one when it closes. */
-    private var flowOpen = false
+    private val manager = AppUpdateManagerFactory.create(activity.applicationContext)
     private var restartDialog: AlertDialog? = null
+    /** "Restart now?" is asked once per start of the app. */
+    private var askedToRestart = false
 
     private val downloadListener = InstallStateUpdatedListener { state ->
         if (state.installStatus() == InstallStatus.DOWNLOADED) askToRestart()
@@ -43,30 +35,36 @@ class MatixUpdate(
 
     init { manager.registerListener(downloadListener) }
 
-    fun onResume() {
-        if (flowOpen) return
+    private val gone get() = activity.isFinishing || activity.isDestroyed
+
+    /** Calls [found] if Google Play has a newer version for this phone. */
+    fun check(found: () -> Unit) {
         manager.appUpdateInfo.addOnSuccessListener { info ->
-            if (flowOpen || activity.isFinishing || activity.isDestroyed) return@addOnSuccessListener
-            val urgent = info.updatePriority() >= URGENT
-            when {
-                // A flexible update finished downloading, maybe while Matix was closed.
-                info.installStatus() == InstallStatus.DOWNLOADED -> askToRestart()
-                // An immediate update was started and left half way: go back to it.
-                // (A flexible download also reports "in progress"; that one is left alone.)
-                info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS ->
-                    if (urgent) start(info, AppUpdateType.IMMEDIATE)
-                info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE && !offered -> {
-                    offered = true
-                    if (urgent && info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) start(info, AppUpdateType.IMMEDIATE)
-                    else if (info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE) && (urgent || dayPassed())) start(info, AppUpdateType.FLEXIBLE)
-                }
-            }
-        } // No failure listener: without Play or a network, Matix simply opens as normal.
+            if (!gone && info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE) found()
+        }
     }
 
-    fun onFlowResult(resultCode: Int) {
-        flowOpen = false
-        if (resultCode != Activity.RESULT_OK) prefs.edit().putLong(ASKED_AT, System.currentTimeMillis()).apply()
+    /** The user tapped Update. */
+    fun start(must: Boolean) {
+        manager.appUpdateInfo.addOnSuccessListener { info ->
+            if (gone) return@addOnSuccessListener
+            if (info.installStatus() == InstallStatus.DOWNLOADED) {
+                manager.completeUpdate()
+                return@addOnSuccessListener
+            }
+            val type = if (must) AppUpdateType.IMMEDIATE else AppUpdateType.FLEXIBLE
+            val started = info.isUpdateTypeAllowed(type) && try {
+                manager.startUpdateFlowForResult(info, launcher, AppUpdateOptions.newBuilder(type).build())
+            } catch (_: Exception) { false }
+            if (!started) openStore()
+        }.addOnFailureListener { if (!gone) openStore() }
+    }
+
+    /** An update may have finished downloading while Matix was in the background. */
+    fun onResume() {
+        manager.appUpdateInfo.addOnSuccessListener { info ->
+            if (info.installStatus() == InstallStatus.DOWNLOADED) askToRestart()
+        }
     }
 
     fun onDestroy() {
@@ -75,33 +73,14 @@ class MatixUpdate(
         restartDialog = null
     }
 
-    private fun start(info: AppUpdateInfo, type: Int) {
-        flowOpen = try {
-            manager.startUpdateFlowForResult(info, launcher, AppUpdateOptions.newBuilder(type).build())
-        } catch (_: Exception) { // Play could not open its page
-            false
-        }
-    }
-
-    /** After "No thanks", a normal update is offered again a day later at the earliest. */
-    private fun dayPassed(): Boolean {
-        val ago = System.currentTimeMillis() - prefs.getLong(ASKED_AT, 0L)
-        return ago < 0 || ago > DAY_MS
-    }
-
     private fun askToRestart() {
-        if (restartDialog?.isShowing == true || activity.isFinishing || activity.isDestroyed) return
+        if (askedToRestart || gone) return
+        askedToRestart = true
         restartDialog = AlertDialog.Builder(activity)
             .setTitle(R.string.update_ready_title)
             .setMessage(R.string.update_ready_text)
             .setPositiveButton(R.string.update_restart) { _, _ -> manager.completeUpdate() }
             .setNegativeButton(R.string.update_later, null)
             .show()
-    }
-
-    private companion object {
-        const val URGENT = 4
-        const val ASKED_AT = "asked_at"
-        const val DAY_MS = 24 * 60 * 60 * 1000L
     }
 }

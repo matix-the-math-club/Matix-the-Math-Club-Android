@@ -429,6 +429,7 @@ W.mxDockBuild=dockBuild;
 
 function addMyUserCards(){
   var wrap=D.querySelector('.mxa-me');if(!wrap||$('muDock'))return;
+  if(W.mxUpdate)W.mxUpdate.ownerCard(wrap);   /* owner only: App updates */
   var s1=D.createElement('section');s1.className='card mxa-sec';s1.id='muDock';s1.style.marginTop='16px';
   var s2=D.createElement('section');s2.className='card mxa-sec';s2.id='muE2E';s2.style.marginTop='16px';
   var s3=D.createElement('section');s3.className='card mxa-sec';s3.id='muFriends';s3.style.marginTop='16px';

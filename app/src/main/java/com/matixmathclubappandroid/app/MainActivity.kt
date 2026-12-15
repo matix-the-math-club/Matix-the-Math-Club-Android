@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
     /** False between onPause and onResume (the page's timers may only be paused then). */
     private var inForeground = false
 
-    /** Google Play in-app updates: full screen for high-priority releases, in the background for the others. */
+    /** Google Play in-app updates, started by the page's Update button (js/matix-update.js). */
     private lateinit var updates: MatixUpdate
 
     private val assetLoader by lazy {
@@ -105,13 +105,11 @@ class MainActivity : ComponentActivity() {
         sendNotifyState("asked")
     }
 
-    private val updateFlow = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        updates.onFlowResult(result.resultCode)
-    }
+    private val updateFlow = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { /* said no, or it downloads in the background */ }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        updates = MatixUpdate(this, updateFlow)
+        updates = MatixUpdate(this, updateFlow) { openExternal(Uri.parse("https://play.google.com/store/apps/details?id=$packageName")) }
         MatixNotify.createChannel(this)
         pendingOpenChat = intent?.getStringExtra(MatixNotify.EXTRA_OPEN_CHAT)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
@@ -575,8 +573,9 @@ class MainActivity : ComponentActivity() {
 
     /* ---------- notifications bridge: window.MatixAndroid in the page ---------- */
     private fun onBridgeMessage(message: WebMessageCompat, reply: JavaScriptReplyProxy) {
-        bridge = reply
         val m = try { JSONObject(message.data ?: return) } catch (_: Exception) { return }
+        // "update-check" comes while the page is still loading, before it listens for notification messages
+        if (m.optString("t") != "update-check") bridge = reply
         when (m.optString("t")) {
             "hello" -> {
                 sendNotifyState("hello")
@@ -591,6 +590,8 @@ class MainActivity : ComponentActivity() {
                 else -> openNotifySettings()
             }
             "settings" -> openNotifySettings()
+            "update-check" -> updates.check { webView.evaluateJavascript("try{window.mxUpdate&&mxUpdate.found();}catch(e){}", null) }
+            "update" -> updates.start(m.optBoolean("must"))
             "user" -> MatixNotify.setUser(this, m.optString("u").ifBlank { null })
             "seen" -> MatixNotify.markSeen(this, m.optLong("at"))
             "notify" -> {
