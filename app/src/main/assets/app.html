@@ -11538,11 +11538,39 @@ var MXML5=(function(){
     s.v=1;s.placed=!!s.placed;s.levels=s.levels||{};s.claim=s.claim||{level:0,topics:[],text:''};
     s.course=s.course||[];s.done=s.done||{};s.xp=s.xp||0;s.streak=s.streak||{n:0,last:''};
     s.best=s.best||{blitz:0,pop:0};s.badges=s.badges||{};s.revise=s.revise||[];s.tested=s.tested||[];
+    /* MAT-39: points already added to the member's club points (/points/<user>). The first time this runs it starts
+       at today's course points, so points earned before 1.2.6 (38) are not added again. */
+    if(typeof s.ptSynced!=='number')s.ptSynced=s.xp;
+    s.chestPts=s.chestPts||{};
+    ML.SU=window.ME||'';  /* whose course this is: points only ever go to that member */
     ML.S=s;
     if(s.placed&&s.course.length&&s.cv!==4){buildCourse();markPlaced();save();}
     return s;
   }
-  function save(){try{lsSet(key(),JSON.stringify(ML.S));}catch(e){}}
+  function save(){try{lsSet(key(),JSON.stringify(ML.S));}catch(e){}syncPoints();}
+  /* MAT-39: Math Learn points go to the member's club points (/points/<user>), the same total the Points tab,
+     Home and the leaderboard show. Only what is new since the last sync is added, with the database's own
+     increment, so a reload, a second tab or a lost answer never counts anything twice or overwrites points. */
+  var PT_BUSY=false;
+  function syncPoints(){
+    var S=ML.S,me=window.ME;
+    if(PT_BUSY||!S||!me||ML.SU!==me)return;
+    var delta=Math.round((S.xp||0)-(S.ptSynced||0));
+    if(!(delta>0)||typeof fbPut!=='function')return;
+    PT_BUSY=true;
+    var path='/points/'+encodeURIComponent(me);
+    fbGet(path).then(function(cur){
+      /* older records may be {total:n}; keep them a plain number like everything else writes */
+      var body=(cur&&typeof cur==='object')?(Number(cur.total||cur.points||cur.score)||0)+delta:{'.sv':{increment:delta}};
+      return fbPut(path,body);
+    }).then(function(r){
+      PT_BUSY=false;
+      if(r==null)return; /* offline or refused: try again at the next save */
+      if(ML.S===S&&ML.SU===me){S.ptSynced=(S.ptSynced||0)+delta;try{lsSet(key(),JSON.stringify(S));}catch(e){}if((S.xp||0)-S.ptSynced>0)syncPoints();}
+    })['catch'](function(){PT_BUSY=false;});
+  }
+  var CHEST_POINTS=25; /* MAT-39: a chapter chest gives points once per chapter */
+  ML.syncPoints=syncPoints; /* also used by the checks */
   function stopAll(){ML.tok++;clearInterval(ML.tm);cancelAnimationFrame(ML.raf);}
   /* 1.2.5: a round stops as soon as you leave Math Learn, so it can't take over another tab */
   function onLearn(){try{var t=activeTab();return !t||t.kind==='learn';}catch(e){return true;}}
@@ -11939,7 +11967,9 @@ var MXML5=(function(){
       next:function(i,hist,seen){return MX.makeFresh(n.topic,i<3?Math.max(1,L-1):L,seen);},
       onDone:function(res){
         var pass=res.right>=6,S=ML.S;
-        if(pass){recordRun(n,res);S.levels[n.topic]=Math.max(S.levels[n.topic]||0,L);badgeGive('first');save();setTimeout(function(){try{window.mxChest&&window.mxChest('chapter');}catch(e){}},900);}
+        if(pass){recordRun(n,res);S.levels[n.topic]=Math.max(S.levels[n.topic]||0,L);badgeGive('first');
+          var chestNew=!S.chestPts[n.id];if(chestNew){S.chestPts[n.id]=1;S.xp+=CHEST_POINTS;}
+          save();setTimeout(function(){try{window.mxChest&&window.mxChest('chapter');}catch(e){}if(chestNew){try{toast('\uD83C\uDF81 +'+CHEST_POINTS+' '+tr('points'),'ok');}catch(e){}}},900);}
         var nx=nextNode();
         show('<div class="mlv-card mlv-result">'+(pass?starsHtml(res.right===8?3:res.right===7?2:1):'<div class="mlv-big">💪</div>')
           +'<h2>'+(pass?tr('Chapter done!')+' 🎉':tr('Almost! You need 6 of 8.'))+'</h2>'
