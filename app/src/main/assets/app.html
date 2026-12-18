@@ -11532,19 +11532,25 @@ var MXML5=(function(){
   /* ---------- helpers ---------- */
   function E(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function key(){return 'mx_ml5_'+(window.ME||'guest');}
+  var CHEST_POINTS=25; /* MAT-39: a chapter chest gives points once per chapter */
   function load(){
     var s=null;try{s=JSON.parse(lsGet(key())||'null');}catch(e){}
     if(!s||typeof s!=='object')s={};
     s.v=1;s.placed=!!s.placed;s.levels=s.levels||{};s.claim=s.claim||{level:0,topics:[],text:''};
     s.course=s.course||[];s.done=s.done||{};s.xp=s.xp||0;s.streak=s.streak||{n:0,last:''};
     s.best=s.best||{blitz:0,pop:0};s.badges=s.badges||{};s.revise=s.revise||[];s.tested=s.tested||[];
-    /* MAT-39: points already added to the member's club points (/points/<user>). The first time this runs it starts
-       at today's course points, so points earned before 1.2.6 (38) are not added again. */
-    if(typeof s.ptSynced!=='number')s.ptSynced=s.xp;
+    /* MAT-39: points already added to the member's club points (/points/<user>). The first time this runs on a phone
+       it starts at 0, so the first sync pays back, once, the Math Learn points this phone earned before 1.2.6 (38),
+       plus 25 for each chapter test it passed (the chest it never paid for). */
     s.chestPts=s.chestPts||{};
+    if(typeof s.ptSynced!=='number'){
+      s.ptSynced=0;
+      s.course.forEach(function(n){if(n&&n.kind==='test'&&s.done[n.id]&&!s.done[n.id].skip&&!s.chestPts[n.id]){s.chestPts[n.id]=1;s.xp+=CHEST_POINTS;}});
+    }
     ML.SU=window.ME||'';  /* whose course this is: points only ever go to that member */
     ML.S=s;
     if(s.placed&&s.course.length&&s.cv!==4){buildCourse();markPlaced();save();}
+    syncPoints(); /* MAT-39: anything not yet added (the pay-back included) goes out as soon as Math Learn opens */
     return s;
   }
   function save(){try{lsSet(key(),JSON.stringify(ML.S));}catch(e){}syncPoints();}
@@ -11569,7 +11575,6 @@ var MXML5=(function(){
       if(ML.S===S&&ML.SU===me){S.ptSynced=(S.ptSynced||0)+delta;try{lsSet(key(),JSON.stringify(S));}catch(e){}if((S.xp||0)-S.ptSynced>0)syncPoints();}
     })['catch'](function(){PT_BUSY=false;});
   }
-  var CHEST_POINTS=25; /* MAT-39: a chapter chest gives points once per chapter */
   ML.syncPoints=syncPoints; /* also used by the checks */
   function stopAll(){ML.tok++;clearInterval(ML.tm);cancelAnimationFrame(ML.raf);}
   /* 1.2.5: a round stops as soon as you leave Math Learn, so it can't take over another tab */
