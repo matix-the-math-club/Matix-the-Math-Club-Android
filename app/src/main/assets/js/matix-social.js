@@ -375,7 +375,7 @@ function renderFriends(c){
         };
       });
     }
-    $('frQ').oninput=function(){q=(this.value||'').toLowerCase().trim();draw();};
+    if($('frQ'))$('frQ').oninput=function(){q=(this.value||'').toLowerCase().trim();draw();};
     draw();
   });
 }
@@ -464,8 +464,8 @@ function drawDockCard(){
       if(i<0||j<0||j>=v.length)return;var t=v[i];v[i]=v[j];v[j]=t;save(v);
     };
   });
-  $('muDockReset').onclick=function(){save(DOCK_DEFAULT.slice());toast(T('Bottom menu reset'),'ok');};
-  $('muDockAlways').onchange=function(){if(W.mxMenu)W.mxMenu.setAlways(this.checked);};
+  if($('muDockReset'))$('muDockReset').onclick=function(){save(DOCK_DEFAULT.slice());toast(T('Bottom menu reset'),'ok');};
+  if($('muDockAlways'))$('muDockAlways').onchange=function(){if(W.mxMenu)W.mxMenu.setAlways(this.checked);};
 }
 function drawE2ECard(){
   var box=$('muE2E');if(!box)return;var u=me();
@@ -477,23 +477,25 @@ function drawE2ECard(){
     +'<div class="mxa-btns" style="margin-top:10px"><button class="btn" id="muBk">💾 '+esc(T('Back up my key'))+'</button><button class="btn ghost" id="muRs">♻️ '+esc(T('Restore from backup'))+'</button></div><div class="err" id="muBkErr"></div>';
   loadKeys(u).then(function(){return safetyCode(E2E.pubC,null);}).then(function(c){if($('muKeyCode'))$('muKeyCode').textContent=c;});
   function pass(){var p=$('muBkPass').value||'';if(p.length<8){$('muBkErr').textContent=T('Use at least 8 characters.');return null;}$('muBkErr').textContent='';return p;}
-  $('muBk').onclick=function(){var p=pass();if(!p)return;var b=this;b.disabled=true;
+  if($('muBk'))$('muBk').onclick=function(){var p=pass();if(!p)return;var b=this;b.disabled=true;
     loadKeys(u).then(function(){return backupKey(u,p);}).then(function(){toast('💾 '+T('Chat key backed up'),'ok');})
-    ['catch'](function(){$('muBkErr').textContent=T('Could not back up. Check your connection.');}).then(function(){b.disabled=false;});};
-  $('muRs').onclick=function(){var p=pass();if(!p)return;var b=this;b.disabled=true;
+    ['catch'](function(){var er=$('muBkErr');if(er)er.textContent=T('Could not back up. Check your connection.');}).then(function(){b.disabled=false;});};
+  if($('muRs'))$('muRs').onclick=function(){var p=pass();if(!p)return;var b=this;b.disabled=true;
     restoreKey(u,p).then(function(){toast('♻️ '+T('Chat key restored'),'ok');drawE2ECard();})
-    ['catch'](function(e){$('muBkErr').textContent=T(e.message==='nobackup'?'No backup found for your account yet.':(e.message==='badpass'?'That passphrase is wrong.':'Could not restore. Check your connection.'));})
+    ['catch'](function(e){var er=$('muBkErr');if(er)er.textContent=T(e.message==='nobackup'?'No backup found for your account yet.':(e.message==='badpass'?'That passphrase is wrong.':'Could not restore. Check your connection.'));})
     .then(function(){b.disabled=false;});};
 }
 function drawFriendsCard(){
   var box=$('muFriends');if(!box)return;
   frLoad(true).then(function(){
+    /* MAT-38: My User may be gone (another tab, or drawn again) by the time the friends list arrives */
+    if(!box.isConnected)return;
     var n=Object.keys(FR.mine).length,r=Object.keys(FR.inbox).length;
     box.innerHTML='<h3 class="mxa-h">🤝 '+esc(T('Friends'))+'</h3>'
       +'<div class="mxa-kv"><span>'+esc(T('Friends'))+'</span><b>'+n+'</b></div>'
       +'<div class="mxa-kv"><span>'+esc(T('Friend requests'))+'</span><b>'+r+'</b></div>'
       +'<div class="mxa-btns" style="margin-top:10px"><button class="btn" id="muFrOpen">🤝 '+esc(T('Open Friends'))+'</button></div>';
-    $('muFrOpen').onclick=function(){W.openTab({kind:'friends'});};
+    var open=box.querySelector('#muFrOpen');if(open)open.onclick=function(){W.openTab({kind:'friends'});};
   });
 }
 
