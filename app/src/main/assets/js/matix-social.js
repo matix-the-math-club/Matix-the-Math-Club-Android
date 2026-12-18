@@ -39,35 +39,116 @@ function unb64(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');while(s.length
    1. END-TO-END ENCRYPTION
    ===================================================================== */
 var EC={name:'ECDH',namedCurve:'P-256'};
-var E2E={user:null,priv:null,pubC:null,ready:null,pubs:{},shared:{},plain:{}};
+/* MAT-40: chat keys belong to the ACCOUNT, not the phone.
+   - /e2eKeys/<u>/acct holds the account's chat keys, locked (AES-GCM) with a key made from the account's
+     Matix password (PBKDF2, 310 000 rounds). Nobody without the password can use them, on any device.
+   - A phone opens them when the member types the password (sign-in, sign-up, password checks, or the
+     lock screen in Math Chat). They stay open in sessionStorage until sign-out or until the app is closed.
+   - The key a phone made before (localStorage mx_e2e_<u>, from 1.2.6 build 37 and older) moves into the
+     account the first time it is opened there, so old chats keep opening; then it is removed from the phone.
+   - Store apps 1.2.4 / 1.2.5 / 1.2.6 (37) still use their own phone key, as before. */
+var E2E={user:null,priv:null,pubC:null,ready:null,pubs:{},shared:{},plain:{},keys:{},blob:null,state:'locked'};
+var ITER=310000;
 function compact(jwk){return jwk.x+'.'+jwk.y;}
 function pubJwk(c){var p=String(c).split('.');return {kty:'EC',crv:'P-256',x:p[0],y:p[1],ext:true};}
-function keyName(u){return 'mx_e2e_'+u;}
+function keyName(u){return 'mx_e2e_'+u;}        /* old: this phone's own key, in the clear */
+function sessName(u){return 'mx_e2e_s_'+u;}     /* the account's keys while open in this app session */
+function sessGet(u){try{return JSON.parse(sessionStorage.getItem(sessName(u))||'null');}catch(e){return null;}}
+function sessSet(u,v){try{if(v)sessionStorage.setItem(sessName(u),JSON.stringify(v));else sessionStorage.removeItem(sessName(u));}catch(e){}}
+function rand(n){return crypto.getRandomValues(new Uint8Array(n));}
+/* a database read that tells "not there" (null) from "could not read" (throws) */
+function dbGet(path){
+  var u=typeof W.fbU==='function'?W.fbU(path):Promise.resolve(W.FB+path+'.json');
+  return u.then(function(x){return fetch(x);}).then(function(r){if(!r.ok)throw new Error('db '+r.status);return r.json();});
+}
+function dbPut(path,v){return W.fbPut(path,v).then(function(r){if(r==null)throw new Error('save');return r;});}
+
+async function newJwk(){var kp=await SUB.generateKey(EC,true,['deriveBits']);return SUB.exportKey('jwk',kp.privateKey);}
+async function useBlob(blob){
+  var keys={};
+  var all=[blob.main].concat(blob.old||[]);
+  for(var i=0;i<all.length;i++){var j=all[i];if(!j||!j.d||!j.x)continue;keys[compact(j)]=await SUB.importKey('jwk',j,EC,true,['deriveBits']);}
+  E2E.keys=keys;E2E.shared={};E2E.blob=blob;E2E.pubC=compact(blob.main);E2E.priv=keys[E2E.pubC];
+}
+async function passRaw(pass,salt){
+  var base=await SUB.importKey('raw',TE.encode(pass),'PBKDF2',false,['deriveBits']);
+  return new Uint8Array(await SUB.deriveBits({name:'PBKDF2',salt:salt,iterations:ITER,hash:'SHA-256'},base,256));
+}
+function aesRaw(raw){return SUB.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt']);}
+async function lockBlob(blob,raw,salt){
+  var iv=rand(12),k=await aesRaw(raw);
+  var ct=await SUB.encrypt({name:'AES-GCM',iv:iv},k,TE.encode(JSON.stringify(blob)));
+  return {v:1,salt:b64(salt),iv:b64(iv),ct:b64(ct),pub:compact(blob.main),at:Date.now()};
+}
+async function openBlob(rec,pass){
+  if(!rec||!rec.ct||!pass)return null;
+  var salt=unb64(rec.salt),raw=await passRaw(pass,salt),k=await aesRaw(raw);
+  try{var pt=await SUB.decrypt({name:'AES-GCM',iv:unb64(rec.iv)},k,unb64(rec.ct));return {blob:JSON.parse(TD.decode(pt)),raw:raw,salt:salt};}
+  catch(e){return null;}
+}
+function hasKey(blob,j){var c=compact(j);return [blob.main].concat(blob.old||[]).some(function(x){return x&&compact(x)===c;});}
+async function upload(u,blob,raw,salt){await dbPut('/e2eKeys/'+u+'/acct',await lockBlob(blob,raw,salt));}
+/* the account's keys are open: keep them for this app session, fold in this phone's old key, publish */
+async function finish(u,blob,raw,salt,saved){
+  var dev=null;try{dev=JSON.parse(lsG(keyName(u))||'null');}catch(e){}
+  if(dev&&dev.priv&&dev.priv.d&&!hasKey(blob,dev.priv)){blob.old=(blob.old||[]).concat([dev.priv]);saved=false;}
+  if(!saved)await upload(u,blob,raw,salt);
+  lsS(keyName(u),null);
+  sessSet(u,{blob:blob,raw:b64(raw),salt:b64(salt)});
+  if(me()===u){E2E.user=u;E2E.plain={};await useBlob(blob);E2E.state='open';E2E.ready=Promise.resolve(true);}
+  try{await publish(u,compact(blob.main));}catch(e){}   /* also right after sign-up, before the app has set ME */
+  return 'ok';
+}
+/* "account u has this password": called with a password that was just checked or just set.
+   opt.previous: the password before a reset; opt.fresh: start new keys (old messages stay locked). */
+var PQ=Promise.resolve();
+function chatPass(u,pass,opt){
+  var p=PQ.then(function(){return chatPassNow(u,pass,opt||{});});
+  PQ=p['catch'](function(){});
+  return p;
+}
+async function chatPassNow(u,pass,opt){
+  if(!SUB||!u||!pass)return 'off';
+  var rec=await dbGet('/e2eKeys/'+u+'/acct'),cur=sessGet(u),salt,raw;
+  if(rec&&rec.ct){
+    var o=await openBlob(rec,pass);
+    if(o)return finish(u,o.blob,o.raw,o.salt,true);
+    salt=rand(16);raw=await passRaw(pass,salt);
+    /* the password changed while the chats were open here: lock them with the new one */
+    if(cur&&cur.blob&&cur.blob.main)return finish(u,cur.blob,raw,salt,false);
+    if(opt.previous){var o2=await openBlob(rec,opt.previous);if(!o2)return 'badprev';return finish(u,o2.blob,raw,salt,false);}
+    if(opt.fresh){
+      try{await dbPut('/e2eKeys/'+u+'/acctPrev',rec);}catch(e){}   /* kept, in case the old password turns up */
+      return finish(u,{main:await newJwk(),old:[]},raw,salt,false);
+    }
+    if(me()===u)E2E.state='changed';
+    return 'changed';
+  }
+  /* no account keys yet: this phone's key becomes the account's, so its chats keep opening */
+  var dev=null;try{dev=JSON.parse(lsG(keyName(u))||'null');}catch(e){}
+  salt=rand(16);raw=await passRaw(pass,salt);
+  var blob=(cur&&cur.blob&&cur.blob.main)?cur.blob:{main:(dev&&dev.priv&&dev.priv.d)?dev.priv:await newJwk(),old:[]};
+  return finish(u,blob,raw,salt,false);
+}
+W.mxChatPass=chatPass;
 
 function loadKeys(u){
   if(!SUB||!u)return Promise.resolve(false);
   if(E2E.user===u&&E2E.ready)return E2E.ready;
-  E2E.user=u;E2E.priv=null;E2E.pubC=null;E2E.shared={};
+  E2E.user=u;E2E.priv=null;E2E.pubC=null;E2E.keys={};E2E.shared={};E2E.plain={};E2E.blob=null;E2E.state='locked';
   E2E.ready=(async function(){
-    var saved=null;try{saved=JSON.parse(lsG(keyName(u))||'null');}catch(e){}
-    if(!saved||!saved.priv){
-      var kp=await SUB.generateKey(EC,true,['deriveBits']);
-      saved={priv:await SUB.exportKey('jwk',kp.privateKey),at:Date.now()};
-      lsS(keyName(u),JSON.stringify(saved));
-    }
-    await useJwk(saved.priv);
+    var s=sessGet(u);
+    if(!s||!s.blob||!s.blob.main)return false;   /* locked: the account's password opens the chats */
+    await useBlob(s.blob);E2E.state='open';
     await publish(u);
     return true;
   })()['catch'](function(e){console.warn('e2e keys',e);E2E.ready=null;return false;});
   return E2E.ready;
 }
-async function useJwk(jwk){
-  E2E.priv=await SUB.importKey('jwk',jwk,EC,true,['deriveBits']);
-  E2E.pubC=compact(jwk);E2E.shared={};
-}
-function publish(u){
+function publish(u,pubC){
+  pubC=pubC||E2E.pubC;
   return W.fbGet('/e2eKeys/'+u+'/pub').then(function(cur){
-    if(cur!==E2E.pubC)return W.fbPut('/e2eKeys/'+u+'/pub',E2E.pubC).then(function(){W.fbPut('/e2eKeys/'+u+'/at',Date.now());});
+    if(pubC&&cur!==pubC)return W.fbPut('/e2eKeys/'+u+'/pub',pubC).then(function(){W.fbPut('/e2eKeys/'+u+'/at',Date.now());});
   });
 }
 function theirPub(u){
@@ -75,29 +156,33 @@ function theirPub(u){
   if(c&&Date.now()-c.t<60000)return Promise.resolve(c.v);
   return W.fbGet('/e2eKeys/'+u+'/pub').then(function(v){v=(typeof v==='string'&&v.indexOf('.')>0)?v:null;E2E.pubs[u]={v:v,t:Date.now()};return v;});
 }
-async function aesFor(otherC){
-  if(E2E.shared[otherC])return E2E.shared[otherC];
+async function aesFor(otherC,mineC){
+  mineC=mineC||E2E.pubC;
+  var id=mineC+'|'+otherC;
+  if(E2E.shared[id])return E2E.shared[id];
   var other=await SUB.importKey('jwk',pubJwk(otherC),EC,false,[]);
-  var bits=await SUB.deriveBits({name:'ECDH',public:other},E2E.priv,256);
+  var bits=await SUB.deriveBits({name:'ECDH',public:other},E2E.keys[mineC],256);
   var hk=await SUB.importKey('raw',bits,'HKDF',false,['deriveKey']);
-  var info=TE.encode('matix-chat-v1|'+[E2E.pubC,otherC].sort().join('|'));
+  var info=TE.encode('matix-chat-v1|'+[mineC,otherC].sort().join('|'));
   var k=await SUB.deriveKey({name:'HKDF',hash:'SHA-256',salt:TE.encode('matix-e2e'),info:info},hk,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-  E2E.shared[otherC]=k;return k;
+  E2E.shared[id]=k;return k;
 }
 function aad(m){return TE.encode([m.from,m.to,m.type,m.at].join('|'));}
 async function seal(msg,otherC){
-  var k=await aesFor(otherC),iv=crypto.getRandomValues(new Uint8Array(12));
+  var k=await aesFor(otherC,E2E.pubC),iv=rand(12);
   var ct=await SUB.encrypt({name:'AES-GCM',iv:iv,additionalData:aad(msg)},k,TE.encode(msg.text));
   return {v:1,iv:b64(iv),ct:b64(ct),s:E2E.pubC,r:otherC};
 }
 async function open(m){
   var e=m.e2e;if(!e||!e.ct)return null;
   if(E2E.plain[e.ct]!==undefined)return E2E.plain[e.ct];
-  if(!E2E.priv)return null;
-  var other=e.s===E2E.pubC?e.r:(e.r===E2E.pubC?e.s:null);
-  if(!other)return null;
+  if(E2E.state!=='open')return null;
+  /* any of the account's keys (the current one, or an older phone's) */
+  var mine=E2E.keys[e.s]?e.s:(E2E.keys[e.r]?e.r:null);
+  if(!mine)return null;
+  var other=mine===e.s?e.r:e.s;
   try{
-    var k=await aesFor(other);
+    var k=await aesFor(other,mine);
     var pt=await SUB.decrypt({name:'AES-GCM',iv:unb64(e.iv),additionalData:aad(m)},k,unb64(e.ct));
     return (E2E.plain[e.ct]=TD.decode(pt));
   }catch(x){return null;}
@@ -119,27 +204,77 @@ async function safetyCode(a,b){
   return x.match(/.{5}/g).join(' ');
 }
 
-/* ---- passphrase backup so you can move your chat key to a new phone ---- */
-async function passKey(pass,salt){
-  var base=await SUB.importKey('raw',TE.encode(pass),'PBKDF2',false,['deriveKey']);
-  return SUB.deriveKey({name:'PBKDF2',salt:salt,iterations:310000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-}
+/* ---- passphrase backup: an extra copy of the account's current key, and a way to bring back an old phone's key ---- */
+async function passKey(pass,salt){return aesRaw(await passRaw(pass,salt));}
 async function backupKey(u,pass){
-  var saved=JSON.parse(lsG(keyName(u))||'null');if(!saved)throw new Error('nokey');
-  var salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  var s=sessGet(u);if(!s||!s.blob||!s.blob.main)throw new Error('locked');
+  var salt=rand(16),iv=rand(12);
   var k=await passKey(pass,salt);
-  var ct=await SUB.encrypt({name:'AES-GCM',iv:iv},k,TE.encode(JSON.stringify(saved.priv)));
+  var ct=await SUB.encrypt({name:'AES-GCM',iv:iv},k,TE.encode(JSON.stringify(s.blob.main)));
   await W.fbPut('/e2eKeys/'+u+'/backup',{salt:b64(salt),iv:b64(iv),ct:b64(ct),at:Date.now()});
 }
 async function restoreKey(u,pass){
+  var s=sessGet(u);if(!s||!s.blob||!s.blob.main)throw new Error('locked');
   var bk=await W.fbGet('/e2eKeys/'+u+'/backup');if(!bk||!bk.ct)throw new Error('nobackup');
   var k=await passKey(pass,unb64(bk.salt)),pt;
   try{pt=await SUB.decrypt({name:'AES-GCM',iv:unb64(bk.iv)},k,unb64(bk.ct));}catch(e){throw new Error('badpass');}
-  var jwk=JSON.parse(TD.decode(pt));
-  lsS(keyName(u),JSON.stringify({priv:jwk,at:Date.now(),restored:true}));
-  E2E.plain={};await useJwk(jwk);await publish(u);
+  var jwk=JSON.parse(TD.decode(pt)),blob=s.blob;
+  if(!hasKey(blob,jwk))blob.old=(blob.old||[]).concat([jwk]);   /* the backed-up key opens its old messages too */
+  await finish(u,blob,unb64(s.raw),unb64(s.salt),false);
 }
-W.MXE2E={load:loadKeys,openAll:openAll,backup:backupKey,restore:restoreKey,state:E2E};
+/* sign-out: close the chats on this phone */
+function closeChats(){
+  try{for(var i=sessionStorage.length-1;i>=0;i--){var k=sessionStorage.key(i);if(k&&k.indexOf('mx_e2e_s_')===0)sessionStorage.removeItem(k);}}catch(e){}
+  E2E.user=null;E2E.ready=null;E2E.keys={};E2E.priv=null;E2E.plain={};E2E.blob=null;E2E.state='locked';
+}
+W.mxChatClose=closeChats;
+
+/* the lock screen: type the Matix password to open your chats */
+var UNLOCK_OPEN=false;
+function unlockDialog(done){
+  var u=me();if(!u||!SUB||UNLOCK_OPEN)return;UNLOCK_OPEN=true;
+  var changed=E2E.state==='changed';
+  var ov=D.createElement('div');ov.className='mxe-lock';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');
+  ov.innerHTML='<form class="mxe-box"><div class="mxe-ic">🔒</div><h2>'+esc(T('Your chats are locked'))+'</h2>'
+    +'<p>'+esc(T('Your Math Chat messages belong to your account. Type your Matix password to open them on this device.'))+'</p>'
+    +'<input id="mxeP" type="password" autocomplete="current-password" placeholder="'+esc(T('Your Matix password'))+'">'
+    +'<div id="mxePrevW"'+(changed?'':' hidden')+'><p class="mxe-note">'+esc(T('Your password was changed. Type the password you had before, so your old chats open with the new one.'))+'</p>'
+    +'<input id="mxePrev" type="password" autocomplete="off" placeholder="'+esc(T('Your previous password'))+'"></div>'
+    +'<div class="err" id="mxeErr" role="alert"></div>'
+    +'<button type="submit" class="btn" id="mxeGo">'+esc(T('Open my chats'))+'</button>'
+    +'<button type="button" class="btn ghost" id="mxeX">'+esc(T('Not now'))+'</button>'
+    +'<button type="button" class="mxe-link" id="mxeFresh"'+(changed?'':' hidden')+'>'+esc(T('I don\u2019t know my previous password: start new chats'))+'</button></form>';
+  D.body.appendChild(ov);
+  var f=ov.querySelector('form'),er=ov.querySelector('#mxeErr'),go=ov.querySelector('#mxeGo');
+  function close(){UNLOCK_OPEN=false;ov.remove();}
+  function showChanged(){ov.querySelector('#mxePrevW').hidden=false;ov.querySelector('#mxeFresh').hidden=false;}
+  function after(res){
+    if(res==='ok'||res==='fresh'){close();toast('🔓 '+T('Chats open'),'ok');try{if(W.MC&&W.MC.who)W.mcPull(true);}catch(e){}try{W.mcRefreshPreviews();}catch(e){}if($('muE2E'))drawE2ECard();if(done)done(true);return;}
+    if(res==='changed'){showChanged();er.textContent=T('Your password was changed. Type your previous password too.');return;}
+    if(res==='badprev'){er.textContent=T('That previous password is not right.');return;}
+    er.textContent=T('Could not open your chats. Check your connection and try again.');
+  }
+  function run(opt){
+    var p=ov.querySelector('#mxeP').value||'';er.textContent='';
+    if(!p){er.textContent=T('Type your password.');return;}
+    go.disabled=true;
+    var check=typeof W.verifyPasswordOnly==='function'?W.verifyPasswordOnly:W.verifyPassword;
+    Promise.resolve(check(u,p)).then(function(ok){
+      if(!ok){er.textContent=T('Wrong password.');return;}
+      return chatPass(u,p,opt).then(function(r){after(opt&&opt.fresh&&r==='ok'?'fresh':r);});
+    })['catch'](function(){after('error');}).then(function(){go.disabled=false;});
+  }
+  f.onsubmit=function(e){e.preventDefault();var pv=ov.querySelector('#mxePrev').value||'';run(pv?{previous:pv}:{});};
+  ov.querySelector('#mxeX').onclick=function(){close();if(done)done(false);};
+  ov.querySelector('#mxeFresh').onclick=function(){
+    var go2=function(){run({fresh:true});};
+    if(W.customConfirm)W.customConfirm(T('Start new chats? Messages from before stay locked until you type your previous password.'),go2,{icon:'🔒'});else if(confirm(T('Start new chats? Messages from before stay locked until you type your previous password.')))go2();
+  };
+  setTimeout(function(){var i=ov.querySelector('#mxeP');if(i)i.focus();},50);
+}
+/* MAT-40: French for the chat lock */
+if(W.trAdd)W.trAdd({"Your chats are locked": "Tes conversations sont verrouillées", "Your Math Chat messages belong to your account. Type your Matix password to open them on this device.": "Tes messages Math Chat appartiennent à ton compte. Tape ton mot de passe Matix pour les ouvrir sur cet appareil.", "Your Matix password": "Ton mot de passe Matix", "Your password was changed. Type the password you had before, so your old chats open with the new one.": "Ton mot de passe a changé. Tape celui que tu avais avant, pour que tes anciennes conversations s’ouvrent avec le nouveau.", "Your previous password": "Ton ancien mot de passe", "Open my chats": "Ouvrir mes conversations", "Not now": "Pas maintenant", "I don’t know my previous password: start new chats": "Je ne connais pas mon ancien mot de passe : nouvelles conversations", "Chats open": "Conversations ouvertes", "Your password was changed. Type your previous password too.": "Ton mot de passe a changé. Tape aussi l’ancien.", "That previous password is not right.": "Cet ancien mot de passe n’est pas bon.", "Could not open your chats. Check your connection and try again.": "Impossible d’ouvrir tes conversations. Vérifie ta connexion et réessaie.", "Type your password.": "Tape ton mot de passe.", "Wrong password.": "Mot de passe incorrect.", "Start new chats? Messages from before stay locked until you type your previous password.": "Commencer de nouvelles conversations ? Les anciens messages restent verrouillés jusqu’à ce que tu tapes ton ancien mot de passe.", "Locked. Tap the lock bar above and type your password.": "Verrouillé. Touche la barre du cadenas en haut et tape ton mot de passe.", "Can't open this message with your account's chat key. If it came from an old phone, restore that phone's key in My User.": "Ce message ne s’ouvre pas avec la clé de ton compte. S’il vient d’un ancien téléphone, restaure la clé de ce téléphone dans Mon profil.", "Your chats are locked. Tap here and type your Matix password to open them.": "Tes conversations sont verrouillées. Touche ici et tape ton mot de passe Matix pour les ouvrir.", "Your chats are locked. Type your Matix password to open them on this device.": "Tes conversations sont verrouillées. Tape ton mot de passe Matix pour les ouvrir sur cet appareil.", "Math Chat messages are end-to-end encrypted. Your chat key belongs to your account and is locked with your Matix password, so your chats open on any device after you type it.": "Les messages Math Chat sont chiffrés de bout en bout. Ta clé appartient à ton compte et est verrouillée par ton mot de passe Matix : tes conversations s’ouvrent sur n’importe quel appareil après l’avoir tapé.", "Messages from an older phone that do not open? Back up that phone’s key with a passphrase in Matix on that phone, then restore it here. Use a passphrase that is NOT your Matix password.": "Des messages d’un ancien téléphone ne s’ouvrent pas ? Sauvegarde la clé de ce téléphone avec une phrase secrète dans Matix sur ce téléphone, puis restaure-la ici. Utilise une phrase secrète qui n’est PAS ton mot de passe Matix."},'fr');
+W.MXE2E={load:loadKeys,openAll:openAll,backup:backupKey,restore:restoreKey,state:E2E,unlock:unlockDialog,pass:chatPass,close:closeChats};
 
 /* ---- plug into Math Chat ---- */
 function hookChat(){
@@ -160,6 +295,8 @@ function hookChat(){
     if(navigator.onLine===false){W.mcSendFail(cid,local);return;}
     Promise.all([loadKeys(me()),theirPub(u)]).then(async function(r){
       var body=msg,sealed=false;
+      /* MAT-40: chats locked on this device: open them first, never send this one unencrypted */
+      if(SUB&&!r[0]&&r[1]){W.mcSendFail(cid,local);unlockDialog();return;}
       if(r[0]&&r[1]&&SUB){
         body={from:msg.from,to:msg.to,type:type,text:'',at:at,e2e:await seal(msg,r[1])};
         E2E.plain[body.e2e.ct]=text;sealed=true;
@@ -226,11 +363,16 @@ function hookChat(){
   var oldPaint=W.mcPaint;
   W.mcPaint=function(jump){
     var MC=W.MC;
-    MC.msgs.forEach(function(m){if(m._lock)m.text='🔒 '+T("Can't open this message on this device — restore your chat key in My User");});
+    var locked=E2E.state!=='open';
+    MC.msgs.forEach(function(m){if(m._lock)m.text='🔒 '+(locked?T('Locked. Tap the lock bar above and type your password.'):T("Can't open this message with your account's chat key. If it came from an old phone, restore that phone's key in My User."));});
     var r=oldPaint.apply(this,arguments);
     var box=$('mcMsgs');if(!box||!MC.who)return r;
     var b=box.querySelector('.mc-enc'),who=MC.who;
-    if(b&&E2E.pubs[who]){
+    if(b&&SUB&&E2E.state!=='open'){
+      b.style.cursor='pointer';
+      b.textContent='🔒 '+T('Your chats are locked. Tap here and type your Matix password to open them.');
+      b.onclick=function(){unlockDialog();};
+    }else if(b&&E2E.pubs[who]){
       b.style.cursor='pointer';
       var pub=E2E.pubs[who]&&E2E.pubs[who].v;
       b.textContent=pub&&E2E.pubC?('🔒 '+T('End-to-end encrypted. Only you and')+' '+W.mcName(who)+' '+T('can read these messages. Tap to verify.'))
@@ -249,6 +391,7 @@ function hookChat(){
   W.mcOpen=function(u){
     var r=oldOpen.apply(this,arguments);
     theirPub(u).then(function(){if(W.MC.who===u)W.mcPaint();});
+    loadKeys(me()).then(function(ok){if(!ok&&SUB&&!ASKED){ASKED=true;unlockDialog();}});
     var top=D.querySelector('#mcMain .mc-top');
     if(top&&!$('mcFriendBtn')){
       var b=D.createElement('button');b.className='mc-callbtn';b.id='mcFriendBtn';b.title=T('Friends');
@@ -259,13 +402,28 @@ function hookChat(){
   };
 }
 
-/* sign in / join: make (or load) this device's chat key straight away */
+/* MAT-40: sign in / join / any password check opens the account's chats; sign-out closes them */
+var ASKED=false;
 function hookAuth(){
   ['doSignIn','doJoin'].forEach(function(n){
     var f=W[n];if(typeof f!=='function'||f.__e2e)return;
-    W[n]=function(){return f.apply(this,arguments).then(function(r){if(r===true||r==='ok')setTimeout(function(){loadKeys(me());},300);return r;});};
+    W[n]=function(rawU,pass){return f.apply(this,arguments).then(function(r){
+      if(r===true||r==='ok'){var u=typeof W.normUser==='function'?W.normUser(rawU):me();if(u&&pass)chatPass(u,pass)['catch'](function(){});}
+      return r;
+    });};
     W[n].__e2e=1;
   });
+  var v=W.verifyPassword;
+  if(typeof v==='function'&&!v.__e2e){
+    W.verifyPasswordOnly=v;
+    W.verifyPassword=function(u,pass){return v.apply(this,arguments).then(function(ok){
+      if(ok&&u&&u===me()&&SUB)chatPass(u,pass)['catch'](function(){});
+      return ok;
+    });};
+    W.verifyPassword.__e2e=1;
+  }
+  var c=W.clearUser;
+  if(typeof c==='function'&&!c.__e2e){W.clearUser=function(){closeChats();return c.apply(this,arguments);};W.clearUser.__e2e=1;}
 }
 
 /* =====================================================================
@@ -470,9 +628,16 @@ function drawDockCard(){
 function drawE2ECard(){
   var box=$('muE2E');if(!box)return;var u=me();
   if(!SUB){box.innerHTML='<h3 class="mxa-h">🔒 '+esc(T('Encrypted chat'))+'</h3><p class="mxa-note">'+esc(T('This device does not support encryption.'))+'</p>';return;}
-  box.innerHTML='<h3 class="mxa-h">🔒 '+esc(T('Encrypted chat'))+'</h3><div class="mxa-sub">'+esc(T('Math Chat messages are end-to-end encrypted. Your private chat key lives only on this device.'))+'</div>'
+  if(E2E.user===u&&E2E.state!=='open'){
+    box.innerHTML='<h3 class="mxa-h">🔒 '+esc(T('Encrypted chat'))+'</h3><div class="mxa-sub">'+esc(T('Your chats are locked. Type your Matix password to open them on this device.'))+'</div>'
+      +'<div class="mxa-btns" style="margin-top:10px"><button class="btn" id="muUnlock">🔓 '+esc(T('Open my chats'))+'</button></div>';
+    if($('muUnlock'))$('muUnlock').onclick=function(){unlockDialog();};
+    return;
+  }
+  if(E2E.user!==u){loadKeys(u).then(function(){if(box.isConnected)drawE2ECard();});}
+  box.innerHTML='<h3 class="mxa-h">🔒 '+esc(T('Encrypted chat'))+'</h3><div class="mxa-sub">'+esc(T('Math Chat messages are end-to-end encrypted. Your chat key belongs to your account and is locked with your Matix password, so your chats open on any device after you type it.'))+'</div>'
     +'<div class="mxa-kv"><span>'+esc(T('Your key code'))+'</span><b id="muKeyCode">…</b></div>'
-    +'<p class="mxa-note">'+esc(T('New phone? Back up your key with a passphrase here, then restore it on the new phone so you can read your old messages. Use a passphrase that is NOT your Matix password.'))+'</p>'
+    +'<p class="mxa-note">'+esc(T('Messages from an older phone that do not open? Back up that phone\u2019s key with a passphrase in Matix on that phone, then restore it here. Use a passphrase that is NOT your Matix password.'))+'</p>'
     +'<input id="muBkPass" type="password" placeholder="'+esc(T('Backup passphrase (8+ characters)'))+'" autocomplete="new-password">'
     +'<div class="mxa-btns" style="margin-top:10px"><button class="btn" id="muBk">💾 '+esc(T('Back up my key'))+'</button><button class="btn ghost" id="muRs">♻️ '+esc(T('Restore from backup'))+'</button></div><div class="err" id="muBkErr"></div>';
   loadKeys(u).then(function(){return safetyCode(E2E.pubC,null);}).then(function(c){if($('muKeyCode'))$('muKeyCode').textContent=c;});
@@ -501,7 +666,12 @@ function drawFriendsCard(){
 
 /* ---------- styles ---------- */
 var css=D.createElement('style');
-css.textContent='.mxs-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:14px;margin-bottom:8px;background:var(--card)}'
+css.textContent='.mxe-lock{position:fixed;inset:0;z-index:100010;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,8,30,.6)}'
+ +'.mxe-box{width:100%;max-width:380px;background:var(--card,#fff);color:var(--text,#111);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 50px rgba(0,0,0,.35)}'
+ +'.mxe-box h2{margin:0;font-size:1.25rem}.mxe-box p{margin:0;color:var(--muted,#555);line-height:1.45}.mxe-ic{font-size:2rem}.mxe-note{font-size:.9rem}'
+ +'.mxe-box input{padding:11px 12px;border:1px solid var(--border,#ccc);border-radius:12px;font:inherit;background:var(--bg2,#fff);color:inherit}'
+ +'.mxe-link{border:0;background:none;color:var(--brand,#8b5cf6);font:inherit;font-weight:700;cursor:pointer;text-decoration:underline;padding:4px 0}'
+ +'.mxs-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:14px;margin-bottom:8px;background:var(--card)}'
  +'.mxs-mid{flex:1;min-width:0;display:flex;flex-direction:column}.mxs-mid small{color:var(--muted)}'
  +'.mxs-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}'
  +'.mxs-n{font-size:.75rem;color:var(--muted);font-weight:600}.mxs-empty{color:var(--muted);font-size:.88rem;padding:6px 2px}'

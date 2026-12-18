@@ -249,6 +249,7 @@ async function doJoinEmail(rawU,pass,email){
   try{if(typeof W.fbDirectory==='function')await W.fbDirectory(u,now);}catch(e){}
   try{await put('/profiles/'+enc(u),{displayName:u,bio:'',updatedAt:now});}catch(e){}
   if(typeof W.setUser==='function')W.setUser(u);
+  try{if(W.mxChatPass)W.mxChatPass(u,pass)['catch'](function(){});}catch(e){}   /* MAT-40: the account's chat key */
   return 'ok';
 }
 async function onGateBtn(){
@@ -346,6 +347,7 @@ function wireResetCode(u,em,done,back){
       var mm=await get('/members/'+enc(u))||{},ex={passwordChangedAt:Date.now()};
       if(normE(mm.email)===em)ex.emailVerified=true;   /* a code sent to the backup email says nothing about the main one */
       await patch('/members/'+enc(u),await passFields(u,p1,ex));
+      try{if(W.mxChatPass)W.mxChatPass(u,p1)['catch'](function(){});}catch(_){}   /* MAT-40: old chats then ask for the previous password once */
       var rev=Date.now();try{await patch('/members/'+enc(u),{sessionRev:rev});}catch(_){}
       done(rev);
     }catch(x){er.textContent=T('Something went wrong. Check your connection and try again.');busy(b,false,T('Change password'));}
@@ -628,6 +630,7 @@ async function setPassword(u,p){
   if(W.mxAuth&&W.mxAuth.on){try{await W.mxAuth.changePassword(u,p);}catch(e){}}
   await patch('/members/'+enc(u),await passFields(u,p,{passwordChangedAt:rev,sessionRev:rev}));
   try{W.setLocalSessionRev(u,rev);}catch(e){}
+  try{if(W.mxChatPass)W.mxChatPass(u,p)['catch'](function(){});}catch(e){}   /* MAT-40: chats stay locked with the new password */
 }
 function dlgForgot(u,em){
   if(!em){W.customAlert(T('Connect an email first — the reset code is sent there.'),null,{icon:'✉️'});return;}
