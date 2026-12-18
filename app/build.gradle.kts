@@ -13,7 +13,7 @@ android {
         minSdk = 26
         targetSdk = 37 // Retained as explicitly requested; raise for a new Play submission.
         // One build for open testing and production: upload the same AAB to both tracks.
-        versionCode = 37
+        versionCode = 38
         versionName = "1.2.6"
     }
 
