@@ -22,7 +22,7 @@ class MatixApplication : Application() {
         try {
             SentryAndroid.init(this) { o ->
                 o.dsn = DSN
-                o.release = "matix@1.2.6+38"
+                o.release = "matix@1.2.7+39"
                 o.environment = "production"
                 o.isSendDefaultPii = false
                 o.sampleRate = 1.0
