@@ -139,6 +139,9 @@ function build(stage) {
     },
   };
   r.e2eKeys = { '.read': L(AUTHED), '$u': { '.write': L(`${ME('$u')} || ${owner}`) } };
+  /* 1.2.8 (44): each account's Math Chat keys, scrambled. Only the member themselves, in every stage: no owner,
+     admin or teacher rule, so no app or website account can read another member's chats (the console still can). */
+  r.chatVault = { '$u': { '.read': ME('$u'), '.write': ME('$u') } };
   const inChat = `($id.beginsWith(${U} + '__') || $id.endsWith('__' + ${U}))`;
   r.chats = {
     '.read': stage === 1 ? false : owner,
@@ -180,7 +183,7 @@ function build(stage) {
     /* Stage 1 keeps every list the store apps and the website read today, except the ones nobody reads as a whole. */
     for (const n of Object.keys(r)) {
       if (n.startsWith('.')) continue;
-      if (!('.read' in r[n]) && !['authLinks', 'site_prefs', 'friends'].includes(n)) r[n]['.read'] = true;
+      if (!('.read' in r[n]) && !['authLinks', 'site_prefs', 'friends', 'chatVault'].includes(n)) r[n]['.read'] = true;
     }
     r.friends['.read'] = true;
     r.site_prefs['.read'] = true;

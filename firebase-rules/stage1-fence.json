@@ -369,6 +369,12 @@
         ".write": "true"
       }
     },
+    "chatVault": {
+      "$u": {
+        ".read": "((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && auth.token.email.replace('@users.matixthemathclub.com', '') === $u)",
+        ".write": "((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && auth.token.email.replace('@users.matixthemathclub.com', '') === $u)"
+      }
+    },
     "chats": {
       ".read": false,
       "$id": {

@@ -47,8 +47,10 @@ var EC={name:'ECDH',namedCurve:'P-256'};
    - The key a phone made before (localStorage mx_e2e_<u>, from 1.2.6 build 37 and older) moves into the
      account the first time it is opened there, so old chats keep opening; then it is removed from the phone.
    - Store apps 1.2.4 / 1.2.5 / 1.2.6 (37) still use their own phone key, as before.
-   1.2.8 (44): no chat key to type any more. The account's keys are also kept scrambled in /members/<u>/chatVault
-   (once the database is locked only the member and owners can read /members/<u>). The app opens them by itself
+   1.2.8 (44): no chat key to type any more. The account's keys are also kept scrambled in /chatVault/<u>,
+   which only the member can read or write, in every stage of the rules: no owner, admin or teacher (the Firebase
+   console still can). Where the database does not allow it yet (no Auth token, or rules without /chatVault),
+   the password lock below keeps working as in 1.2.7. The app opens them by itself
    after sign-in, on any device. Accounts whose keys are only password-locked (/e2eKeys/<u>/acct) move there the
    next time the password is typed (sign-in), so their old chats keep opening; /acct is still kept for 1.2.7 and older. */
 var E2E={user:null,priv:null,pubC:null,ready:null,pubs:{},shared:{},plain:{},keys:{},blob:null,state:'locked'};
@@ -93,19 +95,27 @@ async function openBlob(rec,pass){
 function hasKey(blob,j){var c=compact(j);return [blob.main].concat(blob.old||[]).some(function(x){return x&&compact(x)===c;});}
 async function upload(u,blob,raw,salt){if(raw&&raw.length)await dbPut('/e2eKeys/'+u+'/acct',await lockBlob(blob,raw,salt));}
 /* 1.2.8 (44): the account's keys, scrambled, in the member's own record */
-function vaultPath(u){return '/members/'+encodeURIComponent(u)+'/chatVault';}
+function vaultPath(u){return '/chatVault/'+encodeURIComponent(u);}
 function vaultPut(u,blob){return dbPut(vaultPath(u),W.mxEnc(JSON.stringify(blob)));}
-async function vaultGet(u){
-  var v=await dbGet(vaultPath(u));
+function vaultDec(v){
   if(typeof v!=='string'||!W.mxIsEnc(v))return null;
   try{var b=JSON.parse(W.mxDec(v));return b&&b.main&&b.main.d?b:null;}catch(e){return null;}
+}
+/* the blob; null = no vault yet; undefined = the database does not let this device read it (then the password lock is used) */
+async function vaultGet(u){
+  var v;try{v=await dbGet(vaultPath(u));}catch(e){return undefined;}
+  var b=vaultDec(v);if(b)return b;
+  /* an early 1.2.8 test build kept it in /members/<u>/chatVault, which owners can read: move it */
+  try{var old=vaultDec(await dbGet('/members/'+encodeURIComponent(u)+'/chatVault'));
+    if(old){await vaultPut(u,old);await W.fbPut('/members/'+encodeURIComponent(u)+'/chatVault',null);return old;}}catch(e){}
+  return null;
 }
 /* the account's keys are open: keep them for this app session, fold in this phone's old key, publish */
 async function finish(u,blob,raw,salt,saved){
   var dev=null;try{dev=JSON.parse(lsG(keyName(u))||'null');}catch(e){}
   if(dev&&dev.priv&&dev.priv.d&&!hasKey(blob,dev.priv)){blob.old=(blob.old||[]).concat([dev.priv]);saved=false;}
   if(!saved)await upload(u,blob,raw,salt);
-  await vaultPut(u,blob);
+  try{await vaultPut(u,blob);}catch(e){}   /* not allowed here yet: the password lock above still holds the keys */
   lsS(keyName(u),null);
   sessSet(u,{blob:blob,raw:b64(raw),salt:b64(salt)});
   if(me()===u){E2E.user=u;E2E.plain={};await useBlob(blob);E2E.state='open';E2E.ready=Promise.resolve(true);}
@@ -153,12 +163,14 @@ function loadKeys(u){
     var s=sessGet(u);
     if(!s||!s.blob||!s.blob.main){
       var b=await vaultGet(u);
+      if(b===undefined)return false;   /* no vault access on this device yet: the password opens the chats, as in 1.2.7 */
       if(!b){
         /* no vault: keys locked with the password (typed once at the next sign-in), or no keys at all yet */
         if(await dbGet('/e2eKeys/'+u+'/acct'))return false;
         var dev=null;try{dev=JSON.parse(lsG(keyName(u))||'null');}catch(e){}
         b={main:(dev&&dev.priv&&dev.priv.d)?dev.priv:await newJwk(),old:[]};
-        await vaultPut(u,b);lsS(keyName(u),null);
+        try{await vaultPut(u,b);}catch(e){return false;}
+        lsS(keyName(u),null);
       }
       s={blob:b,raw:'',salt:''};sessSet(u,s);
     }
