@@ -13,7 +13,7 @@ android {
         minSdk = 26
         targetSdk = 37 // Retained as explicitly requested; raise for a new Play submission.
         // One build for open testing and production: upload the same AAB to both tracks.
-        versionCode = 43
+        versionCode = 44
         versionName = "1.2.8"
     }
 
