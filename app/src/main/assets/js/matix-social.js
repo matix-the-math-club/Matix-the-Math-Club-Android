@@ -563,7 +563,7 @@ var DOCK_ALL=[
   {k:'discussions',i:'💬',l:'Discussions'},{k:'users',i:'👥',l:'Users'},{k:'theme',i:'🎨',l:'Theme'},
   {k:'bugs',i:'🐞',l:'Bugs'}
 ];
-var DOCK_DEFAULT=['home','learn','chat','messages','myuser']; /* 1.2.1: games live inside Math Learn */
+var DOCK_DEFAULT=['home','learn','chat','myuser']; /* MAT-44: Home, Learn, Chat, Me + More (Inbox is in More, with a red dot when there is news) */
 var DOCK_MAX=6;
 function dockItems(){
   var v=null;try{v=JSON.parse(lsG(DOCK_KEY)||'null');}catch(e){}

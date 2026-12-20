@@ -92,11 +92,14 @@
         send({t:'hello'});
     }
 
+    /* MAT-44: the question waits until Math Chat is opened (once per app session), instead of popping up after sign-in */
+    var askedHere=false;
+    setInterval(function(){try{var t=W.activeTab&&W.activeTab();if(W.ME&&!askedHere&&t&&t.kind==='chat'){askedHere=true;setTimeout(prompt,1500);}}catch(e){}},1500);
     function watchUser(){
         if(W.ME===lastUser)return;
         lastUser=W.ME||null;
         send({t:'user',u:lastUser||''});
-        if(lastUser){check();setTimeout(prompt,4000);}
+        if(lastUser){check();askedHere=false;}
         else closePrompt();
     }
 

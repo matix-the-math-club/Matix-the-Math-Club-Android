@@ -46,13 +46,11 @@
     var st=el('style');st.textContent=css;D.head.appendChild(st);
 
     /* ---------- Intro ---------- */
+    /* MAT-44: three short slides (was six) */
     var SLIDES=[
         {logo:1,h:'Welcome to Matix',p:'Sign in and math! A free math club where you learn, play and chat about math, from Grade 1 to college.'},
-        {e:'🦉',h:'Math Learn',p:'Find your level, then follow your own course: a short video, exercises, and a game in every chapter.'},
-        {e:'🎮',h:'Math games',p:'Jump over lava, fly rockets and race the clock. Every game is powered by math answers.'},
-        {e:'💬',h:'Chat and friends',p:'Add friends and talk math in Math Chat. When you and your friend both have the latest Matix app, messages are end-to-end encrypted, so only the two of you can read them.'},
-        {e:'🆘',h:'Need help?',p:'Stuck in a lesson? A help button gives you the steps in words.'},
-        {e:'🧑‍🎨',h:'Your 3D avatar',p:'Build your own avatar, and win new hair, hats and outfits from chests as you learn.'}
+        {e:'🦉',h:'Learn and play',p:'Find your level, then follow your own course, with a game in every chapter.'},
+        {e:'💬',h:'Chat and friends',p:'Add friends and talk math in Math Chat. Only the two of you can read your messages.'}
     ];
     function intro(done){
         if(D.querySelector('.mxi'))return;
@@ -121,6 +119,7 @@
     }
     function signedIn(){var a=D.getElementById('app');return !!(W.ME&&a&&a.style.display!=='none');}
     function maybeTour(){
+        return;   /* MAT-44: the tour covered too much of the screen, so it no longer starts by itself (window.mxTour() still works) */
         if(!signedIn()||ls(tourKey()))return;
         /* only from Home, and only when nothing else is open: ask again a little later */
         var t=null;try{t=W.activeTab&&W.activeTab();}catch(e){}

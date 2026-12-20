@@ -11,7 +11,6 @@ function E(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return 
 function course(){try{return JSON.parse(localStorage.getItem('mx_ml5_'+(W.ME||'guest'))||'null')||{};}catch(e){return {};}}
 
 var UNITS=[['Basics of math','🔢',['arith','neg','ops'],'#ec4899'],['Fractions & decimals','🍕',['frac','dec'],'#f59e0b'],['Algebra & powers','🔍',['alg','pow'],'#6366f1'],['Shapes & data','📐',['geo','stat'],'#14b8a6']];
-var TIPS=['To add 9, add 10 and take 1 away.','A fraction’s bottom number says how many equal parts there are.','Multiply or divide both sides of an equation by the same number.','Area is in square units, perimeter in plain units.','Subtracting a negative is the same as adding.','Brackets first, then × and ÷, then + and −.','The mean is the total divided by how many numbers there are.','Any number to the power 0 is 1.'];
 function unitsHtml(S){
   var nodes=S.course||[];
   return '<h2 class="mh-h">📚 '+E(T('Your units'))+'</h2><div class="mh-units">'+UNITS.map(function(u,i){
@@ -19,58 +18,46 @@ function unitsHtml(S){
     return '<button type="button" class="mh-unit" data-unit="'+i+'" style="--uc:'+u[3]+'"><span class="mh-uic">'+u[1]+'</span><small>'+E(T('Unit'))+' '+(i+1)+'</small><b>'+E(T(u[0]))+'</b>'
       +'<span class="mh-ubar"><i style="width:'+p+'%"></i></span><small>'+p+'%</small></button>';}).join('')+'</div>';
 }
-/* units and chapter games stay hidden until you have found your level in Math Learn */
-function lockedHtml(ic,title){
-  return '<h2 class="mh-h">'+ic+' '+E(T(title))+'</h2><div class="mh-lock"><span>🔒</span><div><b>'+E(T('Find your level first'))+'</b><p>'+E(T('Take the quick level check in Math Learn to unlock this.'))+'</p></div><button type="button" class="mh-go" data-findlevel>🧭 '+E(T('Find my level'))+'</button></div>';
-}
-function gamesHtml(){
-  /* 1.3.0: every story game, the chapter games first */
-  var list=(W.mxRunner&&W.mxRunner.list)||[];
-  return list.map(function(g){var th=(W.mxRunner.themes[g.topic])||{sky:['#333','#555']};
-    return '<button type="button" class="mh-game" data-play="'+E(g.id)+'" data-topic="'+E(g.topic)+'" style="background:linear-gradient(160deg,'+th.sky[0]+','+th.sky[1]+')"><span>'+(g.img?'<img alt="" src="'+g.img+'" style="width:1.3em;height:1.3em;object-fit:contain">':g.icon)+'</span><b>'+E(T(g.name))+'</b></button>';}).join('');
-}
 function topicLevel(t){var S=course();var v=(S.levels||{})[t];return Math.max(1,Math.min(3,v||1));}
-function vidsHtml(){
-  var L=(W.mxCourse&&W.mxCourse.data&&W.mxCourse.data.lessons)||[],pick=[],n=L.length;if(!n)return '';
-  var start=new Date().getDate()*7%n;for(var i=0;i<10;i++)pick.push(L[(start+i*11)%n]);
-  return pick.map(function(l){return '<button type="button" class="mh-vid" data-vid="'+E(l.id)+'"><img loading="lazy" alt="" src="'+E(l.poster)+'"><b>'+E(T(l.title))+'</b></button>';}).join('');
-}
 function render(c){
   var S=course(),steps=(S.course||[]).length,done=Object.keys(S.done||{}).length,placed=!!S.placed&&steps>0;
   var pct=steps?Math.round(100*done/steps):0,greet='';try{greet=W.lbGreeting();}catch(e){}
   var tiles=[['learn','🦉','Math Learn','Your course'],['chat','🧮','Math Chat','Talk with friends'],
     ['friends','🤝','Friends','Add and see friends'],['messages','🔔','Inbox','News and replies'],['myuser','👤','My User','Profile and settings']];
   try{if(W.STATIC&&W.STATIC.some(function(s){return s.kind==='teacher';}))tiles.push(['teacher','🍎','Teacher','Classes and homework']);}catch(e){}
-  c.innerHTML='<div class="mh">'
+  /* MAT-44: a simpler Home. One card with the main button, four tiles, your units; everything else is in More. */
+  c.innerHTML='<div class="mh mh-easy">'
     +'<section class="mh-hero"><div class="mh-hi">'+E(greet||T('Hi!'))+'</div>'
-      +'<h1>'+E(T('Learn, play and chat math'))+'</h1>'
-      +(placed?'<div class="mh-prog"><div class="mh-bar"><i style="width:'+pct+'%"></i></div><span>'+done+' / '+steps+' '+E(T('steps'))+'</span></div>'
-        +'<div class="mh-stats"><span>⭐ <b>'+(S.xp||0)+'</b> '+E(T('points'))+'</span><span>🔥 <b>'+((S.streak&&S.streak.n)||0)+'</b> '+E(T('day streak'))+'</span></div>'
+      +(placed?'<div class="mh-prog"><div class="mh-bar"><i style="width:'+pct+'%"></i></div><span>'+done+' / '+steps+'</span></div>'
+        +'<div class="mh-stats"><span>⭐ <b>'+(S.xp||0)+'</b></span><span>🔥 <b>'+((S.streak&&S.streak.n)||0)+'</b></span></div>'
         :'<p>'+E(T('A few quick questions, then your own course with a game for every chapter.'))+'</p>')
       +'<button type="button" class="mh-go" id="mhGo">'+(placed?'🦉 '+E(T('Continue my course')):'🧭 '+E(T('Find my level')))+' →</button></section>'
-    +'<button type="button" class="mh-ad" id="mhAd"><img alt="" src="vids/matix-ad/matix-ad.jpg"><span class="mh-adp">▶</span><span class="mh-adt"><b>'+E(T('Matix in 45 seconds'))+'</b><small>'+E(T('Take the tour, sound on'))+'</small></span></button>'
     +'<div id="mxhw" class="mxc-hw"></div>'
     +'<div class="mh-quick">'+[['learn','🦉','Math Learn','#f97316'],['chat','🧮','Math Chat','#0ea5e9'],['friends','🤝','Friends','#22c55e'],['points','⭐','Points','#f59e0b']].map(function(q){
         return '<button type="button" class="mh-q" data-k="'+q[0]+'" style="--qc:'+q[3]+'"><span>'+q[1]+'</span><b>'+E(T(q[2]))+'</b></button>';}).join('')+'</div>'
-    +(placed?unitsHtml(S):lockedHtml('📚','Your units'))
-    +(placed?'<h2 class="mh-h">🎮 '+E(T('Games'))+'</h2><div class="mh-row" id="mhGames">'+gamesHtml()+'</div>':lockedHtml('🎮','Chapter games'))
-    +'<h2 class="mh-h">🎬 '+E(T('Watch a lesson'))+'</h2><div class="mh-row" id="mhVids">'+vidsHtml()+'</div>'
-    +'<h2 class="mh-h">⭐ '+E(T('Featured'))+' <small>'+E(T('picked by the owner'))+'</small>'+(W.isOwner&&W.isOwner()?' <button type="button" class="mh-add" id="lbFeatAdd">➕</button>':'')+'</h2><div class="lb-feat" id="lbFeat"></div>'
-    +'<h2 class="mh-h">🤝 '+E(T('The club'))+'</h2><div class="mh-club">'+[['discussions','💬','Discussions','Your math chats with the club'],['ideas','💡','Ideas','Suggest what Matix builds next'],['points','🏆','Leaderboard','Earn points, climb the ranks'],['theme','🎨','Theme','Make Matix yours']].map(function(t){
-        return '<button type="button" class="mh-tile" data-k="'+t[0]+'"><span class="mh-ic">'+t[1]+'</span><b>'+E(T(t[2]))+'</b><small>'+E(T(t[3]))+'</small></button>';}).join('')+'</div>'
-    +'<div class="mh-tip"><span>💡</span><div><b>'+E(T('Tip of the day'))+'</b><p>'+E(T(TIPS[new Date().getDate()%TIPS.length]))+'</p></div></div>'
-    +'<h2 class="mh-h">🧭 '+E(T('Everything else'))+'</h2>'
-    +'<div class="mh-tiles">'+tiles.map(function(t){return '<button type="button" class="mh-tile" data-k="'+t[0]+'"><span class="mh-ic">'+t[1]+'</span><b>'+E(T(t[2]))+'</b><small>'+E(T(t[3]))+'</small></button>';}).join('')+'</div>'
-    +'<p class="mh-foot">'+E(T('Made with'))+' ❤️ '+E(T('by'))+' <b>Matix the Math Club</b></p></div>';
+    +(placed?unitsHtml(S):'')
+    +'<div id="lbFeat"></div>'
+    +'<div class="mh-links"><button type="button" class="mh-link" id="mhMore">☰ '+E(T('More'))+'</button>'
+      +'<button type="button" class="mh-link" id="mhAd">▶ '+E(T('Matix in 45 seconds'))+'</button>'
+      +(W.isOwner&&W.isOwner()?'<button type="button" class="mh-link" id="lbFeatAdd">➕ '+E(T('Featured'))+'</button>':'')+'</div>'
+    +'</div>';
   c.querySelectorAll('[data-play]').forEach(function(b){b.onclick=function(){try{W.mxRunner.play(b.dataset.play,{L:topicLevel(b.dataset.topic)});}catch(e){}};});
   c.querySelectorAll('[data-vid]').forEach(function(b){b.onclick=function(){try{W.mxCourse.open(b.dataset.vid);}catch(e){}};});
   c.querySelectorAll('[data-unit]').forEach(function(b){b.onclick=function(){W.openTab({kind:'learn'});};});
   D.getElementById('mhGo').onclick=function(){W.openTab({kind:'learn'});};
   D.getElementById('mhAd').onclick=openAd;
+  D.getElementById('mhMore').onclick=function(){try{if(W.mxMenu)W.mxMenu.open(this);}catch(e){}};
   c.querySelectorAll('[data-findlevel]').forEach(function(b){b.onclick=function(){W.openTab({kind:'learn'});};});
   /* #26: 📝 homework from the teacher (students a teacher made); stays hidden for everyone else */
   try{if(W.mxArcade&&W.mxArcade.homework)W.mxArcade.homework(c);}catch(e){}
-  try{W.lbPaintFeatured();}catch(e){}
+  /* MAT-44: Featured only when the owner picked something, as small chips (no big default posters) */
+  try{if(typeof W.fbGet==='function')W.fbGet('/home/featured').then(function(o){
+    var box=D.getElementById('lbFeat');if(!box||!box.isConnected)return;
+    var list=Object.keys(o||{}).map(function(k){var it=o[k]||{};it._k=k;return it;}).sort(function(a,b){return (a.order||a.at||0)-(b.order||b.at||0);});
+    if(!list.length){box.innerHTML='';return;}
+    box.innerHTML='<h2 class="mh-h">⭐ '+E(T('Featured'))+'</h2><div class="mh-feat">'+list.map(function(it,i){return '<button type="button" class="mh-fchip" data-f="'+i+'"><span>'+E(it.icon||'⭐')+'</span><b>'+E(it.title||'')+'</b></button>';}).join('')+'</div>';
+    box.querySelectorAll('[data-f]').forEach(function(b){b.onclick=function(){try{W.lbOpenTarget(list[+b.dataset.f].open);}catch(e){}};});
+  });}catch(e){}
   if(D.getElementById('lbFeatAdd'))D.getElementById('lbFeatAdd').onclick=function(){try{W.lbFeatModal();}catch(e){}};
   c.querySelectorAll('.mh-q').forEach(function(b){b.onclick=function(){W.openTab({kind:b.dataset.k});};});
   c.querySelectorAll('.mh-tile').forEach(function(b){b.onclick=function(){W.openTab({kind:b.dataset.k});};});
