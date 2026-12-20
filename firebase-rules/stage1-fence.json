@@ -393,6 +393,27 @@
       "$u": {
         ".write": "true"
       }
+    },
+    "events": {
+      ".read": true,
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "eventPlays": {
+      ".read": "true",
+      "$e": {
+        "$u": {
+          ".write": "true"
+        }
+      }
+    },
+    "eventRewards": {
+      ".read": "true",
+      "$u": {
+        ".read": "true",
+        ".write": "true"
+      }
     }
   }
 }

@@ -420,6 +420,27 @@
       "$u": {
         ".write": "((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && auth.token.email.replace('@users.matixthemathclub.com', '') === $u) || ((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && ((auth.token.email.replace('@users.matixthemathclub.com', '') === 'ghadi' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'yara' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'marwan') || root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === 'owner'))"
       }
+    },
+    "events": {
+      ".read": true,
+      "$k": {
+        ".write": "((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && ((auth.token.email.replace('@users.matixthemathclub.com', '') === 'ghadi' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'yara' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'marwan') || root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === 'owner'))"
+      }
+    },
+    "eventPlays": {
+      ".read": "(auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid)",
+      "$e": {
+        "$u": {
+          ".write": "((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && auth.token.email.replace('@users.matixthemathclub.com', '') === $u) || ((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && ((auth.token.email.replace('@users.matixthemathclub.com', '') === 'ghadi' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'yara' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'marwan') || root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === 'owner'))"
+        }
+      }
+    },
+    "eventRewards": {
+      ".read": "(auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid)",
+      "$u": {
+        ".read": "((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && auth.token.email.replace('@users.matixthemathclub.com', '') === $u) || ((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && ((auth.token.email.replace('@users.matixthemathclub.com', '') === 'ghadi' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'yara' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'marwan') || root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === 'owner'))",
+        ".write": "((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && auth.token.email.replace('@users.matixthemathclub.com', '') === $u) || ((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && ((auth.token.email.replace('@users.matixthemathclub.com', '') === 'ghadi' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'yara' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'marwan') || root.child('roles').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === 'owner'))"
+      }
     }
   }
 }

@@ -126,6 +126,15 @@ const CASES = [
   ['old', 'DELETE', '/mxlive/222222', undefined, true, true, false],
   ['old', 'DELETE', '/mxlive/111111', undefined, true, true, true],
   ['bob', 'PUT', '/mxlive/333333', { meta: { host: 'bob' }, pub: { state: 'lobby' } }, true, true, true],
+  /* 🎄 live events: everybody sees the countdown; only owners plan and start; members write only their own play and rewards */
+  ['old', 'GET', '/events/xmas', undefined, true, true, true],
+  ['bob', 'PUT', '/events/xmas', { id: 'x', state: 'live' }, true, true, false],
+  ['ghadi', 'PUT', '/events/xmas', { id: 'x', state: 'live' }, true, true, true],
+  ['bob', 'PUT', '/eventPlays/x/bob', { score: 90, right: 9 }, true, true, true],
+  ['bob', 'PUT', '/eventPlays/x/zed', { score: 999 }, true, true, false],
+  ['bob', 'GET', '/eventPlays/x', undefined, true, true, true],
+  ['bob', 'PUT', '/eventRewards/bob/x', { badge: true }, true, true, true],
+  ['bob', 'PUT', '/eventRewards/zed/x', { badge: true }, true, true, false],
 ];
 async function seed(stage) {
   const rules = fs.readFileSync(path.join(__dirname, ['', 'stage1-fence.json', 'stage2-dual.json', 'stage3-locked.json'][stage]), 'utf8');

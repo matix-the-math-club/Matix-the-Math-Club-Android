@@ -420,6 +420,27 @@
       "$u": {
         ".write": "(((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && auth.token.email.replace('@users.matixthemathclub.com', '') === $u) || ((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && (auth.token.email.replace('@users.matixthemathclub.com', '') === 'ghadi' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'yara' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'marwan'))) || root.child('config').child('legacyOpen').val() === true"
       }
+    },
+    "events": {
+      ".read": true,
+      "$k": {
+        ".write": "(((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && (auth.token.email.replace('@users.matixthemathclub.com', '') === 'ghadi' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'yara' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'marwan'))) || root.child('config').child('legacyOpen').val() === true"
+      }
+    },
+    "eventPlays": {
+      ".read": "((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid)) || root.child('config').child('legacyOpen').val() === true",
+      "$e": {
+        "$u": {
+          ".write": "(((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && auth.token.email.replace('@users.matixthemathclub.com', '') === $u) || ((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && (auth.token.email.replace('@users.matixthemathclub.com', '') === 'ghadi' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'yara' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'marwan'))) || root.child('config').child('legacyOpen').val() === true"
+        }
+      }
+    },
+    "eventRewards": {
+      ".read": "((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid)) || root.child('config').child('legacyOpen').val() === true",
+      "$u": {
+        ".read": "(((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && auth.token.email.replace('@users.matixthemathclub.com', '') === $u) || ((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && (auth.token.email.replace('@users.matixthemathclub.com', '') === 'ghadi' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'yara' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'marwan'))) || root.child('config').child('legacyOpen').val() === true",
+        ".write": "(((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && auth.token.email.replace('@users.matixthemathclub.com', '') === $u) || ((auth != null && auth.token.email.endsWith('@users.matixthemathclub.com') && root.child('authLinks').child(auth.token.email.replace('@users.matixthemathclub.com', '')).val() === auth.uid) && (auth.token.email.replace('@users.matixthemathclub.com', '') === 'ghadi' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'yara' || auth.token.email.replace('@users.matixthemathclub.com', '') === 'marwan'))) || root.child('config').child('legacyOpen').val() === true"
+      }
     }
   }
 }
