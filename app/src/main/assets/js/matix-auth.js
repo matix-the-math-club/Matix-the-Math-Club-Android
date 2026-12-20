@@ -22,7 +22,7 @@
    ===================================================================== */
 (function(W){
 'use strict';
-var MX_FB_API_KEY='';
+var MX_FB_API_KEY='AIzaSyBmJOS_aaOVADbu5cACUoeXHrjfpHTBTdo';   /* 1.2.7 (43): switched on (Firebase project matix-1d538) */
 var ON=!!MX_FB_API_KEY;
 var IDT='https://identitytoolkit.googleapis.com/v1/accounts:';
 var STS='https://securetoken.googleapis.com/v1/token?key=';
@@ -45,7 +45,8 @@ function keep(u,j){
 /* a fresh token for the signed-in member, or null (then calls go out without one, as in 1.2.5) */
 function token(){
   if(!ON)return Promise.resolve(null);
-  var u=curUser();if(!u)return Promise.resolve(null);
+  /* during sign-in (ban check, two-step code) nobody is signed in to the app yet: use the member who just signed in to Auth */
+  var u=curUser()||mem.u;if(!u)return Promise.resolve(null);
   if(mem.u===u&&mem.tok&&Date.now()<mem.exp)return Promise.resolve(mem.tok);
   var rt=ls(RT_KEY+u);if(!rt)return Promise.resolve(null);
   return fetch(STS+MX_FB_API_KEY,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(rt)})
@@ -59,7 +60,8 @@ function token(){
 }
 /* add the token to a database address */
 W.mxDbUrl=function(url){
-  if(!ON||String(url).indexOf('firebaseio.com')<0)return Promise.resolve(url);
+  /* only the main database: any other Firebase project (the old ideas board) would refuse this project's token */
+  if(!ON||String(url).indexOf(DB+'/')!==0)return Promise.resolve(url);
   return token().then(function(t){return t?url+(url.indexOf('?')<0?'?':'&')+'auth='+encodeURIComponent(t):url;});
 };
 /* Sign in to Firebase Auth with the Matix password.

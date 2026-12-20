@@ -2630,6 +2630,21 @@ function mxPassHash(u,p){return crypto.subtle.digest('SHA-256',new TextEncoder()
 /* MAT-18: store apps 1.2.4 and older only read the plain "password" field, so every password write keeps it next to passHash
    while this is true. Flip it to false (one line) once sign-in moves to Firebase Auth and 1.2.4 is gone. */
 var MX_KEEP_PLAIN_PASSWORD=true;
+/* 1.2.7 (43): /config/legacyOpen (FIREBASE_LOCKDOWN_PLAN.md). Old apps (1.2.4, 1.2.5) are still allowed unless it is exactly false.
+   Then the old password check and the plain password field stop. Missing, unreadable or offline = still allowed,
+   so nobody is ever locked out by a failed read. Read once per start (again after 10 minutes). */
+var mxCfg={at:0,p:null,legacy:true};
+function mxLoadConfig(){
+  if(mxCfg.p&&Date.now()-mxCfg.at<600000)return mxCfg.p;
+  mxCfg.at=Date.now();
+  mxCfg.p=fbGet('/config/legacyOpen').then(function(v){
+    mxCfg.legacy=v!==false;
+    MX_KEEP_PLAIN_PASSWORD=mxCfg.legacy;
+    return mxCfg.legacy;
+  },function(){return mxCfg.legacy;});
+  return mxCfg.p;
+}
+window.mxLoadConfig=mxLoadConfig;setTimeout(mxLoadConfig,0);
 /* The fields to write for a new password: passHash always, plus the plain password while MX_KEEP_PLAIN_PASSWORD is true
    (null removes it on a PATCH and is skipped on a PUT). */
 function mxPassFields(u,p,extra){return mxPassHash(u,p).then(function(h){var o={passHash:h,password:MX_KEEP_PLAIN_PASSWORD?p:null};for(var k in (extra||{}))o[k]=extra[k];return o;});}
@@ -2806,7 +2821,8 @@ function doJoin(rawU,pass){
     return (window.mxAuth&&mxAuth.on?mxAuth.create(u,pass):Promise.resolve('off')).then(function(c){
       if(c==='taken'||c==='weak'){clearUser();return c==='weak'?'shortpass':'taken';}
       var now=Date.now();
-      return mxPassFields(u,pass,{joinedAt:now,testUser:true}).then(function(rec){return fbPut('/members/'+encodeURIComponent(u),rec);}).then(function(saved){
+      /* the switch decides whether the plain password is still written, so read it first */
+      return mxLoadConfig().then(function(){return mxPassFields(u,pass,{joinedAt:now,testUser:true});}).then(function(rec){return fbPut('/members/'+encodeURIComponent(u),rec);}).then(function(saved){
         if(saved==null){clearUser();return 'offline';}
         fbDirectory(u,now);
         fbPut('/profiles/'+encodeURIComponent(u),{displayName:u,bio:'',updatedAt:now});
@@ -3355,18 +3371,21 @@ function renderIdeas(c){
     '<div class="card"><label class="fl">Share an idea</label><textarea id="ideaText" rows="2" placeholder="What should we build next?"></textarea><div class="err" id="ideaErr"></div><button class="btn" id="ideaAdd" style="margin-top:10px">Post idea</button></div>'+
     '<h2 style="font-size:1.15rem;font-weight:800;margin:22px 0 12px">Community ideas</h2><div id="ideaList">Loading…</div></div>';
   $('sparkBtn').onclick=function(){var s=IDEA_SEEDS[Math.floor(Math.random()*IDEA_SEEDS.length)];$('ideaSpark').textContent='💡 '+s;$('ideaText').value=s;};
-  $('ideaAdd').onclick=function(){var t=$('ideaText').value.trim();if(!t){$('ideaErr').textContent='Write an idea first.';return;}var b=$('ideaAdd');b.disabled=true;fbPost('/ideas',{text:t,by:ME,at:Date.now(),votes:1,voters:{}},IDEAS_FB).then(function(){renderIdeas(c);});};
+  $('ideaAdd').onclick=function(){var t=$('ideaText').value.trim();if(!t){$('ideaErr').textContent='Write an idea first.';return;}var b=$('ideaAdd');b.disabled=true;fbPost('/ideas',{text:t,by:ME,at:Date.now(),votes:1,voters:{}}).then(function(){renderIdeas(c);});};
   loadIdeas();
 }
 function loadIdeas(){
-  fbGet('/ideas',IDEAS_FB).then(function(o){
-    o=o||{};var arr=Object.keys(o).map(function(k){var v=o[k]||{};v.id=k;return v;});
+  /* 1.2.7 (43): ideas live in the main database (/ideas). Ideas still only on the old ideas board are listed too,
+     and their votes and deletes go back there, until the owner copies them over (FIREBASE_LOCKDOWN_PLAN.md step 3b). */
+  Promise.all([fbGet('/ideas'),fbGet('/ideas',IDEAS_FB)]).then(function(r){
+    var o={},k,src={};for(k in (r[1]||{})){o[k]=r[1][k];src[k]=IDEAS_FB;}for(k in (r[0]||{})){o[k]=r[0][k];src[k]=undefined;}
+    var arr=Object.keys(o).filter(function(k){return o[k]&&typeof o[k]==='object';}).map(function(k){var v=o[k];v.id=k;v._db=src[k];if(!v.by&&v.author)v.by=v.author;return v;});
     arr.sort(function(a,b){return (b.votes||0)-(a.votes||0)||(b.at||0)-(a.at||0);});
     var l=$('ideaList');if(!l)return;
     if(!arr.length){l.innerHTML='<div class="empty"><div class="big">💡</div>No ideas yet — post the first one!</div>';return;}
     l.innerHTML=arr.map(function(it){var voted=it.voters&&it.voters[ME];return '<div class="idea-item"><div class="vote"><button data-vote="'+it.id+'" '+(voted?'style="opacity:.5" disabled':'')+'>▲</button><b>'+(it.votes||0)+'</b></div><div class="txt">'+esc(it.text||'')+'<div class="by">by @'+esc(it.by||'?')+' · '+timeAgo(it.at)+'</div></div>'+((isOwner()||it.by===ME)?'<button class="btn sm danger" data-idel="'+it.id+'">Delete</button>':'')+'</div>';}).join('');
-    l.querySelectorAll('[data-vote]').forEach(function(b){b.onclick=function(){var id=b.dataset.vote;var cur=arr.filter(function(x){return x.id===id;})[0]||{};var voters=cur.voters||{};voters[ME]=true;fbPatch('/ideas/'+id,{votes:(cur.votes||0)+1,voters:voters},IDEAS_FB).then(loadIdeas);};});
-    l.querySelectorAll('[data-idel]').forEach(function(b){b.onclick=function(){customConfirm('Delete this idea?',function(){fbDel('/ideas/'+b.dataset.idel,IDEAS_FB).then(function(){loadIdeas();toast('Idea deleted');});});};});
+    l.querySelectorAll('[data-vote]').forEach(function(b){b.onclick=function(){var id=b.dataset.vote;var cur=arr.filter(function(x){return x.id===id;})[0]||{};var voters=cur.voters||{};voters[ME]=true;fbPatch('/ideas/'+id,{votes:(cur.votes||0)+1,voters:voters},cur._db).then(loadIdeas);};});
+    l.querySelectorAll('[data-idel]').forEach(function(b){b.onclick=function(){customConfirm('Delete this idea?',function(){fbDel('/ideas/'+b.dataset.idel,(arr.filter(function(x){return x.id===b.dataset.idel;})[0]||{})._db).then(function(){loadIdeas();toast('Idea deleted');});});};});
   });
 }
 

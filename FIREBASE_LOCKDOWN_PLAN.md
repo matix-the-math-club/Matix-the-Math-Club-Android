@@ -16,6 +16,24 @@ rules are still open and anyone could set these values and block every user:
 
 Below, "1.2.6" means the next app update, the one that gets the API key, these three pieces and the Auth steps.
 
+## Status (Dec 20, 2026): 1.2.7 (43) has the key
+
+ghadi turned on Email/Password in both Firebase projects and gave the Web API key. **1.2.7 (43)** (branch `release-1.2.7`,
+also merged into 1.2.8 (44)) is plan step 4 under a new name:
+- `MX_FB_API_KEY` is filled in (`js/matix-auth.js`). The token goes to the main database only, never to the old ideas
+  board (another project would refuse it), and it also covers the ban and two-step checks during sign-in.
+- `mxLoadConfig()` (app.html): `/config/legacyOpen`. Only exactly `false` counts as locked; missing or unreadable = old apps allowed.
+  When it is `false`, the plain `password` field is no longer written. Sign-up and password changes read it first.
+- Ideas: new ideas go to the main database's `/ideas`. The list shows the main `/ideas` and the old ideas board together,
+  and votes or deletes go to wherever that idea is, so nothing is lost before or after step 3b.
+- Website arcade 33: the old-app notice (`/config/oldAppNotice`) for 1.2.4 and 1.2.5 only.
+- The minimum-version screen is the owner's switch in My User > App updates (`/site/update`, by build number), from 1.2.6 on.
+
+**Before 1.2.7 (43) reaches people, run step 3 (the import).** Until a member is imported, the app asks members who
+stay signed in to "type your password once" every day, and their typing only works through the old check.
+Still to do: website on Firebase Auth (step 8) and the password-reset server step (step 9), both before step 10.
+The second Web API key (ideas project) is not needed by the code.
+
 ## In short
 
 - **The full lockdown can't happen today without locking people out.** Two things have to exist first:

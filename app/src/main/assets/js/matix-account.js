@@ -185,6 +185,7 @@ async function attachBackup(u,e){
 /* MAT-18: every password write goes through mxPassFields (app.html): passHash, plus the plain password while
    MX_KEEP_PLAIN_PASSWORD is true so store apps 1.2.4 and older can still sign in. */
 async function passFields(u,p,extra){
+  if(typeof W.mxLoadConfig==='function'){try{await W.mxLoadConfig();}catch(e){}}   /* 1.2.7 (43): the switch says whether the plain password is still written */
   if(typeof W.mxPassFields==='function')return W.mxPassFields(u,p,extra);
   var o={passHash:await W.mxPassHash(u,p),password:p};for(var k in (extra||{}))o[k]=extra[k];return o;
 }
