@@ -11,14 +11,14 @@ name: Android build (APK + AAB)
 #    release build falls back to the debug keystore (see app/build.gradle.kts),
 #    so the workflow never fails just because secrets are missing - forks and
 #    pull requests still get installable artifacts.
-#  * Runs on pushes to master, tags (v*), pull requests and manual dispatch.
+#  * Runs on pushes to master and release-* branches (each release branch builds its own version), tags (v*), pull requests and manual dispatch.
 
 on:
   push:
-    branches: [master]
+    branches: [master, "release-*"]
     tags: ["v*"]
   pull_request:
-    branches: [master]
+    branches: [master, "release-*"]
   workflow_dispatch: {}
 
 permissions:
