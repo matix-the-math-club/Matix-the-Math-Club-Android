@@ -31,7 +31,11 @@ also merged into 1.2.8 (44)) is plan step 4 under a new name:
 
 **Before 1.2.7 (43) reaches people, run step 3 (the import).** Until a member is imported, the app asks members who
 stay signed in to "type your password once" every day, and their typing only works through the old check.
-Still to do: website on Firebase Auth (step 8) and the password-reset server step (step 9), both before step 10.
+Step 8 is done (website, Dec 20): `assets/matix-auth.js` on every page, a token on every database call (site, school,
+Matix Present, arcade), Auth-first sign-in, Auth sign-up, and teacher/admin-made accounts through `mxAuth.createFor`,
+whose records are written with the new account's own token (once locked, only the member or an owner writes `/members/<u>`).
+Still to do before step 10: the password-reset server step (step 9). Until it exists, once locked: "forgot password" and a
+teacher setting a new password for a student only work through the owner.
 The second Web API key (ideas project) is not needed by the code.
 
 ## In short
