@@ -35,7 +35,7 @@ cp firebase-rules/stage3-locked.json firebase-rules.json
 
 ## Checking them on this machine (no live data)
 
-`check-rules.js` runs 62 requests per stage (old app, members, owners, a banned member, someone trying to take
+`check-rules.js` runs 75 requests per stage (old app, members, owners, a banned member, someone trying to take
 over an account, a new sign-up, Matix Present players) against the local Database Emulator, with made-up members.
 
 ```bash
@@ -53,7 +53,7 @@ node firebase-rules/check-rules.js
 It then checks the ideas database files: 22 requests per stage (the apps' own post, vote and delete, whole-branch writes,
 wrong shapes) in a second emulator namespace.
 
-Last run (Dec 13, 2026): all 62 rows as expected in all three stages, plus the stage-2 switch (`legacyOpen` = `false`) behaving like stage 3,
+Last run (Dec 20, 2026): all 75 rows as expected in all three stages, plus the stage-2 switch (`legacyOpen` = `false`) behaving like stage 3,
 and all 22 ideas rows in all three ideas stages.
 
 ## Firebase Rules Simulator (Rules Playground) spot checks

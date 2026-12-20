@@ -170,6 +170,11 @@ function build(stage) {
     },
   };
   r.mxquiz = { '.read': L(AUTHED), '$u': { '.write': L(`${ME('$u')} || ${owner}`) } };
+  /* 🎄 live events (Christmas 2026): the owner plans and starts them; everybody can see the countdown */
+  r.events = { '.read': true, '$k': { '.write': L(owner) } };
+  /* each member writes only their own score and rewards; everybody signed in sees the leaderboard */
+  r.eventPlays = { '.read': L(AUTHED), '$e': { '$u': { '.write': L(`${ME('$u')} || ${owner}`) } } };
+  r.eventRewards = { '.read': L(AUTHED), '$u': { '.read': L(`${ME('$u')} || ${owner}`), '.write': L(`${ME('$u')} || ${owner}`) } };
 
   if (stage === 1) {
     /* Stage 1 keeps every list the store apps and the website read today, except the ones nobody reads as a whole. */
