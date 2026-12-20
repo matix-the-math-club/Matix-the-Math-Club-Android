@@ -890,10 +890,10 @@ function authAsk(u,locked,done){
     var b=this,er=$('auErr'),p=$('auP').value;er.textContent='';if(!p)return;
     busy(b,true,T('Checking…'));
     var r='off';try{r=await W.mxAuth.signIn(u,p);}catch(e){}
-    if(r==='ok'){finish();return;}
+    if(r==='ok'){try{if(W.mxChatPass)W.mxChatPass(u,p);}catch(e){}finish();return;}   /* 1.2.8: the same password also moves the chat keys to the account (no chat lock later) */
     if(r==='off'){er.textContent=T('Could not reach the server. Check your connection and try again.');busy(b,false,T('Continue'));return;}
     /* not moved to Firebase Auth yet: the old check still works while old apps are allowed */
-    if(!locked&&await passOk(u,p)){try{W.mxAuth.link(u,p);}catch(e){}finish();return;}
+    if(!locked&&await passOk(u,p)){try{W.mxAuth.link(u,p);}catch(e){}try{if(W.mxChatPass)W.mxChatPass(u,p);}catch(e){}finish();return;}
     er.textContent=T('Wrong password.');busy(b,false,T('Continue'));
   };
 }

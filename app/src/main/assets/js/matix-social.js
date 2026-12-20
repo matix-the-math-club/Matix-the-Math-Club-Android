@@ -46,7 +46,11 @@ var EC={name:'ECDH',namedCurve:'P-256'};
      lock screen in Math Chat). They stay open in sessionStorage until sign-out or until the app is closed.
    - The key a phone made before (localStorage mx_e2e_<u>, from 1.2.6 build 37 and older) moves into the
      account the first time it is opened there, so old chats keep opening; then it is removed from the phone.
-   - Store apps 1.2.4 / 1.2.5 / 1.2.6 (37) still use their own phone key, as before. */
+   - Store apps 1.2.4 / 1.2.5 / 1.2.6 (37) still use their own phone key, as before.
+   1.2.8 (44): no chat key to type any more. The account's keys are also kept scrambled in /members/<u>/chatVault
+   (once the database is locked only the member and owners can read /members/<u>). The app opens them by itself
+   after sign-in, on any device. Accounts whose keys are only password-locked (/e2eKeys/<u>/acct) move there the
+   next time the password is typed (sign-in), so their old chats keep opening; /acct is still kept for 1.2.7 and older. */
 var E2E={user:null,priv:null,pubC:null,ready:null,pubs:{},shared:{},plain:{},keys:{},blob:null,state:'locked'};
 var ITER=310000;
 function compact(jwk){return jwk.x+'.'+jwk.y;}
@@ -87,12 +91,21 @@ async function openBlob(rec,pass){
   catch(e){return null;}
 }
 function hasKey(blob,j){var c=compact(j);return [blob.main].concat(blob.old||[]).some(function(x){return x&&compact(x)===c;});}
-async function upload(u,blob,raw,salt){await dbPut('/e2eKeys/'+u+'/acct',await lockBlob(blob,raw,salt));}
+async function upload(u,blob,raw,salt){if(raw&&raw.length)await dbPut('/e2eKeys/'+u+'/acct',await lockBlob(blob,raw,salt));}
+/* 1.2.8 (44): the account's keys, scrambled, in the member's own record */
+function vaultPath(u){return '/members/'+encodeURIComponent(u)+'/chatVault';}
+function vaultPut(u,blob){return dbPut(vaultPath(u),W.mxEnc(JSON.stringify(blob)));}
+async function vaultGet(u){
+  var v=await dbGet(vaultPath(u));
+  if(typeof v!=='string'||!W.mxIsEnc(v))return null;
+  try{var b=JSON.parse(W.mxDec(v));return b&&b.main&&b.main.d?b:null;}catch(e){return null;}
+}
 /* the account's keys are open: keep them for this app session, fold in this phone's old key, publish */
 async function finish(u,blob,raw,salt,saved){
   var dev=null;try{dev=JSON.parse(lsG(keyName(u))||'null');}catch(e){}
   if(dev&&dev.priv&&dev.priv.d&&!hasKey(blob,dev.priv)){blob.old=(blob.old||[]).concat([dev.priv]);saved=false;}
   if(!saved)await upload(u,blob,raw,salt);
+  await vaultPut(u,blob);
   lsS(keyName(u),null);
   sessSet(u,{blob:blob,raw:b64(raw),salt:b64(salt)});
   if(me()===u){E2E.user=u;E2E.plain={};await useBlob(blob);E2E.state='open';E2E.ready=Promise.resolve(true);}
@@ -138,7 +151,17 @@ function loadKeys(u){
   E2E.user=u;E2E.priv=null;E2E.pubC=null;E2E.keys={};E2E.shared={};E2E.plain={};E2E.blob=null;E2E.state='locked';
   E2E.ready=(async function(){
     var s=sessGet(u);
-    if(!s||!s.blob||!s.blob.main)return false;   /* locked: the account's password opens the chats */
+    if(!s||!s.blob||!s.blob.main){
+      var b=await vaultGet(u);
+      if(!b){
+        /* no vault: keys locked with the password (typed once at the next sign-in), or no keys at all yet */
+        if(await dbGet('/e2eKeys/'+u+'/acct'))return false;
+        var dev=null;try{dev=JSON.parse(lsG(keyName(u))||'null');}catch(e){}
+        b={main:(dev&&dev.priv&&dev.priv.d)?dev.priv:await newJwk(),old:[]};
+        await vaultPut(u,b);lsS(keyName(u),null);
+      }
+      s={blob:b,raw:'',salt:''};sessSet(u,s);
+    }
     await useBlob(s.blob);E2E.state='open';
     await publish(u);
     return true;
