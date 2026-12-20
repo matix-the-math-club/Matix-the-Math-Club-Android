@@ -110,6 +110,24 @@ function create(u,pass){
       return 'off';
     });
 }
+/* Someone else's new account (a teacher or school admin makes it on the website): the same as create(), but the
+   person who is signed in stays signed in. Resolves {r:'ok',tok:<the new account's token>} so its own records can be
+   written with it (once locked, only the member writes /members/<u>), or {r:'taken'|'weak'|'off'}. */
+function createFor(u,pass){
+  if(!ON)return Promise.resolve({r:'off'});
+  return post(IDT+'signUp?key='+MX_FB_API_KEY,{email:mail(u),password:pass,returnSecureToken:true})
+    .then(function(j){
+      var t=j.idToken;
+      function undo(why){return post(IDT+'delete?key='+MX_FB_API_KEY,{idToken:t}).then(function(){return {r:why};},function(){return {r:why};});}
+      return fetch(DB+'/authLinks/'+encodeURIComponent(u)+'.json?auth='+encodeURIComponent(t),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(j.localId)})
+        .then(function(r){return r.ok?{r:'ok',tok:t}:undo((r.status===401||r.status===403)?'taken':'off');},function(){return undo('off');});
+    })
+    ['catch'](function(e){
+      if(e.code==='EMAIL_EXISTS')return {r:'taken'};
+      if(/WEAK_PASSWORD/.test(e.code||''))return {r:'weak'};
+      return {r:'off'};
+    });
+}
 /* the member changed their password while signed in */
 function changePassword(u,pass){
   if(!ON)return Promise.resolve(false);
@@ -122,6 +140,6 @@ function changePassword(u,pass){
 function signOut(u){u=u||mem.u;if(u)ls(RT_KEY+u,null);mem={u:null,tok:null,exp:0,uid:null};}
 /* true when this device can get a token for the member without asking for the password again */
 function hasSession(u){u=u||curUser();return !!(u&&ls(RT_KEY+u));}
-W.mxAuth={on:ON,signIn:signIn,link:link,create:create,changePassword:changePassword,signOut:signOut,token:token,hasSession:hasSession,
+W.mxAuth={on:ON,signIn:signIn,link:link,create:create,createFor:createFor,changePassword:changePassword,signOut:signOut,token:token,hasSession:hasSession,db:DB,
   needsNewPassword:function(u){return !!ls(NEED_KEY+(u||curUser()));}};
 })(window);
