@@ -2894,6 +2894,7 @@ function enterApp(){
 function loadAvatar(){
   fbGet('/profiles/'+encodeURIComponent(ME)).then(function(pr){
     var av=$('sbAv'); if(!av)return;
+    av.className=String(av.className||'').replace(/\s*mxf(-\w+)?/g,'')+mxFrameCls(pr);   /* MAT-59 */
     if(!pr){av.textContent=initials(ME);return;}
     var img=profileImg(pr);
     if(img){
@@ -5945,11 +5946,15 @@ function profileImg(pr){
   if(pr.avatar3d&&typeof pr.avatar3d==='object'&&window.mxAvatar3D&&mxAvatar3D.portrait){try{return mxAvatar3D.portrait(pr.avatar3d,96)||'';}catch(e){}}
   return '';
 }
+/* MAT-59: Rewards shop looks (frame, name colour, badges, title) wherever a member is shown */
+function mxFrameCls(p){return p&&/^(gold|rainbow|galaxy)$/.test(p.frame||'')?' mxf mxf-'+p.frame:'';}
+function mxBadgesTxt(p){return p&&p.badges&&typeof p.badges==='object'?Object.keys(p.badges).map(function(k){return p.badges[k];}).filter(function(x){return typeof x==='string'&&x.length<=4;}).slice(0,5).join(''):'';}
+function mxNameColor(p){return p&&/^#[0-9a-f]{6}$/i.test(p.nameColor||'')?p.nameColor:'';}
 /* the SVG for the profile badge reward — same graphic used on matixthemathclub.com */
 var BADGE_SVG=mxSvgTag('svg/brand/profile-badge.svg');
 function badgeHtml(hasBadge){return hasBadge?('<span class="av-badge" title="Unlocked the profile badge">'+BADGE_SVG+'</span>'):'';}
 function avatarHtml(u,i,cls){
-  i=i||{};var c=cls||'u-avatar';
+  i=i||{};var c=(cls||'u-avatar')+mxFrameCls(i);
   var inner=i.img?('<div class="'+c+' img" style="background-image:url('+esc(i.img)+')" title="@'+esc(u)+'"></div>'):('<div class="'+c+'">'+(i.emoji?esc(i.emoji):esc(initials(u)))+'</div>');
   if(!i.hasBadge)return inner;
   return '<span class="av-wrap">'+inner+badgeHtml(true)+'</span>';
@@ -5969,7 +5974,7 @@ function loadUsersData(){
     Object.keys(map).forEach(function(u){
       var p=profiles[u]||{};var e=map[u];
       e.role=roles[u]||'user';
-      e.bio=p.bio||p.about||'';e.emoji=safeEmoji(p.emoji||p.avatar);e.img=profileImg(p);e.hasBadge=!!p.hasBadge;
+      e.bio=p.bio||p.about||'';e.emoji=safeEmoji(p.emoji||p.avatar);e.img=profileImg(p);e.hasBadge=!!p.hasBadge;e.frame=p.frame;e.nameColor=p.nameColor;e.badges=p.badges;e.title=p.title;
       e.lessons=[];e.ideas=[];e.memes=0;e.comments=[];
       e.points=(points[u]&&(points[u].total!=null?points[u].total:points[u]))||0;
       if(typeof e.points!=='number')e.points=0;
@@ -6016,7 +6021,8 @@ function renderUsers(c){
         var i=map[u];var own=OWNERS.indexOf(u)>-1;
         h+='<div class="u-card'+(own?' owner':'')+'" data-u="'+esc(u)+'">'+
            avatarHtml(u,i)+
-           '<div class="u-name">@'+esc(u)+'</div>'+
+           '<div class="u-name"'+(mxNameColor(i)?' style="color:'+mxNameColor(i)+'"':'')+'>@'+esc(u)+(mxBadgesTxt(i)?' <span class="mx-bdg">'+esc(mxBadgesTxt(i))+'</span>':'')+'</div>'+
+           (typeof i.title==='string'&&i.title?'<div class="mx-ttl">👑 '+esc(i.title)+'</div>':'')+
            '<span class="rolechip'+(own?" own":"")+'">'+esc(own?'owner':i.role)+'</span>'+
            (i.bio?'<div class="u-bio">'+esc(i.bio)+'</div>':'')+
            '<div class="u-mini"><span title="Games">🎮 '+i.games.length+'</span><span title="Points">⭐ '+i.points+'</span><span title="Followers">👥 '+i.followers+'</span></div>';
@@ -6042,7 +6048,7 @@ function usersDetail(c,u){
     var i=d.map[u];
     if(!i){$('usOne').className='';$('usOne').innerHTML='<div class="empty"><div class="big">👤</div>User not found.</div>';return;}
     var own=OWNERS.indexOf(u)>-1;
-    var h='<div class="u-hero'+(own?' owner':'')+'">'+avatarHtml(u,i,'u-hero-av')+'<div><div class="u-hero-name">@'+esc(u)+'</div><span class="rolechip'+(own?' own':'')+'">'+esc(own?'owner':i.role)+'</span>'+(i.joinedAt?'<div class="u-hero-sub">Joined '+timeAgo(i.joinedAt)+'</div>':'')+'</div></div>';
+    var h='<div class="u-hero'+(own?' owner':'')+'">'+avatarHtml(u,i,'u-hero-av')+'<div><div class="u-hero-name"'+(mxNameColor(i)?' style="color:'+mxNameColor(i)+'"':'')+'>@'+esc(u)+(mxBadgesTxt(i)?' <span class="mx-bdg">'+esc(mxBadgesTxt(i))+'</span>':'')+'</div>'+(typeof i.title==='string'&&i.title?'<div class="mx-ttl">👑 '+esc(i.title)+'</div>':'')+'<span class="rolechip'+(own?' own':'')+'">'+esc(own?'owner':i.role)+'</span>'+(i.joinedAt?'<div class="u-hero-sub">Joined '+timeAgo(i.joinedAt)+'</div>':'')+'</div></div>';
     if(i.bio)h+='<div class="card" style="margin-top:14px"><b style="font-size:.8rem;color:var(--muted)">ABOUT</b><p style="margin:6px 0 0">'+esc(i.bio)+'</p></div>';
     h+='<div class="u-stats" style="margin-top:14px"><div class="u-stat"><b>'+i.games.length+'</b><span>games</span></div><div class="u-stat"><b>'+(i.lessons||[]).length+'</b><span>lessons</span></div><div class="u-stat"><b>'+(i.ideas||[]).length+'</b><span>ideas</span></div><div class="u-stat"><b>'+i.points+'</b><span>points</span></div><div class="u-stat"><b>'+i.followers+'</b><span>followers</span></div><div class="u-stat"><b>'+i.following+'</b><span>following</span></div></div>';
     h+='<h3 style="margin:22px 0 10px;font-weight:800">🎮 Games by @'+esc(u)+'</h3>';
@@ -6792,7 +6798,7 @@ function mcAvatar(u,online){
   var pic=profileImg(p);   /* MAT-55: photo, else the 3D avatar */
   var inner=pic?('<img src="'+esc(pic)+'" alt="">'):(p.emoji?p.emoji:esc(mcName(u).charAt(0).toUpperCase()));
   var style=p.color?(' style="background:'+esc(p.color)+'"'):'';
-  var av='<div class="mc-av"'+style+'>'+inner+(online?'<i class="mc-dot"></i>':'')+'</div>';
+  var av='<div class="mc-av'+mxFrameCls(p)+'"'+style+'>'+inner+(online?'<i class="mc-dot"></i>':'')+'</div>';
   return p.hasBadge?('<span class="av-wrap">'+av+badgeHtml(true)+'</span>'):av;
 }
 function mcTime(ms){

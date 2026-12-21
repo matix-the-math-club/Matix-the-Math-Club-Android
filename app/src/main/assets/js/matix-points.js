@@ -78,6 +78,11 @@ css.textContent=''
   /* the leaderboard: avatars with frames, name colours, badges, titles */
   +'.ptx-av img{width:100%;height:100%;border-radius:50%;object-fit:cover}'
   +'.ptx-av{overflow:hidden;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--card,#fff);font-size:1.05rem;flex:0 0 auto;box-shadow:inset 0 0 0 2px rgba(0,0,0,.08)}'
+  /* MAT-59: the same frames on every avatar (Users, Math Chat, friends, the side bar) */
+  +'.mxf.mxf-gold{box-shadow:0 0 0 3px #f5b301,0 0 10px rgba(245,179,1,.6)!important}'
+  +'.mxf.mxf-rainbow{box-shadow:0 0 0 2px #ef4444,0 0 0 4px #f59e0b,0 0 0 6px #22c55e,0 0 0 8px #8b5cf6!important}'
+  +'.mxf.mxf-galaxy{box-shadow:0 0 0 3px #8b5cf6,0 0 12px rgba(139,92,246,.8)!important}'
+  +'.mx-bdg{font-size:.9em;letter-spacing:1px}.mx-ttl{font-size:.74rem;font-weight:900;color:#ca8a04;margin:2px 0}'
   +'.ptx-av.f-gold{box-shadow:0 0 0 3px #f5b301,0 0 10px rgba(245,179,1,.6)}'
   +'.ptx-av.f-rainbow{box-shadow:0 0 0 3px transparent;background:linear-gradient(var(--card,#fff),var(--card,#fff)) padding-box,conic-gradient(#ef4444,#f59e0b,#22c55e,#0ea5e9,#8b5cf6,#ef4444) border-box;border:3px solid transparent}'
   +'.ptx-av.f-galaxy{background:radial-gradient(circle at 30% 30%,#6366f1,#1e1b4b);box-shadow:0 0 0 3px #8b5cf6,0 0 12px rgba(139,92,246,.7)}'
@@ -155,11 +160,25 @@ function paintShop(m){
 function byId(id){return SHOP.filter(function(x){return x.id===id;})[0];}
 function ask(msg,f){if(typeof W.customConfirm==='function')W.customConfirm(msg,f,{icon:'🎁',okText:T('Get it')});else if(W.confirm(msg))f();}
 /* things I already own: switch them on (free) */
+/* MAT-59: after a purchase or a change, every screen gets the new look straight away (no reload):
+   the copies of my profile kept by Points, Users, Math Chat, Messages and Friends are updated, and the
+   side bar avatar, the My User avatar card and the avatar builder are redrawn. */
+function spread(u){
+  var p=MY||{};
+  try{if(W.PT&&W.PT.profiles)W.PT.profiles[u]=p;}catch(e){}
+  try{if(W.MC&&W.MC.profiles)W.MC.profiles[u]=p;}catch(e){}
+  try{if(W.msgProfiles&&typeof W.msgProfiles==='object')W.msgProfiles[u]=p;}catch(e){}
+  try{W.USERS_CACHE=null;}catch(e){}
+  try{if(W.mxSocialProf)W.mxSocialProf(u,p);}catch(e){}
+  try{if(typeof W.loadAvatar==='function')W.loadAvatar();}catch(e){}
+  try{if(W.mxAvatarReload)W.mxAvatarReload();}catch(e){}
+  try{W.dispatchEvent(new CustomEvent('mx-profile-changed',{detail:{u:u}}));}catch(e){}
+}
 function use(x,val){
   var u=me();if(!u||!x)return;var up={};
   if(x.emoji)up.emoji=x.emoji;
   if(x.field&&val)up[x.field]=val;
-  Promise.resolve(W.fbPatch('/profiles/'+enc(u),up)).then(function(r){if(r==null)throw 0;Object.keys(up).forEach(function(k){MY[k]=up[k];});if(W.PT&&W.PT.profiles)W.PT.profiles[u]=Object.assign(W.PT.profiles[u]||{},up);toast('✓ '+T('Saved'),'ok');W.paintPoints();})
+  Promise.resolve(W.fbPatch('/profiles/'+enc(u),up)).then(function(r){if(r==null)throw 0;Object.keys(up).forEach(function(k){MY[k]=up[k];});spread(u);toast('✓ '+T('Saved'),'ok');W.paintPoints();})
     ['catch'](function(){toast(T('Could not save. Check your connection.'),'err');});
 }
 function buy(x,val){
@@ -170,6 +189,9 @@ function buy(x,val){
       if(n<x.c){toast(T('Not enough points yet.'),'err');throw 'skip';}
       return Promise.resolve(W.fbPut('/points/'+enc(u),{'.sv':{increment:-x.c}})).then(function(r){if(r==null)throw 0;return typeof r==='number'?r:n-x.c;});
     }).then(function(left){
+      /* MAT-59: read my profile again first, so avatar changes and chest items since the page opened are kept */
+      return load(true).then(function(){return left;});
+    }).then(function(left){
       var up={};up['shop/'+x.id]=true;
       if(x.emoji)up.emoji=x.emoji;
       if(x.field)up[x.field]=val||x.pick[0][0];
@@ -178,7 +200,7 @@ function buy(x,val){
       if(x.a3){var ix=a3Index(x),own=(MY.avatarItems3d&&MY.avatarItems3d[x.a3[0]])||[0];own=own.slice();if(ix>-1&&own.indexOf(ix)<0)own.push(ix);up['avatarItems3d/'+x.a3[0]]=own;
         if(ix>-1){var cf=Object.assign({},(W.mxAvatar3D&&W.mxAvatar3D.DEF)||{},MY.avatar3d||{});cf[x.a3[0]]=ix;up.avatar3d=cf;}}   /* wear it straight away */
       return Promise.resolve(W.fbPatch('/profiles/'+enc(u),up)).then(function(){
-        return load(true).then(function(){try{if(W.mxAvatarReload)W.mxAvatarReload();}catch(e){}if(W.PT){W.PT.points[u]=left;if(W.PT.profiles)W.PT.profiles[u]=MY;}toast('🎉 '+T('It’s yours!')+' '+x.i,'ok');W.paintPoints();});
+        return load(true).then(function(){spread(u);if(W.PT&&W.PT.points)W.PT.points[u]=left;toast('🎉 '+T('It’s yours!')+' '+x.i,'ok');W.paintPoints();});
       });
     })['catch'](function(e){if(e!=='skip')toast(T('Could not save. Check your connection.'),'err');});
   });

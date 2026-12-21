@@ -519,12 +519,13 @@ function frRemove(v){
     W.fbPut('/learn/friends/'+u+'/'+v,null),W.fbPut('/learn/friends/'+v+'/'+u,null)]);
 }
 var PROF={};
+W.mxSocialProf=function(u,p){PROF[u]=p;};   /* MAT-59: a Rewards shop purchase updates this copy too */
 function name(u){var p=PROF[u]||(W.MC&&W.MC.profiles&&W.MC.profiles[u]);return (p&&p.displayName)||u;}
 function avatar(u){
   var p=PROF[u]||{};
   var pic=typeof W.profileImg==='function'?W.profileImg(p):(p.profileImage||p.photo||'');   /* MAT-55: photo, else the 3D avatar */
   var inner=pic?('<img src="'+esc(pic)+'" alt="">'):(p.emoji?esc(p.emoji):esc(name(u).charAt(0).toUpperCase()));
-  return '<div class="mc-av"'+(p.color?' style="background:'+esc(p.color)+'"':'')+'>'+inner+'</div>';
+  return '<div class="mc-av'+(typeof W.mxFrameCls==='function'?W.mxFrameCls(p):'')+'"'+(p.color?' style="background:'+esc(p.color)+'"':'')+'>'+inner+'</div>';
 }
 function friendBtn(b,v){
   function paint(){
