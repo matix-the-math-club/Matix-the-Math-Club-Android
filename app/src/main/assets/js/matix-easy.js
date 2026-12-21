@@ -58,6 +58,44 @@ css.textContent=''
  +'@keyframes mhPop{from{transform:scale(.88);opacity:.4}to{transform:scale(1);opacity:1}}'
  +'body.no-motion .mh-deco i,body.no-motion .mh-mascot,body.no-motion .mh-pop,body.no-motion .page-title .emoji{animation:none!important}'
  +'@media (prefers-reduced-motion:reduce){.mh-deco i,.mh-mascot,.mh-pop,.page-title .emoji,.lb-ph .ic{animation:none!important}}'
+ /* MAT-52: one playful matix look on every page (light and dark; the Apple glass look sits on top) */
+ /* a page with a colour banner does not repeat its title underneath */
+ +'#content:has(.lb-ph) .page-title,#content:has(.lb-ph) .page-sub{display:none!important}'
+ /* pages without a banner (Math Chat, Friends, My User…): their title becomes one */
+ +'#content .page-title{display:flex!important;align-items:center;gap:10px;position:relative;overflow:hidden;padding:14px 16px;border-radius:22px;color:#fff!important;'
+   +'background:linear-gradient(135deg,#0ea5e9,#6366f1 60%,#8b5cf6);box-shadow:0 12px 26px -16px rgba(99,102,241,.75);font-weight:900}'
+ +'#content .page-title,#content .page-title :not(.emoji){color:#fff!important;-webkit-text-fill-color:#fff!important;-webkit-background-clip:border-box!important;background-clip:border-box!important}#content .page-title :not(.emoji){background:none!important}'
+ +'#content .page-title::after{content:"+ × ÷ = π √";position:absolute;right:-4px;bottom:-12px;font-size:2.2rem;font-weight:900;letter-spacing:6px;opacity:.14;transform:rotate(-8deg);pointer-events:none}'
+ +'#content .page-title .emoji{display:grid;place-items:center;min-width:42px;height:42px;border-radius:14px;background:rgba(255,255,255,.22);transform:rotate(-6deg)}'
+ +'#content .page-sub{font-weight:600}'
+ /* the Math Chat list heading: a small banner too */
+ +'.mc-shead>b{display:block;padding:12px 14px;margin-bottom:8px;border-radius:18px;color:#fff;font-weight:900;background:linear-gradient(135deg,#0ea5e9,#6366f1 60%,#8b5cf6);box-shadow:0 10px 22px -16px rgba(99,102,241,.75)}'
+ /* banners: rounder, the icon as a tilted sticker */
+ +'#content .lb-ph{border-radius:24px!important}#content .lb-ph .ic{border-radius:14px;transform:rotate(-6deg)}'
+ /* quick buttons under a banner, tabs and filters: colourful pills */
+ +'.lb-qbtn{border-radius:99px!important;font-weight:800!important;box-shadow:inset 0 0 0 2px var(--pc,#f59e0b)!important;border:0!important}'
+ +'.lb-qbtn:nth-child(3n+1){--pc:#f97316}.lb-qbtn:nth-child(3n+2){--pc:#8b5cf6}.lb-qbtn:nth-child(3n+3){--pc:#0ea5e9}'
+ +'.lb-qbtn:active,.pt-seg:active{transform:scale(.94)}'
+ +'.pt-seg{border-radius:99px!important;font-weight:800!important}.pt-seg.on{background:linear-gradient(135deg,#f97316,#ec4899)!important;color:#fff!important;border-color:transparent!important}'
+ /* cards: rounder, with a coloured top edge */
+ +'#content .card,#content .mxa-sec{border-radius:22px!important;box-shadow:inset 0 4px 0 var(--cc,#f97316),0 6px 18px -10px rgba(15,23,42,.18)!important}'
+ +'#content .card:nth-of-type(5n+2),#content .mxa-sec:nth-of-type(5n+2){--cc:#0ea5e9}#content .card:nth-of-type(5n+3),#content .mxa-sec:nth-of-type(5n+3){--cc:#22c55e}'
+ +'#content .card:nth-of-type(5n+4),#content .mxa-sec:nth-of-type(5n+4){--cc:#8b5cf6}#content .card:nth-of-type(5n+5),#content .mxa-sec:nth-of-type(5n+5){--cc:#ec4899}'
+ +'#content .mxa-h,#content h2,#content h3{font-weight:900}'
+ /* buttons: bouncy pills */
+ +'#content .btn{border-radius:99px!important;font-weight:800;transition:transform .18s cubic-bezier(.3,1.4,.5,1)}#content .btn:active{transform:scale(.94)}'
+ /* fields: rounder, an orange ring when typing */
+ +'#content input[type=text],#content input[type=search],#content input[type=email],#content input[type=password],#content input:not([type]),#content textarea,#content select,#content .mc-search{border-radius:14px!important}'
+ +'#content input:focus,#content textarea:focus,#content select:focus{outline:none!important;box-shadow:0 0 0 3px rgba(249,115,22,.35)!important;border-color:#f97316!important}'
+ /* list rows: rounded, with a colour edge */
+ +'.mc-row,.mxs-row,.idea-item,.pt-row,.u-card{border-radius:18px!important}'
+ +'.mc-row{box-shadow:inset 4px 0 0 var(--rc,#0ea5e9)}.mxs-row{box-shadow:inset 4px 0 0 var(--rc,#22c55e)}.idea-item{box-shadow:inset 4px 0 0 #f59e0b}'
+ +'.mc-row:nth-child(3n+2){--rc:#8b5cf6}.mc-row:nth-child(3n+3){--rc:#ec4899}.mxs-row:nth-child(3n+2){--rc:#f97316}.mxs-row:nth-child(3n+3){--rc:#0ea5e9}'
+ +'.u-card{box-shadow:inset 0 4px 0 var(--rc,#8b5cf6),0 4px 14px -8px rgba(15,23,42,.2)!important}.u-card:nth-child(3n+2){--rc:#f97316}.u-card:nth-child(3n+3){--rc:#22c55e}'
+ /* empty screens: the owl */
+ +'#content .empty,#content .mxs-empty{text-align:center;font-weight:700;color:var(--muted,#7d7a75)}'
+ +'#content .empty:not(:has(.big))::before,#content .mxs-empty::before{content:"🦉";display:block;font-size:2.4rem;margin-bottom:4px;animation:mhBob 3.2s ease-in-out infinite}'
+ +'body.no-motion #content .empty::before,body.no-motion #content .mxs-empty::before{animation:none}'
  +'@media (max-width:700px){'
    /* the tabs at the top behave like a browser: on phones the bottom menu does that job */
    +'#tbTabs{visibility:hidden}'
