@@ -916,6 +916,8 @@ function shortAsk(u,done){
   };
 }
 var authChecking=false;
+/* MAT-46: this device was signed out everywhere (its Auth session was revoked): ask for the password again */
+W.addEventListener('mx-auth-lost',function(e){if(e&&e.detail&&e.detail.u===me()){authChecking=false;try{lsSet(AUTH_LATER+me(),'0');}catch(_){}authCheck();}});
 async function authCheck(){
   var u=me();
   if(!u||authChecking||!W.mxAuth||!W.mxAuth.on)return;
