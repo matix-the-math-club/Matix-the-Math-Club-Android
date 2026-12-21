@@ -5941,6 +5941,8 @@ function profileImg(pr){
   v=v.trim();
   if(/^data:image\//i.test(v))return v;
   if(/^https?:\/\//i.test(v))return v;
+  /* MAT-55: no photo: the member's 3D avatar, with what they wear (hats, extras, math items) */
+  if(pr.avatar3d&&typeof pr.avatar3d==='object'&&window.mxAvatar3D&&mxAvatar3D.portrait){try{return mxAvatar3D.portrait(pr.avatar3d,96)||'';}catch(e){}}
   return '';
 }
 /* the SVG for the profile badge reward — same graphic used on matixthemathclub.com */
@@ -6787,7 +6789,8 @@ function mcBadge(u){
 }
 function mcAvatar(u,online){
   var p=MC.profiles[u]||{};
-  var inner=p.photo?('<img src="'+esc(p.photo)+'" alt="">'):(p.emoji?p.emoji:esc(mcName(u).charAt(0).toUpperCase()));
+  var pic=profileImg(p);   /* MAT-55: photo, else the 3D avatar */
+  var inner=pic?('<img src="'+esc(pic)+'" alt="">'):(p.emoji?p.emoji:esc(mcName(u).charAt(0).toUpperCase()));
   var style=p.color?(' style="background:'+esc(p.color)+'"'):'';
   var av='<div class="mc-av"'+style+'>'+inner+(online?'<i class="mc-dot"></i>':'')+'</div>';
   return p.hasBadge?('<span class="av-wrap">'+av+badgeHtml(true)+'</span>'):av;

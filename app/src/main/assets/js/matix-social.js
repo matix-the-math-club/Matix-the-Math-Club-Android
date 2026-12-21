@@ -522,7 +522,8 @@ var PROF={};
 function name(u){var p=PROF[u]||(W.MC&&W.MC.profiles&&W.MC.profiles[u]);return (p&&p.displayName)||u;}
 function avatar(u){
   var p=PROF[u]||{};
-  var inner=p.profileImage||p.photo?('<img src="'+esc(p.profileImage||p.photo)+'" alt="">'):(p.emoji?esc(p.emoji):esc(name(u).charAt(0).toUpperCase()));
+  var pic=typeof W.profileImg==='function'?W.profileImg(p):(p.profileImage||p.photo||'');   /* MAT-55: photo, else the 3D avatar */
+  var inner=pic?('<img src="'+esc(pic)+'" alt="">'):(p.emoji?esc(p.emoji):esc(name(u).charAt(0).toUpperCase()));
   return '<div class="mc-av"'+(p.color?' style="background:'+esc(p.color)+'"':'')+'>'+inner+'</div>';
 }
 function friendBtn(b,v){

@@ -76,7 +76,8 @@ css.textContent=''
   +'.ptx-picks button.on{outline:3px solid #f59e0b;outline-offset:1px}'
   +'.ptx-item:nth-child(5n+1){--ic:#f97316}.ptx-item:nth-child(5n+2){--ic:#0ea5e9}.ptx-item:nth-child(5n+3){--ic:#22c55e}.ptx-item:nth-child(5n+4){--ic:#8b5cf6}.ptx-item:nth-child(5n+5){--ic:#ec4899}'
   /* the leaderboard: avatars with frames, name colours, badges, titles */
-  +'.ptx-av{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--card,#fff);font-size:1.05rem;flex:0 0 auto;box-shadow:inset 0 0 0 2px rgba(0,0,0,.08)}'
+  +'.ptx-av img{width:100%;height:100%;border-radius:50%;object-fit:cover}'
+  +'.ptx-av{overflow:hidden;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--card,#fff);font-size:1.05rem;flex:0 0 auto;box-shadow:inset 0 0 0 2px rgba(0,0,0,.08)}'
   +'.ptx-av.f-gold{box-shadow:0 0 0 3px #f5b301,0 0 10px rgba(245,179,1,.6)}'
   +'.ptx-av.f-rainbow{box-shadow:0 0 0 3px transparent;background:linear-gradient(var(--card,#fff),var(--card,#fff)) padding-box,conic-gradient(#ef4444,#f59e0b,#22c55e,#0ea5e9,#8b5cf6,#ef4444) border-box;border:3px solid transparent}'
   +'.ptx-av.f-galaxy{background:radial-gradient(circle at 30% 30%,#6366f1,#1e1b4b);box-shadow:0 0 0 3px #8b5cf6,0 0 12px rgba(139,92,246,.7)}'
@@ -122,7 +123,9 @@ function decorate(m){
   m.querySelectorAll('.pt-row[data-u]').forEach(function(r){
     var u=r.getAttribute('data-u'),p=(W.PT&&W.PT.profiles&&W.PT.profiles[u])||{},who=r.querySelector('.pt-who');if(!who||r.querySelector('.ptx-av'))return;
     var av=D.createElement('span');av.className='ptx-av'+(/^(gold|rainbow|galaxy)$/.test(p.frame||'')?' f-'+p.frame:'');
-    var em=(typeof W.safeEmoji==='function'?W.safeEmoji(p.emoji):'')||String(W.ptNameOf(u)||u).charAt(0).toUpperCase();av.textContent=em;
+    var pic=typeof W.profileImg==='function'?W.profileImg(p):'';   /* MAT-55: photo or 3D avatar */
+    if(pic){var im=D.createElement('img');im.alt='';im.src=pic;av.appendChild(im);}
+    else av.textContent=(typeof W.safeEmoji==='function'?W.safeEmoji(p.emoji):'')||String(W.ptNameOf(u)||u).charAt(0).toUpperCase();
     r.insertBefore(av,who);
     var t=who.firstChild;
     if(t&&t.nodeType===3&&/^#[0-9a-f]{6}$/i.test(p.nameColor||'')){var sp=D.createElement('span');sp.style.color=p.nameColor;sp.style.fontWeight='900';sp.textContent=t.textContent;who.replaceChild(sp,t);}
