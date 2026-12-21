@@ -118,6 +118,8 @@ function menuButton(box){
 }
 
 /* ---------- owner only: My User > App updates ---------- */
+/* MAT-53: the versions the owner can pick from in My User → App updates (add each new build here) */
+var VERSIONS=[{b:43,n:'1.2.7',tag:'production'},{b:44,n:'1.2.8',tag:'beta'}];
 function ownerCard(wrap){
   var own=false;try{own=W.isOwner();}catch(e){}
   if(!own||!wrap||D.getElementById('muUpdate'))return;
@@ -127,32 +129,54 @@ function ownerCard(wrap){
   function save(key,val,ok){
     Promise.resolve(W.fbPut('/site/update/'+key,val)).then(function(){return read('/site/update');}).then(function(u){
       if(((u&&u[key])||null)!==val)throw new Error('not saved');
-      say(ok,'ok');draw(u);
+      say(ok,'ok');read('/config/oldAppNotice').then(function(n){draw(u,n);},function(){draw(u);});
     }).catch(function(){say('Could not save. Check your connection.','err');});
   }
-  function row(key,name,u){
-    var n=minimum(u,key),b=V.build;
-    return '<div class="mxa-kv"><span>'+name+'</span><span class="mxa-chip '+(n?'ok':'no')+'">'+(n?'Required: build '+n+' or newer':'Optional')+'</span></div>'
-      +'<div class="mxa-btns">'+(n>=b?'':'<button type="button" class="btn" data-on="'+key+'">'+(n?'Raise to build '+b:'Oblige users to update')+'</button>')
-      +(n?'<button type="button" class="btn ghost" data-off="'+key+'">Make it optional again</button>':'')+'</div>';
+  /* MAT-53: pick the version people must be on, per platform. It is still saved as a build number in
+     /site/update/<platform>, so 1.2.6 and 1.2.7 understand it as before. Add each new build to VERSIONS. */
+  function opts(cur){
+    var list=VERSIONS.slice();
+    if(!list.some(function(v){return v.b===V.build;}))list.push({b:V.build,n:V.name,tag:''});
+    if(cur&&!list.some(function(v){return v.b===cur;}))list.unshift({b:cur,n:'',tag:''});
+    list.sort(function(x,y){return x.b-y.b;});
+    return '<option value="">'+'Optional (nobody has to update)'+'</option>'+list.map(function(v){
+      return '<option value="'+v.b+'"'+(v.b===cur?' selected':'')+'>'+(v.n?v.n+' ('+v.b+')':'build '+v.b)+(v.tag?' · '+v.tag:'')+'</option>';}).join('');
   }
-  function draw(u){
-    var l=minimum(u,'appleLatest'),b=V.build;
-    s.innerHTML='<h3 class="mxa-h">⬆️ App updates</h3><p class="mxa-note">You have Matix '+V.name+' (build '+b+'). Updating is optional until you oblige users. Then everyone on a version older than yours must update before they can use Matix. This works on 1.2.6 and newer.</p>'
+  function row(key,name,u){
+    var n=minimum(u,key);
+    return '<div class="mxa-kv"><span>'+name+'</span><span class="mxa-chip '+(n?'ok':'no')+'">'+(n?'Must be on '+label(n)+' or newer':'Optional')+'</span></div>'
+      +'<div class="mxa-btns"><select class="mxu-pick" data-pick="'+key+'" aria-label="'+name+'">'+opts(n)+'</select>'
+      +'<button type="button" class="btn" data-save="'+key+'">Save</button></div>';
+  }
+  function label(b){var v=VERSIONS.filter(function(x){return x.b===b;})[0];return v?v.n+' ('+b+')'+(v.tag==='beta'?' beta':''):'build '+b;}
+  function draw(u,cfg){
+    var l=minimum(u,'appleLatest'),b=V.build,note=(cfg&&typeof cfg==='string')?cfg:'';
+    s.innerHTML='<h3 class="mxa-h">⬆️ App updates</h3><p class="mxa-note">You have Matix '+V.name+' (build '+b+'). Pick the version people must be on. Anyone on an older version sees a page they cannot skip until they update (1.2.6 and newer).</p>'
       +row('android','Android',u)+row('apple','iPhone, iPad and Mac',u)
+      +'<h3 class="mxa-h" style="margin-top:18px">Store apps 1.2.4 and 1.2.5</h3><p class="mxa-note">They have no update page of their own: they get a "please update" notice from the website.</p>'
+      +'<div class="mxa-btns"><select class="mxu-pick" id="muOldPick" aria-label="Notice for 1.2.4 and 1.2.5"><option value="">Off</option><option value="soft"'+(note==='soft'?' selected':'')+'>Soft: a card once a day</option><option value="hard"'+(note==='hard'?' selected':'')+'>Hard: they must update</option></select>'
+      +'<button type="button" class="btn" id="muOldSave">Save</button></div>'
       +'<h3 class="mxa-h" style="margin-top:18px">Update button on Apple</h3><p class="mxa-note">Android finds new versions by itself. For Apple, press this when build '+b+' is in the App Store, and people on older versions will see the Update button.</p>'
       +'<div class="mxa-btns">'+(l>=b?'<span class="mxa-chip ok">On for build '+l+'</span><button type="button" class="btn ghost" id="muUpdOff">Turn off</button>':'<button type="button" class="btn ghost" id="muUpdOn">Build '+b+' is in the App Store</button>')+'</div>';
-    s.querySelectorAll('[data-on]').forEach(function(x){x.onclick=function(){
-      var k=x.dataset.on,and=k==='android';
-      ask('Oblige '+(and?'Android':'iPhone, iPad and Mac')+' users to update? Everyone below build '+b+' is locked out until they update. Only do this when '+V.name+' (build '+b+') is live for everyone in the '+(and?'Play Store (production, not only open testing)':'App Store')+'.',function(){save(k,b,'Users now have to update');},'Oblige them');
+    s.querySelectorAll('[data-save]').forEach(function(x){x.onclick=function(){
+      var k=x.dataset.save,and=k==='android',sel=s.querySelector('[data-pick="'+k+'"]'),v=sel&&sel.value?+sel.value:null;
+      if(!v){save(k,null,'Updating is optional');return;}
+      var ver=VERSIONS.filter(function(z){return z.b===v;})[0],beta=ver&&ver.tag==='beta';
+      ask('Everyone on '+(and?'Android':'iPhone, iPad and Mac')+' below '+label(v)+' is locked out until they update.'
+        +(beta?' This is a BETA build: people who are not in the beta cannot get it, so they would all be locked out.':' Only do this when it is live for everyone in the '+(and?'Play Store (production)':'App Store')+'.'),
+        function(){save(k,v,'Saved: '+label(v)+' or newer');},beta?'Lock out non-beta users':'Save');
     };});
-    s.querySelectorAll('[data-off]').forEach(function(x){x.onclick=function(){save(x.dataset.off,null,'Updating is optional again');};});
+    var oldS=D.getElementById('muOldSave');
+    if(oldS)oldS.onclick=function(){
+      var v=D.getElementById('muOldPick').value||null;
+      Promise.resolve(W.fbPut('/config/oldAppNotice',v)).then(function(){say(v?'Notice for old apps: '+v:'Notice for old apps is off','ok');},function(){say('Could not save. Check your connection.','err');});
+    };
     var on=D.getElementById('muUpdOn'),off=D.getElementById('muUpdOff');
     if(on)on.onclick=function(){save('appleLatest',b,'Update button is on');};
     if(off)off.onclick=function(){save('appleLatest',null,'Update button is off');};
   }
   s.innerHTML='<h3 class="mxa-h">⬆️ App updates</h3><p class="mxa-note">Loading…</p>';
-  read('/site/update').then(draw,function(){s.querySelector('p').textContent='Could not load. Check your connection.';});
+  Promise.all([read('/site/update'),read('/config/oldAppNotice')['catch'](function(){return null;})]).then(function(r){draw(r[0],r[1]);},function(){s.querySelector('p').textContent='Could not load. Check your connection.';});
 }
 function hide(){var b=page();if(!b)return;b.remove();W.removeEventListener('keydown',keys,true);}
 function whenBody(f){if(D.body)f();else D.addEventListener('DOMContentLoaded',f);}
