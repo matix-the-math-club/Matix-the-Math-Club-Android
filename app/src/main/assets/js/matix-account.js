@@ -311,30 +311,32 @@ function showForgot(prefU){
     if(!u){er.textContent=T('Type your username.');return;}
     if(!validEmail(em)){er.textContent=T('Enter a real email address.');return;}
     busy(b,true,T('Sending…'));
-    try{
-      var m=await get('/members/'+enc(u));
-      if(!m||!m.email){er.textContent=T('This account has no email connected yet. Ask the owner for help.');busy(b,false,T('Send reset code'));return;}
-      if(normE(m.email)!==em&&mail2(m)!==em){er.textContent=T('That username and email do not match.');busy(b,false,T('Send reset code'));return;}
-      await issueCode(u,'reset',em);
-      showResetCode(u,em);
-    }catch(x){
-      /* 1.2.6: once the database is locked, a signed-out device cannot read the account or save a new password:
-         that needs the club's reset service (FIREBASE_LOCKDOWN_PLAN.md, step 9). Until it exists, the owner resets it. */
-      er.textContent=/^db 40[13]/.test(String(x&&x.message))?T('Resetting a password needs the club’s help for now. Ask the owner (or your teacher) for a new password.'):sendErr(x);
-      busy(b,false,T('Send reset code'));
-    }
+    /* 1.2.8: the club's reset service checks the email and sends the code (a signed-out device cannot read the account) */
+    var r=W.mxReset?await W.mxReset.start(u,em):{err:'off'};
+    if(r.ok){showResetCode(u,em);return;}
+    er.textContent=resetErr(r);busy(b,false,T('Send reset code'));
   };
+}
+/* what the reset service answered, as a message */
+function resetErr(r){
+  var e=r&&r.err;
+  if(e==='off')return T('Resetting a password needs the club’s help for now. Ask the owner (or your teacher) for a new password.');
+  if(e==='busy')return T('Too many tries. Wait a little and try again.');
+  if(e==='short')return T('Password too short (min 6).');
+  if(e==='input')return T('Enter a real email address.');
+  if(e==='wrong'||e==='expired'||e==='locked'||e==='none')return codeErr(r);
+  return T('Something went wrong. Check your connection and try again.');
 }
 function resetCodeHtml(em){
   return '<div class="mxa-ic">📬</div><h2>'+esc(T('Check your email'))+'</h2>'
-    +'<p class="mxa-sub">'+esc(T('We sent an 8-character code to'))+' <b>'+esc(maskEmail(em))+'</b>. '+esc(T('It works for 15 minutes.'))+'</p>'
+    +'<p class="mxa-sub">'+esc(T('If the username and email match, we sent an 8-character code to'))+' <b>'+esc(maskEmail(em))+'</b>. '+esc(T('It works for 15 minutes.'))+'</p>'
     +'<div class="mxa-fld"><label for="rcCode">'+esc(T('Reset code'))+'</label>'+codeInput('rcCode')+'</div>'
     +fld('New password','rcPass','password','••••••••','new-password')+fld('Repeat new password','rcPass2','password','••••••••','new-password')
     +'<button class="mxa-btn" id="rcGo">'+esc(T('Change password'))+'</button><div class="mxa-err" id="rcErr"></div>'
     +'<button class="mxa-link" id="rcResend">'+esc(T('Send a new code'))+'</button>';
 }
 function wireResetCode(u,em,done,back){
-  $('rcResend').onclick=async function(){try{await issueCode(u,'reset',em);toast(T('New code sent'),'ok');}catch(x){$('rcErr').textContent=sendErr(x);}};
+  $('rcResend').onclick=async function(){var r=W.mxReset?await W.mxReset.start(u,em):{err:'off'};if(r.ok)toast(T('New code sent'),'ok');else $('rcErr').textContent=resetErr(r);};
   onEnter(['rcCode','rcPass','rcPass2'],'rcGo');
   $('rcGo').onclick=async function(){
     var b=this,er=$('rcErr');er.textContent='';
@@ -342,16 +344,13 @@ function wireResetCode(u,em,done,back){
     if(!p1||p1.length<6){er.textContent=T('Password too short (min 6).');return;}
     if(p1!==p2){er.textContent=T('The two passwords are different.');return;}
     busy(b,true,T('Checking…'));
-    try{
-      var r=await checkCode(u,'reset',$('rcCode').value);
-      if(!r.ok){er.textContent=codeErr(r);busy(b,false,T('Change password'));return;}
-      var mm=await get('/members/'+enc(u))||{},ex={passwordChangedAt:Date.now()};
-      if(normE(mm.email)===em)ex.emailVerified=true;   /* a code sent to the backup email says nothing about the main one */
-      await patch('/members/'+enc(u),await passFields(u,p1,ex));
-      try{if(W.mxChatPass)W.mxChatPass(u,p1)['catch'](function(){});}catch(_){}   /* MAT-40: old chats then ask for the previous password once */
-      var rev=Date.now();try{await patch('/members/'+enc(u),{sessionRev:rev});}catch(_){}
-      done(rev);
-    }catch(x){er.textContent=T('Something went wrong. Check your connection and try again.');busy(b,false,T('Change password'));}
+    /* 1.2.8: the reset service checks the code and sets the new password in Firebase Auth and /members, then signs every device out */
+    var r=W.mxReset?await W.mxReset.finish(u,$('rcCode').value,p1):{err:'off'};
+    if(!r.ok){er.textContent=resetErr(r);busy(b,false,T('Change password'));return;}
+    /* signed in here (My User): this device was signed out too, so sign it in again with the new password */
+    if(me()===u&&W.mxAuth&&W.mxAuth.on){try{await W.mxAuth.signIn(u,p1);}catch(_){}}
+    try{if(W.mxChatPass)W.mxChatPass(u,p1)['catch'](function(){});}catch(_){}   /* MAT-40: chats keep opening (1.2.8: /chatVault) */
+    done(r.rev||Date.now());
   };
 }
 function showResetCode(u,em){
@@ -635,10 +634,11 @@ async function setPassword(u,p){
 }
 function dlgForgot(u,em){
   if(!em){W.customAlert(T('Connect an email first — the reset code is sent there.'),null,{icon:'✉️'});return;}
-  issueCode(u,'reset',normE(em)).then(function(){
+  (W.mxReset?W.mxReset.start(u,normE(em)):Promise.resolve({err:'off'})).then(function(r){
+    if(!r.ok){W.customAlert(resetErr(r),null,{icon:'📡'});return;}
     dlg('<h2>🔑 '+esc(T('Reset your password'))+'</h2>'+resetCodeHtml(em).replace(/<div class="mxa-ic">.*?<\/div><h2>.*?<\/h2>/,''));
     wireResetCode(u,normE(em),function(rev){try{W.setLocalSessionRev(u,rev);}catch(e){}W.closeModal();toast(T('Password changed ✓ Other devices were signed out.'),'ok');});
-  })['catch'](function(x){W.customAlert(sendErr(x),null,{icon:'📡'});});
+  });
 }
 
 /* =====================================================================
@@ -1008,6 +1008,11 @@ Object.keys(L3).forEach(function(l){Object.keys(L3[l]).forEach(function(k){L[l][
 /* MAT-33: authenticator app, backup email, several accounts on one email */
 var L4={"ar": {"Which account?": "أي حساب؟", "This email has more than one account. Pick the one to open.": "لهذا البريد أكثر من حساب. اختر الحساب الذي تريد فتحه.", "Backup email": "بريد احتياطي", "Change": "تغيير", "Add": "إضافة", "Remove": "إزالة", "For sign-in and password reset codes when you cannot open your main email.": "لاستلام رموز الدخول ورموز كلمة المرور المنسية عندما لا يمكنك فتح بريدك الأساسي.", "Backup email saved": "تم حفظ البريد الاحتياطي", "Remove backup email": "إزالة البريد الاحتياطي", "Backup email removed": "تمت إزالة البريد الاحتياطي", "Type the 6-digit code your authenticator app shows for Matix.": "اكتب الرمز المكوّن من 6 أرقام الذي يعرضه تطبيق المصادقة لحساب Matix.", "Use your authenticator app": "استخدم تطبيق المصادقة", "Email me a code": "أرسل لي رمزًا بالبريد", "Send it to my backup email": "أرسله إلى بريدي الاحتياطي", "Too many wrong tries. Wait 15 minutes, or use another way.": "محاولات خاطئة كثيرة. انتظر 15 دقيقة أو استخدم طريقة أخرى.", "None of these work for you? Ask the owner to turn two-step sign-in off.": "لا تنفعك أي من هذه الطرق؟ اطلب من المالك إيقاف تسجيل الدخول بخطوتين.", "For email codes, connect and verify an email first.": "لرموز البريد، اربط بريدًا وتحقق منه أولًا.", "Email sending is off right now, so email codes cannot be turned on.": "إرسال البريد متوقف الآن، لذا لا يمكن تفعيل رموز البريد.", "Asks for a code from your email or an authenticator app when you sign in on the website and in the newest app. Older versions of the app still only ask for your password.": "يطلب رمزًا من بريدك أو من تطبيق مصادقة عند تسجيل الدخول في الموقع وفي أحدث إصدار من التطبيق. الإصدارات القديمة تطلب كلمة المرور فقط.", "Authenticator app": "تطبيق المصادقة", "Use an authenticator app": "استخدام تطبيق مصادقة", "Remove the authenticator app": "إزالة تطبيق المصادقة", "Add an authenticator app": "إضافة تطبيق مصادقة", "Use email codes": "استخدام رموز البريد", "Save these 8 backup codes now. They are shown only once. Each one signs you in one time if you cannot get a code.": "احفظ رموز الاحتياط الثمانية الآن. تظهر مرة واحدة فقط. كل رمز يدخلك مرة واحدة إذا لم تتمكن من الحصول على رمز.", "Open any authenticator app or browser extension and scan this code.": "افتح أي تطبيق أو إضافة متصفح للمصادقة وامسح هذا الرمز.", "Cannot scan it? Type this setup key in the app instead:": "لا يمكنك مسحه؟ اكتب مفتاح الإعداد هذا في التطبيق:", "Copy setup key": "نسخ مفتاح الإعداد", "6-digit code from the app": "الرمز المكوّن من 6 أرقام من التطبيق", "That code is not right. Check that the clock on your phone is set to automatic, then type the newest code.": "هذا الرمز غير صحيح. تأكد من أن وقت هاتفك مضبوط تلقائيًا ثم اكتب أحدث رمز.", "Authenticator app added": "تمت إضافة تطبيق المصادقة", "Authenticator app removed": "تمت إزالة تطبيق المصادقة"}, "fr": {"Which account?": "Quel compte ?", "This email has more than one account. Pick the one to open.": "Cet e-mail a plusieurs comptes. Choisis celui à ouvrir.", "Backup email": "E-mail de secours", "Change": "Changer", "Add": "Ajouter", "Remove": "Retirer", "For sign-in and password reset codes when you cannot open your main email.": "Pour recevoir les codes de connexion et de mot de passe oublié quand tu ne peux pas ouvrir ton e-mail principal.", "Backup email saved": "E-mail de secours enregistré", "Remove backup email": "Retirer l’e-mail de secours", "Backup email removed": "E-mail de secours retiré", "Type the 6-digit code your authenticator app shows for Matix.": "Tape le code à 6 chiffres que ton app d’authentification affiche pour Matix.", "Use your authenticator app": "Utiliser ton app d’authentification", "Email me a code": "M’envoyer un code par e-mail", "Send it to my backup email": "L’envoyer à mon e-mail de secours", "Too many wrong tries. Wait 15 minutes, or use another way.": "Trop d’essais ratés. Attends 15 minutes, ou utilise un autre moyen.", "None of these work for you? Ask the owner to turn two-step sign-in off.": "Rien de tout cela ne marche ? Demande au propriétaire de désactiver la connexion en deux étapes.", "For email codes, connect and verify an email first.": "Pour les codes par e-mail, associe et vérifie d’abord un e-mail.", "Email sending is off right now, so email codes cannot be turned on.": "L’envoi d’e-mails est désactivé pour le moment : impossible d’activer les codes par e-mail.", "Asks for a code from your email or an authenticator app when you sign in on the website and in the newest app. Older versions of the app still only ask for your password.": "Demande un code reçu par e-mail ou donné par une app d’authentification quand tu te connectes sur le site et dans la dernière version de l’app. Les anciennes versions de l’app ne demandent que ton mot de passe.", "Authenticator app": "App d’authentification", "Use an authenticator app": "Utiliser une app d’authentification", "Remove the authenticator app": "Retirer l’app d’authentification", "Add an authenticator app": "Ajouter une app d’authentification", "Use email codes": "Utiliser les codes par e-mail", "Save these 8 backup codes now. They are shown only once. Each one signs you in one time if you cannot get a code.": "Garde ces 8 codes de secours maintenant. Ils ne s’affichent qu’une fois. Chacun te permet de te connecter une fois si tu ne peux pas recevoir de code.", "Open any authenticator app or browser extension and scan this code.": "Ouvre n’importe quelle app ou extension d’authentification et scanne ce code.", "Cannot scan it? Type this setup key in the app instead:": "Impossible de le scanner ? Tape plutôt cette clé de configuration dans l’app :", "Copy setup key": "Copier la clé", "6-digit code from the app": "Code à 6 chiffres de l’app", "That code is not right. Check that the clock on your phone is set to automatic, then type the newest code.": "Ce code n’est pas bon. Vérifie que l’heure de ton téléphone est réglée automatiquement, puis tape le code le plus récent.", "Authenticator app added": "App d’authentification ajoutée", "Authenticator app removed": "App d’authentification retirée"}, "es": {"Which account?": "¿Qué cuenta?", "This email has more than one account. Pick the one to open.": "Este correo tiene más de una cuenta. Elige la que quieres abrir.", "Backup email": "Correo de respaldo", "Change": "Cambiar", "Add": "Añadir", "Remove": "Quitar", "For sign-in and password reset codes when you cannot open your main email.": "Para recibir los códigos de acceso y de contraseña olvidada cuando no puedes abrir tu correo principal.", "Backup email saved": "Correo de respaldo guardado", "Remove backup email": "Quitar el correo de respaldo", "Backup email removed": "Correo de respaldo quitado", "Type the 6-digit code your authenticator app shows for Matix.": "Escribe el código de 6 cifras que muestra tu app de autenticación para Matix.", "Use your authenticator app": "Usar tu app de autenticación", "Email me a code": "Enviarme un código por correo", "Send it to my backup email": "Enviarlo a mi correo de respaldo", "Too many wrong tries. Wait 15 minutes, or use another way.": "Demasiados intentos fallidos. Espera 15 minutos o usa otra opción.", "None of these work for you? Ask the owner to turn two-step sign-in off.": "¿Nada de esto te funciona? Pide al dueño que desactive el inicio de sesión en dos pasos.", "For email codes, connect and verify an email first.": "Para los códigos por correo, conecta y verifica primero un correo.", "Email sending is off right now, so email codes cannot be turned on.": "El envío de correos está desactivado ahora, así que no se pueden activar los códigos por correo.", "Asks for a code from your email or an authenticator app when you sign in on the website and in the newest app. Older versions of the app still only ask for your password.": "Pide un código de tu correo o de una app de autenticación cuando inicias sesión en la web y en la app más nueva. Las versiones antiguas de la app solo piden tu contraseña.", "Authenticator app": "App de autenticación", "Use an authenticator app": "Usar una app de autenticación", "Remove the authenticator app": "Quitar la app de autenticación", "Add an authenticator app": "Añadir una app de autenticación", "Use email codes": "Usar códigos por correo", "Save these 8 backup codes now. They are shown only once. Each one signs you in one time if you cannot get a code.": "Guarda estos 8 códigos de respaldo ahora. Solo se muestran una vez. Cada uno te deja entrar una vez si no puedes recibir un código.", "Open any authenticator app or browser extension and scan this code.": "Abre cualquier app o extensión de autenticación y escanea este código.", "Cannot scan it? Type this setup key in the app instead:": "¿No puedes escanearlo? Escribe esta clave de configuración en la app:", "Copy setup key": "Copiar la clave", "6-digit code from the app": "Código de 6 cifras de la app", "That code is not right. Check that the clock on your phone is set to automatic, then type the newest code.": "Ese código no es correcto. Comprueba que la hora de tu teléfono sea automática y escribe el código más nuevo.", "Authenticator app added": "App de autenticación añadida", "Authenticator app removed": "App de autenticación quitada"}};
 Object.keys(L4).forEach(function(l){Object.keys(L4[l]).forEach(function(k){L[l][k]=L4[l][k];});});
+/* 1.2.8: the reset service */
+var L5={ar:{'Resetting a password needs the club’s help for now. Ask the owner (or your teacher) for a new password.':'إعادة تعيين كلمة المرور تحتاج إلى مساعدة النادي حاليًا. اطلب من المالك (أو من معلّمك) كلمة مرور جديدة.','Too many tries. Wait a little and try again.':'محاولات كثيرة. انتظر قليلًا وحاول مجددًا.','If the username and email match, we sent an 8-character code to':'إذا تطابق اسم المستخدم والبريد، أرسلنا رمزًا من 8 أحرف إلى'},
+ fr:{'Resetting a password needs the club’s help for now. Ask the owner (or your teacher) for a new password.':'Pour l’instant, réinitialiser un mot de passe demande l’aide du club. Demande un nouveau mot de passe au propriétaire (ou à ton professeur).','Too many tries. Wait a little and try again.':'Trop d’essais. Attends un peu et réessaie.','If the username and email match, we sent an 8-character code to':'Si le nom d’utilisateur et l’e-mail correspondent, nous avons envoyé un code de 8 caractères à'},
+ es:{'Resetting a password needs the club’s help for now. Ask the owner (or your teacher) for a new password.':'Por ahora, restablecer una contraseña necesita la ayuda del club. Pide una nueva contraseña al dueño (o a tu profesor).','Too many tries. Wait a little and try again.':'Demasiados intentos. Espera un poco y vuelve a intentarlo.','If the username and email match, we sent an 8-character code to':'Si el usuario y el correo coinciden, enviamos un código de 8 caracteres a'}};
+Object.keys(L5).forEach(function(l){L[l]=L[l]||{};Object.keys(L5[l]).forEach(function(k){L[l][k]=L5[l][k];});});
 function mergeL(){try{if(!W.I18N)return;Object.keys(L).forEach(function(l){var d=W.I18N[l]||(W.I18N[l]={});Object.keys(L[l]).forEach(function(k){if(d[k]===undefined)d[k]=L[l][k];});});}catch(e){}}
 mergeL();
 try{W.refreshGate();}catch(e){}

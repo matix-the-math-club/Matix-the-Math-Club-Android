@@ -34,7 +34,12 @@ stay signed in to "type your password once" every day, and their typing only wor
 Step 8 is done (website, Dec 20): `assets/matix-auth.js` on every page, a token on every database call (site, school,
 Matix Present, arcade), Auth-first sign-in, Auth sign-up, and teacher/admin-made accounts through `mxAuth.createFor`,
 whose records are written with the new account's own token (once locked, only the member or an owner writes `/members/<u>`).
-Still to do before step 10: the password-reset server step (step 9). Until it exists, once locked: "forgot password" and a
+Step 9 (Dec 21, 1.2.8 (44)): the reset service is in the website repo (`api/reset`, Vercel, see its `api/README.md`).
+Forgot password (app, website, My User) and every "New password" button use it. It sets the Firebase Auth password and
+`/members`, and signs every device out. "New password" for someone else: owners for anyone; teachers and school admins
+only for accounts they made (`/members/<u>/madeBy`), because `/classes`, `/school_admins` and `/teacher_school` can be
+written by any member. It works once the owner adds its settings on Vercel and the api.matixthemathclub.com address.
+Before that step was done: Until it exists, once locked: "forgot password" and a
 teacher setting a new password for a student only work through the owner.
 The second Web API key (ideas project) is not needed by the code.
 
