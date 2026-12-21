@@ -16,8 +16,15 @@ function E(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return 
 function enc(s){return encodeURIComponent(s);}
 function toast(m,k){try{W.toast(m,k);}catch(e){}}
 
-var CATS=[['avatars','pi','Math avatar items'],['avatar3d','hat','More avatar items'],['style','color','Style'],['stickers','sticker','Stickers'],['more','medal','Badges and more']];
+var CATS=[['merch','crown','Matix merch'],['avatars','pi','Math avatar items'],['avatar3d','hat','More avatar items'],['style','color','Style'],['stickers','sticker','Stickers'],['more','medal','Badges and more']];
 var SHOP=[
+  /* Matix merch for the 3D avatar: lots of points, only from this shop, never from Math Learn chests */
+  {id:'mx_hat',cat:'merch',i:'',t:'Matix hat',d:'The official Matix cap for your 3D avatar',c:400,a3:['hat','matixcap']},
+  {id:'mx_shirt',cat:'merch',i:'',t:'Matix shirt',d:'A T-shirt with the Matix logo (any colour)',c:500,a3:['shirtStyle','matixtee']},
+  {id:'mx_book',cat:'merch',i:'',t:'Matix handbook',d:'The Matix handbook to hold',c:600,a3:['held','matixbook']},
+  {id:'mx_cape',cat:'merch',i:'',t:'Matix cape',d:'A black and pink cape with the logo on the back',c:700,a3:['extra','matixcape']},
+  {id:'mx_trophy',cat:'merch',i:'',t:'Matix trophy',d:'A gold Matix trophy to hold',c:800,a3:['held','matixtrophy']},
+  {id:'mx_costume',cat:'merch',i:'',t:'Matix costume',d:'The full Matix suit, from neck to shoes',c:1000,a3:['shirtStyle','matixsuit']},
   /* math items for the 3D avatar (only from this shop, never from Math Learn chests) */
   {id:'m_grad',cat:'avatars',i:'',t:'Graduation cap',d:'Math item for your 3D avatar',c:70,a3:['hat','gradcap']},
   {id:'m_pi',cat:'avatars',i:'',t:'π crown',d:'Math item for your 3D avatar',c:90,a3:['hat','pihat']},
@@ -49,9 +56,11 @@ function load(force){
   return Promise.resolve(W.fbGet('/profiles/'+enc(u))).then(function(p){MY=p||{};MY_FOR=u;return MY;},function(){return MY;});
 }
 function owns(id){return !!(MY&&MY.shop&&MY.shop[id]);}
+/* the parts every member starts with (same as START in matix-home.js), kept when a first item of that part is bought */
+var A3_START={shirtStyle:[0,1,6],held:[0,3,5]};
 function a3Index(x){try{return W.mxAvatar3D.OPT[x.a3[0]].indexOf(x.a3[1]);}catch(e){return -1;}}
 /* the math items come only from this shop: Math Learn chests skip them, and the avatar picker says where to get them */
-var SHOP_ONLY={hat:['gradcap','pihat','bulb','protractor'],extra:['calculator','orbit','infinity'],held:['eqstaff']};
+var SHOP_ONLY={hat:['gradcap','pihat','bulb','protractor','matixcap'],extra:['calculator','orbit','infinity','matixcape'],held:['eqstaff','matixbook','matixtrophy'],shirtStyle:['matixtee','matixsuit']};
 W.mxShopOnly=function(k,v){return !!(SHOP_ONLY[k]&&SHOP_ONLY[k].indexOf(v)>-1);};
 W.mxShop={owns:owns,load:load,list:SHOP};
 (function wait(n){if(me())load();else if(n<60)setTimeout(function(){wait(n+1);},500);})(0);
@@ -163,7 +172,7 @@ function paintShop(m){
 function IC(n,z,c){return W.mxIcon?W.mxIcon(n,z||18,c):'';}
 var STAR=function(){return IC('star',14,'#f5b301');};
 function itemIc(x,z){z=z||48;
-  if(x.a3&&W.mxAvatar3D){var i=a3Index(x);if(i>-1){var cf=Object.assign({},W.mxAvatar3D.DEF);cf[x.a3[0]]=i;var src=(x.a3[0]==='held'||x.a3[0]==='extra')?W.mxAvatar3D.snapshot(cf,160):W.mxAvatar3D.portrait(cf,120);if(src)return '<img alt="" src="'+src+'" style="width:'+z+'px;height:'+z+'px;object-fit:contain">';}}
+  if(x.a3&&W.mxAvatar3D){var i=a3Index(x);if(i>-1){var cf=Object.assign({},W.mxAvatar3D.DEF);cf[x.a3[0]]=i;var src=(x.a3[0]==='held'||x.a3[0]==='extra'||x.a3[0]==='shirtStyle')?W.mxAvatar3D.snapshot(cf,160):W.mxAvatar3D.portrait(cf,120);if(src)return '<img alt="" src="'+src+'" style="width:'+z+'px;height:'+z+'px;object-fit:contain">';}}
   return IC(x.ic||'gift',z*.7,x.icc||'#7c3aed');}
 function byId(id){return SHOP.filter(function(x){return x.id===id;})[0];}
 function ask(msg,f){if(typeof W.customConfirm==='function')W.customConfirm(msg,f,{icon:'🎁',okText:T('Get it')});else if(W.confirm(msg))f();}
@@ -205,7 +214,7 @@ function buy(x,val){
       if(x.field)up[x.field]=val||x.pick[0][0];
       if(x.badge)up['badges/'+x.id]=x.badge;
       if(x.title)up.title=x.title;
-      if(x.a3){var ix=a3Index(x),own=(MY.avatarItems3d&&MY.avatarItems3d[x.a3[0]])||[0];own=own.slice();if(ix>-1&&own.indexOf(ix)<0)own.push(ix);up['avatarItems3d/'+x.a3[0]]=own;
+      if(x.a3){var ix=a3Index(x),own=(MY.avatarItems3d&&MY.avatarItems3d[x.a3[0]])||(A3_START[x.a3[0]]||[0]);own=own.slice();if(ix>-1&&own.indexOf(ix)<0)own.push(ix);up['avatarItems3d/'+x.a3[0]]=own;
         if(ix>-1){var cf=Object.assign({},(W.mxAvatar3D&&W.mxAvatar3D.DEF)||{},MY.avatar3d||{});cf[x.a3[0]]=ix;up.avatar3d=cf;}}   /* wear it straight away */
       return Promise.resolve(W.fbPatch('/profiles/'+enc(u),up)).then(function(){
         return load(true).then(function(){spread(u);if(W.PT&&W.PT.points)W.PT.points[u]=left;toast(T('It’s yours!')+' '+T(x.t),'ok');W.paintPoints();});
