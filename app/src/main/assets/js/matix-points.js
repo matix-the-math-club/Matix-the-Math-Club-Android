@@ -16,26 +16,28 @@ function E(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return 
 function enc(s){return encodeURIComponent(s);}
 function toast(m,k){try{W.toast(m,k);}catch(e){}}
 
-var CATS=[['avatars','🧮','Math avatar items'],['avatar3d','🎩','More avatar items'],['style','🌈','Style'],['stickers','🎟️','Stickers'],['more','🏅','Badges and more']];
+var CATS=[['avatars','pi','Math avatar items'],['avatar3d','hat','More avatar items'],['style','color','Style'],['stickers','sticker','Stickers'],['more','medal','Badges and more']];
 var SHOP=[
   /* math items for the 3D avatar (only from this shop, never from Math Learn chests) */
-  {id:'m_grad',cat:'avatars',i:'🎓',t:'Graduation cap',d:'Math item for your 3D avatar',c:70,a3:['hat','gradcap']},
-  {id:'m_pi',cat:'avatars',i:'π',t:'π crown',d:'Math item for your 3D avatar',c:90,a3:['hat','pihat']},
-  {id:'m_bulb',cat:'avatars',i:'💡',t:'Idea bulb',d:'Math item for your 3D avatar',c:70,a3:['hat','bulb']},
-  {id:'m_calc',cat:'avatars',i:'🧮',t:'Calculator',d:'Math item for your 3D avatar',c:60,a3:['extra','calculator']},
-  {id:'m_orbit',cat:'avatars',i:'🪐',t:'Number orbit',d:'Math item for your 3D avatar',c:90,a3:['extra','orbit']},
-  {id:'m_inf',cat:'avatars',i:'∞',t:'∞ halo',d:'Math item for your 3D avatar',c:110,a3:['extra','infinity']},
-  {id:'h_wizard',cat:'avatar3d',i:'🧙',t:'Wizard hat',d:'For your 3D avatar',c:80,a3:['hat','wizard']},
-  {id:'h_crown',cat:'avatar3d',i:'👑',t:'Crown',d:'For your 3D avatar',c:80,a3:['hat','crown']},
-  {id:'x_phones',cat:'avatar3d',i:'🎧',t:'Headphones',d:'For your 3D avatar',c:80,a3:['extra','headphones']},
-  {id:'color',cat:'style',i:'🌈',t:'Name colour',d:'Your name in colour on the Points board',c:40,field:'nameColor',
+  {id:'m_grad',cat:'avatars',i:'',t:'Graduation cap',d:'Math item for your 3D avatar',c:70,a3:['hat','gradcap']},
+  {id:'m_pi',cat:'avatars',i:'',t:'π crown',d:'Math item for your 3D avatar',c:90,a3:['hat','pihat']},
+  {id:'m_bulb',cat:'avatars',i:'',t:'Idea bulb',d:'Math item for your 3D avatar',c:70,a3:['hat','bulb']},
+  {id:'m_calc',cat:'avatars',i:'',t:'Calculator',d:'Math item for your 3D avatar',c:60,a3:['extra','calculator']},
+  {id:'m_orbit',cat:'avatars',i:'',t:'Number orbit',d:'Math item for your 3D avatar',c:90,a3:['extra','orbit']},
+  {id:'m_inf',cat:'avatars',i:'',t:'∞ halo',d:'Math item for your 3D avatar',c:110,a3:['extra','infinity']},
+  {id:'m_prot',cat:'avatars',i:'',t:'Protractor crown',d:'Math item for your 3D avatar',c:100,a3:['hat','protractor']},
+  {id:'m_eqst',cat:'avatars',i:'',t:'Equation staff',d:'Math item for your 3D avatar',c:120,a3:['held','eqstaff']},
+  {id:'h_wizard',cat:'avatar3d',i:'',t:'Wizard hat',d:'For your 3D avatar',c:80,a3:['hat','wizard']},
+  {id:'h_crown',cat:'avatar3d',i:'',t:'Crown',d:'For your 3D avatar',c:80,a3:['hat','crown']},
+  {id:'x_phones',cat:'avatar3d',i:'',t:'Headphones',d:'For your 3D avatar',c:80,a3:['extra','headphones']},
+  {id:'color',cat:'style',i:'',ic:'color',t:'Name colour',d:'Your name in colour on the Points board',c:40,field:'nameColor',
     pick:[['#ec4899','Pink'],['#8b5cf6','Purple'],['#0ea5e9','Blue'],['#16a34a','Green'],['#f97316','Orange'],['#ca8a04','Gold']]},
-  {id:'frame',cat:'style',i:'🖼️',t:'Profile frame',d:'A ring around your avatar',c:60,field:'frame',pick:[['gold','Gold'],['rainbow','Rainbow'],['galaxy','Galaxy']]},
-  {id:'stk2',cat:'stickers',i:'🎟️',t:'Bonus sticker pack',d:'3 more animated stickers in Math Chat',c:25},
-  {id:'theme',cat:'more',i:'🎨',t:'Colour themes',d:'The theme picker, unlocked for good',c:100},
-  {id:'b_star',cat:'more',i:'🌟',t:'Math Star badge',d:'Shown next to your name',c:150,badge:'🌟'},
-  {id:'b_puzzle',cat:'more',i:'🧩',t:'Puzzle Pro badge',d:'Shown next to your name',c:150,badge:'🧩'},
-  {id:'legend',cat:'more',i:'👑',t:'Club Legend title',d:'A title under your name',c:250,title:'Club Legend'}
+  {id:'frame',cat:'style',i:'',ic:'ring',t:'Profile frame',d:'A ring around your avatar',c:60,field:'frame',pick:[['gold','Gold'],['rainbow','Rainbow'],['galaxy','Galaxy']]},
+  {id:'stk2',cat:'stickers',i:'',ic:'sticker',t:'Bonus sticker pack',d:'3 more animated stickers in Math Chat',c:25},
+  {id:'theme',cat:'more',i:'',ic:'swatch',t:'Colour themes',d:'The theme picker, unlocked for good',c:100},
+  {id:'b_star',cat:'more',i:'',ic:'star',icc:'#f5b301',t:'Math Star badge',d:'Shown next to your name',c:150,badge:'🌟'},
+  {id:'b_puzzle',cat:'more',i:'',ic:'puzzle',icc:'#8b5cf6',t:'Puzzle Pro badge',d:'Shown next to your name',c:150,badge:'🧩'},
+  {id:'legend',cat:'more',i:'',ic:'crown',icc:'#ca8a04',t:'Club Legend title',d:'A title under your name',c:250,title:'Club Legend'}
 ];
 
 /* ---------- what I own (my profile) ---------- */
@@ -49,7 +51,7 @@ function load(force){
 function owns(id){return !!(MY&&MY.shop&&MY.shop[id]);}
 function a3Index(x){try{return W.mxAvatar3D.OPT[x.a3[0]].indexOf(x.a3[1]);}catch(e){return -1;}}
 /* the math items come only from this shop: Math Learn chests skip them, and the avatar picker says where to get them */
-var SHOP_ONLY={hat:['gradcap','pihat','bulb'],extra:['calculator','orbit','infinity']};
+var SHOP_ONLY={hat:['gradcap','pihat','bulb','protractor'],extra:['calculator','orbit','infinity'],held:['eqstaff']};
 W.mxShopOnly=function(k,v){return !!(SHOP_ONLY[k]&&SHOP_ONLY[k].indexOf(v)>-1);};
 W.mxShop={owns:owns,load:load,list:SHOP};
 (function wait(n){if(me())load();else if(n<60)setTimeout(function(){wait(n+1);},500);})(0);
@@ -104,8 +106,8 @@ function paintPoints(){
   var segs=[['ledger','🏆 '+T('Points')],['earn','➕ '+T('How to earn')],['rewards','🎁 '+T('Rewards shop')]];
   try{if(W.isOwner()){var p=W.ptPendingCount();segs.push(['reqs','📥 '+T('Requests')+(p?' ('+p+')':'')]);}}catch(e){}
   var pct=goal?Math.max(3,Math.min(100,Math.round(100*n/goal.c))):100;
-  b.innerHTML='<div class="ptx-hero"><div class="ptx-bal"><span>⭐</span><b>'+n+'</b><small>'+E(T('Your points'))+'</small></div>'
-    +'<div class="ptx-next"><h1>'+E(T('Points'))+'</h1><p>'+(goal?E(T('Next reward:'))+' '+E(goal.i)+' <b>'+E(T(goal.t))+'</b> · '+(goal.c-n)+' ⭐ '+E(T('to go')):E(T('You can get anything in the shop! 🎉')))+'</p>'
+  b.innerHTML='<div class="ptx-hero"><div class="ptx-bal"><span>'+IC('star',30,'#fde047')+'</span><b>'+n+'</b><small>'+E(T('Your points'))+'</small></div>'
+    +'<div class="ptx-next"><h1>'+E(T('Points'))+'</h1><p>'+(goal?E(T('Next reward:'))+' <b>'+E(T(goal.t))+'</b> · '+(goal.c-n)+' '+STAR()+' '+E(T('to go')):E(T('You can get anything in the shop!')))+'</p>'
     +'<div class="ptx-bar"><i style="width:'+pct+'%"></i></div></div></div>'
     +'<div class="pt-segs">'+segs.map(function(s){return '<button class="pt-seg'+(view===s[0]?' on':'')+'" data-v="'+s[0]+'">'+E(s[1])+'</button>';}).join('')+'</div><div id="ptMain"></div>';
   b.querySelectorAll('[data-v]').forEach(function(x){x.onclick=function(){W.ptView=x.getAttribute('data-v');W.ptOpen=null;W.paintPoints();};});
@@ -134,29 +136,35 @@ function decorate(m){
     r.insertBefore(av,who);
     var t=who.firstChild;
     if(t&&t.nodeType===3&&/^#[0-9a-f]{6}$/i.test(p.nameColor||'')){var sp=D.createElement('span');sp.style.color=p.nameColor;sp.style.fontWeight='900';sp.textContent=t.textContent;who.replaceChild(sp,t);}
-    var bd=p.badges&&typeof p.badges==='object'?Object.keys(p.badges).map(function(k){return p.badges[k];}).filter(function(x){return typeof x==='string'&&x.length<=4;}).slice(0,5).join(''):'';
-    if(bd){var s=D.createElement('span');s.className='ptx-badges';s.textContent=bd;who.insertBefore(s,who.querySelector('small'));}
-    if(typeof p.title==='string'&&p.title){var tt=D.createElement('span');tt.className='ptx-title';tt.textContent='👑 '+T(p.title);who.appendChild(tt);}
+    var bd=W.mxBadgeIcons?W.mxBadgeIcons(p,14):'';   /* MAT-60: drawn badge icons */
+    if(bd){var s=D.createElement('span');s.className='ptx-badges';s.innerHTML=bd;who.insertBefore(s,who.querySelector('small'));}
+    if(typeof p.title==='string'&&p.title){var tt=D.createElement('span');tt.className='ptx-title';tt.innerHTML=IC('crown',12,'#ca8a04')+' '+E(T(p.title));who.appendChild(tt);}
   });
 }
 function paintShop(m){
   var n=W.ptScore(W.ME);
   m.innerHTML=CATS.map(function(c){
-    return '<div class="ptx-cat">'+c[1]+' '+E(T(c[2]))+'</div><div class="ptx-grid">'+SHOP.filter(function(x){return x.cat===c[0];}).map(function(x){
+    return '<div class="ptx-cat">'+IC(c[1],18)+' '+E(T(c[2]))+'</div><div class="ptx-grid">'+SHOP.filter(function(x){return x.cat===c[0];}).map(function(x){
       var own=owns(x.id),can=n>=x.c,act='';
       if(x.pick)act='<div class="ptx-picks">'+x.pick.map(function(p){var on=MY[x.field]===p[0];
         return '<button type="button" data-pick="'+x.id+'" data-val="'+E(p[0])+'" class="'+(on?'on':'')+'" style="'+(x.field==='nameColor'?'background:'+p[0]+';color:#fff':'')+'" title="'+E(T(p[1]))+'">'+(x.field==='nameColor'?'':E(T(p[1])))+'</button>';}).join('')+'</div>';
       else if(own&&x.emoji)act=MY.emoji===x.emoji?'<span class="ptx-owned">✓ '+E(T('In use'))+'</span>':'<button class="btn sm" data-use="'+x.id+'">'+E(T('Use it'))+'</button>';
       else if(own)act='<span class="ptx-owned">✓ '+E(T('Yours'))+'</span>';
-      else act='<button class="btn sm" data-buy="'+x.id+'"'+(can?'':' disabled')+'>'+(can?E(T('Get it')):E(T('Need'))+' '+(x.c-n)+' ⭐')+'</button>';
-      return '<div class="ptx-item"><span class="em">'+E(x.i)+'</span><b>'+E(T(x.t))+'</b><small>'+E(T(x.d))+'</small>'
-        +(own&&!x.pick?'':'<span class="ptx-cost">'+(own?'✓':x.c+' ⭐')+'</span>')+act+'</div>';
+      else act='<button class="btn sm" data-buy="'+x.id+'"'+(can?'':' disabled')+'>'+(can?E(T('Get it')):E(T('Need'))+' '+(x.c-n)+' '+STAR())+'</button>';
+      return '<div class="ptx-item"><span class="em">'+itemIc(x,56)+'</span><b>'+E(T(x.t))+'</b><small>'+E(T(x.d))+'</small>'
+        +(own&&!x.pick?'':'<span class="ptx-cost">'+(own?'✓':x.c+' '+STAR())+'</span>')+act+'</div>';
     }).join('')+'</div>';
   }).join('');
   m.querySelectorAll('[data-buy]').forEach(function(b){b.onclick=function(){buy(byId(b.dataset.buy));};});
   m.querySelectorAll('[data-use]').forEach(function(b){b.onclick=function(){use(byId(b.dataset.use));};});
   m.querySelectorAll('[data-pick]').forEach(function(b){b.onclick=function(){var x=byId(b.dataset.pick);if(owns(x.id))use(x,b.dataset.val);else buy(x,b.dataset.val);};});
 }
+/* MAT-60: no emoji in the shop: avatar items show a 3D preview, the rest a drawn icon */
+function IC(n,z,c){return W.mxIcon?W.mxIcon(n,z||18,c):'';}
+var STAR=function(){return IC('star',14,'#f5b301');};
+function itemIc(x,z){z=z||48;
+  if(x.a3&&W.mxAvatar3D){var i=a3Index(x);if(i>-1){var cf=Object.assign({},W.mxAvatar3D.DEF);cf[x.a3[0]]=i;var src=(x.a3[0]==='held'||x.a3[0]==='extra')?W.mxAvatar3D.snapshot(cf,160):W.mxAvatar3D.portrait(cf,120);if(src)return '<img alt="" src="'+src+'" style="width:'+z+'px;height:'+z+'px;object-fit:contain">';}}
+  return IC(x.ic||'gift',z*.7,x.icc||'#7c3aed');}
 function byId(id){return SHOP.filter(function(x){return x.id===id;})[0];}
 function ask(msg,f){if(typeof W.customConfirm==='function')W.customConfirm(msg,f,{icon:'🎁',okText:T('Get it')});else if(W.confirm(msg))f();}
 /* things I already own: switch them on (free) */
@@ -183,7 +191,7 @@ function use(x,val){
 }
 function buy(x,val){
   var u=me();if(!u||!x)return;
-  ask(T('Get')+' '+x.i+' '+T(x.t)+' '+T('for')+' '+x.c+' ⭐?',function(){
+  ask(T('Get')+' '+T(x.t)+' '+T('for')+' '+x.c+' '+T('points')+'?',function(){
     Promise.resolve(W.fbGet('/points/'+enc(u))).then(function(v){
       var n=typeof v==='number'?v:(parseInt(v,10)||0);
       if(n<x.c){toast(T('Not enough points yet.'),'err');throw 'skip';}
@@ -200,7 +208,7 @@ function buy(x,val){
       if(x.a3){var ix=a3Index(x),own=(MY.avatarItems3d&&MY.avatarItems3d[x.a3[0]])||[0];own=own.slice();if(ix>-1&&own.indexOf(ix)<0)own.push(ix);up['avatarItems3d/'+x.a3[0]]=own;
         if(ix>-1){var cf=Object.assign({},(W.mxAvatar3D&&W.mxAvatar3D.DEF)||{},MY.avatar3d||{});cf[x.a3[0]]=ix;up.avatar3d=cf;}}   /* wear it straight away */
       return Promise.resolve(W.fbPatch('/profiles/'+enc(u),up)).then(function(){
-        return load(true).then(function(){spread(u);if(W.PT&&W.PT.points)W.PT.points[u]=left;toast('🎉 '+T('It’s yours!')+' '+x.i,'ok');W.paintPoints();});
+        return load(true).then(function(){spread(u);if(W.PT&&W.PT.points)W.PT.points[u]=left;toast(T('It’s yours!')+' '+T(x.t),'ok');W.paintPoints();});
       });
     })['catch'](function(e){if(e!=='skip')toast(T('Could not save. Check your connection.'),'err');});
   });
@@ -216,7 +224,7 @@ function buy(x,val){
 })(0);
 
 /* ---------- translations ---------- */
-var L={fr:{'How to earn':'Comment gagner','Rewards shop':'Boutique de récompenses','Requests':'Demandes','Your points':'Tes points','Next reward:':'Prochaine récompense :','to go':'à gagner','You can get anything in the shop! 🎉':'Tu peux tout prendre dans la boutique ! 🎉',
+var L={fr:{'How to earn':'Comment gagner','Rewards shop':'Boutique de récompenses','Requests':'Demandes','Your points':'Tes points','Next reward:':'Prochaine récompense :','to go':'à gagner','You can get anything in the shop!':'Tu peux tout prendre dans la boutique ! 🎉',
   'Math avatar items':'Objets maths pour l’avatar','More avatar items':'Autres objets d’avatar','Math item for your 3D avatar':'Objet maths pour ton avatar 3D','Graduation cap':'Toque de diplômé','π crown':'Couronne π','Idea bulb':'Ampoule à idées','Calculator':'Calculatrice','Number orbit':'Orbite de nombres','∞ halo':'Auréole ∞','Get it in the Rewards shop (Points)':'À prendre dans la boutique de récompenses (Points)','Style':'Style','Stickers':'Stickers','Badges and more':'Badges et plus','Math avatar':'Avatar maths','For your 3D avatar':'Pour ton avatar 3D',
   'Wizard hat':'Chapeau de sorcier','Crown':'Couronne','Headphones':'Casque','Name colour':'Couleur du nom','Your name in colour on the Points board':'Ton nom en couleur sur le tableau des points','Profile frame':'Cadre de profil','A ring around your avatar':'Un anneau autour de ton avatar',
   'Bonus sticker pack':'Pack de stickers bonus','3 more animated stickers in Math Chat':'3 stickers animés de plus dans Math Chat','Colour themes':'Thèmes de couleur','The theme picker, unlocked for good':'Le choix du thème, débloqué pour toujours',
@@ -224,7 +232,7 @@ var L={fr:{'How to earn':'Comment gagner','Rewards shop':'Boutique de récompens
   'Get it':'Je le prends','Need':'Il faut','Yours':'À toi','In use':'Utilisé','Use it':'L’utiliser','Get':'Prendre','for':'pour','Not enough points yet.':'Pas encore assez de points.','It’s yours!':'C’est à toi !','Saved':'Enregistré',
   'Do a step of your Math Learn course':'Fais une étape de ton parcours Math Learn','Open the chests in Math Learn':'Ouvre les coffres dans Math Learn','Finish a lesson':'Termine une leçon','Create a lesson for the club':'Crée une leçon pour le club','Teach the club something new':'Apprends quelque chose de nouveau au club','Play the events the owner starts':'Joue aux événements lancés par le propriétaire','The owner and managers can also give points for great work.':'Le propriétaire et les responsables peuvent aussi donner des points pour du beau travail.',
   'Pink':'Rose','Purple':'Violet','Blue':'Bleu','Green':'Vert','Orange':'Orange','Gold':'Or','Rainbow':'Arc-en-ciel','Galaxy':'Galaxie'},
- ar:{'How to earn':'كيف تربح','Rewards shop':'متجر الجوائز','Requests':'الطلبات','Your points':'نقاطك','Next reward:':'الجائزة التالية:','to go':'متبقية','You can get anything in the shop! 🎉':'يمكنك أخذ أي شيء من المتجر! 🎉','Math avatar items':'أغراض رياضيات للأفاتار','More avatar items':'أغراض أفاتار أخرى','Get it in the Rewards shop (Points)':'احصل عليه من متجر الجوائز (النقاط)','Style':'الأسلوب','Stickers':'ملصقات','Badges and more':'شارات والمزيد','Get it':'خذها','Need':'تحتاج','Yours':'لك','In use':'مستخدم','Use it':'استخدمه','Colour themes':'سمات الألوان','Name colour':'لون الاسم','Profile frame':'إطار الملف','Bonus sticker pack':'حزمة ملصقات إضافية','Not enough points yet.':'لا تكفي النقاط بعد.','It’s yours!':'أصبحت لك!'},
- es:{'How to earn':'Cómo ganar','Rewards shop':'Tienda de premios','Requests':'Solicitudes','Your points':'Tus puntos','Next reward:':'Próximo premio:','to go':'para conseguirlo','You can get anything in the shop! 🎉':'¡Puedes conseguir todo en la tienda! 🎉','Math avatar items':'Objetos de mates para el avatar','More avatar items':'Más objetos de avatar','Get it in the Rewards shop (Points)':'Consíguelo en la tienda de premios (Puntos)','Style':'Estilo','Stickers':'Stickers','Badges and more':'Insignias y más','Get it':'Lo quiero','Need':'Faltan','Yours':'Tuyo','In use':'En uso','Use it':'Usarlo','Colour themes':'Temas de color','Name colour':'Color del nombre','Profile frame':'Marco de perfil','Bonus sticker pack':'Pack de stickers extra','Not enough points yet.':'Aún no tienes puntos suficientes.','It’s yours!':'¡Es tuyo!'}};
+ ar:{'How to earn':'كيف تربح','Rewards shop':'متجر الجوائز','Requests':'الطلبات','Your points':'نقاطك','Next reward:':'الجائزة التالية:','to go':'متبقية','You can get anything in the shop!':'يمكنك أخذ أي شيء من المتجر! 🎉','Math avatar items':'أغراض رياضيات للأفاتار','More avatar items':'أغراض أفاتار أخرى','Get it in the Rewards shop (Points)':'احصل عليه من متجر الجوائز (النقاط)','Style':'الأسلوب','Stickers':'ملصقات','Badges and more':'شارات والمزيد','Get it':'خذها','Need':'تحتاج','Yours':'لك','In use':'مستخدم','Use it':'استخدمه','Colour themes':'سمات الألوان','Name colour':'لون الاسم','Profile frame':'إطار الملف','Bonus sticker pack':'حزمة ملصقات إضافية','Not enough points yet.':'لا تكفي النقاط بعد.','It’s yours!':'أصبحت لك!'},
+ es:{'How to earn':'Cómo ganar','Rewards shop':'Tienda de premios','Requests':'Solicitudes','Your points':'Tus puntos','Next reward:':'Próximo premio:','to go':'para conseguirlo','You can get anything in the shop!':'¡Puedes conseguir todo en la tienda! 🎉','Math avatar items':'Objetos de mates para el avatar','More avatar items':'Más objetos de avatar','Get it in the Rewards shop (Points)':'Consíguelo en la tienda de premios (Puntos)','Style':'Estilo','Stickers':'Stickers','Badges and more':'Insignias y más','Get it':'Lo quiero','Need':'Faltan','Yours':'Tuyo','In use':'En uso','Use it':'Usarlo','Colour themes':'Temas de color','Name colour':'Color del nombre','Profile frame':'Marco de perfil','Bonus sticker pack':'Pack de stickers extra','Not enough points yet.':'Aún no tienes puntos suficientes.','It’s yours!':'¡Es tuyo!'}};
 (function merge(){try{if(!W.I18N)return;Object.keys(L).forEach(function(l){var d=W.I18N[l]||(W.I18N[l]={});Object.keys(L[l]).forEach(function(k){if(d[k]===undefined)d[k]=L[l][k];});});}catch(e){}})();
 })(window,document);
