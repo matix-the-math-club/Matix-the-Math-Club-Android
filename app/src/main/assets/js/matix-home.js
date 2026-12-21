@@ -18,6 +18,22 @@ function unitsHtml(S){
     return '<button type="button" class="mh-unit" data-unit="'+i+'" style="--uc:'+u[3]+'"><span class="mh-uic">'+u[1]+'</span><small>'+E(T('Unit'))+' '+(i+1)+'</small><b>'+E(T(u[0]))+'</b>'
       +'<span class="mh-ubar"><i style="width:'+p+'%"></i></span><small>'+p+'%</small></button>';}).join('')+'</div>';
 }
+/* MAT-49: tips under the main button */
+var TIPS_LEVEL=['It takes about 3 minutes.','No grades and no pressure: it only finds where you start.','Not sure? Pick your best guess. Matix adjusts as you go.','Every answer shows right away if it is right.','You can take it again any time in Math Learn.'];
+var TIPS_COURSE=['One step a day keeps your streak going 🔥','Every chapter ends with a game. Win it to finish the chapter!','Stuck? Watch the lesson video, then try again.','Too easy or too hard? Take Find my level again in Math Learn.','Right answers give you ⭐ points to spend on themes.'];
+(function(){
+  var L={fr:{'Tip':'Astuce','Your course':'Ton parcours','Talk math':'Parle maths','Your crew':'Ta bande','Win rewards':'Gagne des cadeaux',
+    'It takes about 3 minutes.':'Ça prend environ 3 minutes.','No grades and no pressure: it only finds where you start.':'Pas de notes, pas de stress : ça trouve juste par où commencer.','Not sure? Pick your best guess. Matix adjusts as you go.':'Pas sûr ? Choisis ta meilleure idée. Matix s’adapte en route.','Every answer shows right away if it is right.':'Chaque réponse montre tout de suite si elle est juste.','You can take it again any time in Math Learn.':'Tu peux le refaire quand tu veux dans Math Learn.',
+    'One step a day keeps your streak going 🔥':'Une étape par jour garde ta série 🔥','Every chapter ends with a game. Win it to finish the chapter!':'Chaque chapitre finit par un jeu. Gagne-le pour finir le chapitre !','Stuck? Watch the lesson video, then try again.':'Bloqué ? Regarde la vidéo de la leçon, puis réessaie.','Too easy or too hard? Take Find my level again in Math Learn.':'Trop facile ou trop dur ? Refais « Trouver mon niveau » dans Math Learn.','Right answers give you ⭐ points to spend on themes.':'Les bonnes réponses donnent des ⭐ points pour des thèmes.'},
+   ar:{'Tip':'نصيحة','Your course':'مسارك','Talk math':'تحدّث رياضيات','Your crew':'أصحابك','Win rewards':'اربح جوائز',
+    'It takes about 3 minutes.':'يستغرق نحو 3 دقائق.','No grades and no pressure: it only finds where you start.':'لا علامات ولا ضغط: فقط يحدّد من أين تبدأ.','Not sure? Pick your best guess. Matix adjusts as you go.':'غير متأكد؟ اختر أفضل تخمين لك، وMatix يتكيّف معك.','Every answer shows right away if it is right.':'كل إجابة تُظهر فورًا إن كانت صحيحة.','You can take it again any time in Math Learn.':'يمكنك إعادته في أي وقت من Math Learn.',
+    'One step a day keeps your streak going 🔥':'خطوة واحدة يوميًا تحافظ على سلسلتك 🔥','Every chapter ends with a game. Win it to finish the chapter!':'كل فصل ينتهي بلعبة. اربحها لتُنهي الفصل!','Stuck? Watch the lesson video, then try again.':'عالق؟ شاهد فيديو الدرس ثم حاول مجددًا.','Too easy or too hard? Take Find my level again in Math Learn.':'سهل جدًا أو صعب جدًا؟ أعد «اعرف مستواي» في Math Learn.','Right answers give you ⭐ points to spend on themes.':'الإجابات الصحيحة تعطيك نقاط ⭐ لشراء السمات.'},
+   es:{'Tip':'Consejo','Your course':'Tu curso','Talk math':'Habla de mates','Your crew':'Tu pandilla','Win rewards':'Gana premios',
+    'It takes about 3 minutes.':'Tarda unos 3 minutos.','No grades and no pressure: it only finds where you start.':'Sin notas ni presión: solo busca por dónde empezar.','Not sure? Pick your best guess. Matix adjusts as you go.':'¿No estás seguro? Elige lo que creas. Matix se adapta.','Every answer shows right away if it is right.':'Cada respuesta muestra al momento si es correcta.','You can take it again any time in Math Learn.':'Puedes repetirlo cuando quieras en Math Learn.',
+    'One step a day keeps your streak going 🔥':'Un paso al día mantiene tu racha 🔥','Every chapter ends with a game. Win it to finish the chapter!':'Cada capítulo termina con un juego. ¡Gánalo para terminarlo!','Stuck? Watch the lesson video, then try again.':'¿Atascado? Mira el vídeo de la lección y vuelve a intentarlo.','Too easy or too hard? Take Find my level again in Math Learn.':'¿Muy fácil o muy difícil? Repite «Encontrar mi nivel» en Math Learn.','Right answers give you ⭐ points to spend on themes.':'Las respuestas correctas te dan ⭐ puntos para temas.'}};
+  function merge(){try{if(!W.I18N)return;Object.keys(L).forEach(function(l){var d=W.I18N[l]||(W.I18N[l]={});Object.keys(L[l]).forEach(function(k){if(d[k]===undefined)d[k]=L[l][k];});});}catch(e){}}
+  merge();setTimeout(merge,0);
+})();
 function topicLevel(t){var S=course();var v=(S.levels||{})[t];return Math.max(1,Math.min(3,v||1));}
 function render(c){
   var S=course(),steps=(S.course||[]).length,done=Object.keys(S.done||{}).length,placed=!!S.placed&&steps>0;
@@ -27,14 +43,16 @@ function render(c){
   try{if(W.STATIC&&W.STATIC.some(function(s){return s.kind==='teacher';}))tiles.push(['teacher','🍎','Teacher','Classes and homework']);}catch(e){}
   /* MAT-44: a simpler Home. One card with the main button, four tiles, your units; everything else is in More. */
   c.innerHTML='<div class="mh mh-easy">'
-    +'<section class="mh-hero"><div class="mh-hi">'+E(greet||T('Hi!'))+'</div>'
+    +'<section class="mh-hero"><div class="mh-deco" aria-hidden="true"><i>+</i><i>×</i><i>÷</i><i>=</i><i>π</i><i>√</i><i>%</i></div>'
+      +'<div class="mh-mascot" aria-hidden="true">🦉</div><div class="mh-hi">'+E(greet||T('Hi!'))+'</div>'
       +(placed?'<div class="mh-prog"><div class="mh-bar"><i style="width:'+pct+'%"></i></div><span>'+done+' / '+steps+'</span></div>'
         +'<div class="mh-stats"><span>⭐ <b>'+(S.xp||0)+'</b></span><span>🔥 <b>'+((S.streak&&S.streak.n)||0)+'</b></span></div>'
         :'<p>'+E(T('A few quick questions, then your own course with a game for every chapter.'))+'</p>')
-      +'<button type="button" class="mh-go" id="mhGo">'+(placed?'🦉 '+E(T('Continue my course')):'🧭 '+E(T('Find my level')))+' →</button></section>'
+      +'<button type="button" class="mh-go" id="mhGo">'+(placed?'🦉 '+E(T('Continue my course')):'🧭 '+E(T('Find my level')))+' →</button>'
+      +'<button type="button" class="mh-tip" id="mhTip" aria-live="polite"><b>💡 '+E(T('Tip'))+'</b><span></span></button></section>'
     +'<div id="mxhw" class="mxc-hw"></div>'
-    +'<div class="mh-quick">'+[['learn','🦉','Math Learn','#f97316'],['chat','🧮','Math Chat','#0ea5e9'],['friends','🤝','Friends','#22c55e'],['points','⭐','Points','#f59e0b']].map(function(q){
-        return '<button type="button" class="mh-q" data-k="'+q[0]+'" style="--qc:'+q[3]+'"><span>'+q[1]+'</span><b>'+E(T(q[2]))+'</b></button>';}).join('')+'</div>'
+    +'<div class="mh-quick">'+[['learn','🦉','Math Learn','#f97316','Your course'],['chat','🧮','Math Chat','#0ea5e9','Talk math'],['friends','🤝','Friends','#22c55e','Your crew'],['points','⭐','Points','#f59e0b','Win rewards']].map(function(q){
+        return '<button type="button" class="mh-q" data-k="'+q[0]+'" style="--qc:'+q[3]+'"><span>'+q[1]+'</span><b>'+E(T(q[2]))+'</b><small>'+E(T(q[4]))+'</small></button>';}).join('')+'</div>'
     +(placed?unitsHtml(S):'')
     +'<div id="lbFeat"></div>'
     +'<div class="mh-links"><button type="button" class="mh-link" id="mhMore">☰ '+E(T('More'))+'</button>'
@@ -45,6 +63,10 @@ function render(c){
   c.querySelectorAll('[data-vid]').forEach(function(b){b.onclick=function(){try{W.mxCourse.open(b.dataset.vid);}catch(e){}};});
   c.querySelectorAll('[data-unit]').forEach(function(b){b.onclick=function(){W.openTab({kind:'learn'});};});
   D.getElementById('mhGo').onclick=function(){W.openTab({kind:'learn'});};
+  /* MAT-49: short tips about Find my level (or the course, once placed). Tap for the next one. */
+  var tips=placed?TIPS_COURSE:TIPS_LEVEL,ti=Math.floor(Math.random()*tips.length),tipEl=D.getElementById('mhTip');
+  function showTip(){var sp=tipEl&&tipEl.querySelector('span');if(sp){sp.textContent=T(tips[ti%tips.length]);tipEl.classList.remove('mh-pop');void tipEl.offsetWidth;tipEl.classList.add('mh-pop');}}
+  showTip();if(tipEl)tipEl.onclick=function(){ti++;showTip();};
   D.getElementById('mhAd').onclick=openAd;
   D.getElementById('mhMore').onclick=function(){try{if(W.mxMenu)W.mxMenu.open(this);}catch(e){}};
   c.querySelectorAll('[data-findlevel]').forEach(function(b){b.onclick=function(){W.openTab({kind:'learn'});};});
