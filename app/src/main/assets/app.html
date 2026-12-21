@@ -11546,7 +11546,10 @@ var MXML5=(function(){
   var BADGES={first:['\uD83D\uDC63','First steps','Finished your first lesson'],star3:['\uD83C\uDF1F','Perfectionist','Got 3 stars on a lesson'],
     hot:['\uD83D\uDD25','Hot streak','5 right answers in a row'],blitz:['\u26A1','Speedster','Scored 80+ in a Blitz'],
     pop:['\uD83E\uDEE7','Bubble master','Scored 100+ in Bubble Pop'],streak3:['\uD83D\uDCC5','On a roll','3-day learning streak'],
-    done:['\uD83D\uDC51','Course complete','Beat the Final Quest']};
+    done:['\uD83D\uDC51','Course complete','Beat the Final Quest'],
+    /* MAT-54: more badges to earn in Math Learn */
+    placed:['\uD83E\uDDED','Explorer','Found your level'],ten:['\uD83D\uDD1F','Ten lessons','Finished 10 lessons'],unit:['\uD83C\uDFC6','Unit master','Finished a whole unit'],
+    stars30:['\u2728','Star shower','Got 30 stars in lessons'],xp500:['\u2B50','Star collector','Earned 500 \u2B50 in Math Learn'],streak7:['\uD83D\uDDD3\uFE0F','Week warrior','7-day learning streak']};
 
   /* ---------- helpers ---------- */
   function E(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
@@ -11613,6 +11616,21 @@ var MXML5=(function(){
     var b=BADGES[id];if(!b||ML.S.badges[id])return;
     ML.S.badges[id]=today();
     try{toast(b[0]+' New badge: '+b[1]+'!','ok');}catch(e){}
+    /* MAT-54: badges also show next to your name on the Points board */
+    try{if(window.ME&&typeof fbPatch==='function'){var up={};up['badges/learn_'+id]=b[0];fbPatch('/profiles/'+encodeURIComponent(window.ME),up);}}catch(e){}
+  }
+  /* MAT-54: the badges that come from your progress, checked whenever the course page opens */
+  function badgeCheck(){
+    var S=ML.S;if(!S)return;var before=Object.keys(S.badges||{}).length;
+    if(S.placed)badgeGive('placed');
+    var doneN=(S.course||[]).filter(function(n){return S.done[n.id];}).length;
+    if(doneN>=10)badgeGive('ten');
+    var units={};(S.course||[]).forEach(function(n){var u=n.unit==null?'x':n.unit;units[u]=units[u]||{a:0,d:0};units[u].a++;if(S.done[n.id])units[u].d++;});
+    if(Object.keys(units).some(function(u){return units[u].a>0&&units[u].d===units[u].a;}))badgeGive('unit');
+    if(totalStars()>=30)badgeGive('stars30');
+    if((S.xp||0)>=500)badgeGive('xp500');
+    if(S.streak&&S.streak.n>=7)badgeGive('streak7');
+    if(Object.keys(S.badges||{}).length>before){try{save();}catch(e){}}
   }
   function tickStreak(){
     var s=ML.S.streak,t=today();
@@ -11620,6 +11638,7 @@ var MXML5=(function(){
     var y=new Date();y.setDate(y.getDate()-1);
     s.n=(s.last===dstr(y))?s.n+1:1;s.last=t;
     if(s.n>=3)badgeGive('streak3');
+    if(s.n>=7)badgeGive('streak7');
   }
 
   /* ---------- screen shell ---------- */
@@ -11921,6 +11940,7 @@ var MXML5=(function(){
 
   /* ---------- 5. COURSE DASHBOARD ---------- */
   function renderCourse(){
+    badgeCheck();
     var S=ML.S,nx=nextNode(),xp=S.xp,lv=lvlOf(xp),into=xp-lv*120,doneN=S.course.filter(function(n){return S.done[n.id];}).length;
     var h='<div class="mlv-hero tight"><div class="mlv-owl">\uD83E\uDD89</div><div><h1>Hi '+E(userName())+'! Ready to level up?</h1><p>'+(nx?'Your next quest is waiting. A few minutes is plenty \u2014 small steps count!':'You finished the whole course \u2014 amazing! Replay anything or try the minigames.')+'</p></div></div>'
       +HW_BOX
