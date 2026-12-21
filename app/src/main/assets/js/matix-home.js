@@ -50,6 +50,7 @@ function render(c){
         :'<p>'+E(T('A few quick questions, then your own course with a game for every chapter.'))+'</p>')
       +'<button type="button" class="mh-go" id="mhGo">'+(placed?'🦉 '+E(T('Continue my course')):'🧭 '+E(T('Find my level')))+' →</button>'
       +'<button type="button" class="mh-tip" id="mhTip" aria-live="polite"><b>💡 '+E(T('Tip'))+'</b><span></span></button></section>'
+    +'<div class="mh-stk" id="mhStk"></div>'   /* MAT-51: the animated "1 + 1 = ain’t 21 … MATIX!" sticker */
     +'<div id="mxhw" class="mxc-hw"></div>'
     +'<div class="mh-quick">'+[['learn','🦉','Math Learn','#f97316','Your course'],['chat','🧮','Math Chat','#0ea5e9','Talk math'],['friends','🤝','Friends','#22c55e','Your crew'],['points','⭐','Points','#f59e0b','Win rewards']].map(function(q){
         return '<button type="button" class="mh-q" data-k="'+q[0]+'" style="--qc:'+q[3]+'"><span>'+q[1]+'</span><b>'+E(T(q[2]))+'</b><small>'+E(T(q[4]))+'</small></button>';}).join('')+'</div>'
@@ -63,6 +64,7 @@ function render(c){
   c.querySelectorAll('[data-vid]').forEach(function(b){b.onclick=function(){try{W.mxCourse.open(b.dataset.vid);}catch(e){}};});
   c.querySelectorAll('[data-unit]').forEach(function(b){b.onclick=function(){W.openTab({kind:'learn'});};});
   D.getElementById('mhGo').onclick=function(){W.openTab({kind:'learn'});};
+  (function stk(n){var b=D.getElementById('mhStk');if(!b)return;if(W.mxStickers)W.mxStickers.home(b);else if(n<20)setTimeout(function(){stk(n+1);},150);})(0);
   /* MAT-49: short tips about Find my level (or the course, once placed). Tap for the next one. */
   var tips=placed?TIPS_COURSE:TIPS_LEVEL,ti=Math.floor(Math.random()*tips.length),tipEl=D.getElementById('mhTip');
   function showTip(){var sp=tipEl&&tipEl.querySelector('span');if(sp){sp.textContent=T(tips[ti%tips.length]);tipEl.classList.remove('mh-pop');void tipEl.offsetWidth;tipEl.classList.add('mh-pop');}}

@@ -24,6 +24,8 @@ css.textContent=''
  +'.mh-easy .mh-hero h1{display:none}'
  +'.mh-easy #mxaFeatNav{display:none!important}.mh-easy #lbFeat.mxa-row{display:block;overflow:visible}'
  +'.mh-feat{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mh-fchip{display:flex;align-items:center;gap:8px;min-height:48px;padding:8px 12px;border-radius:14px;border:1px solid var(--border,rgba(0,0,0,.12));background:var(--card,#fff);color:inherit;font:inherit;text-align:left;cursor:pointer}.mh-fchip span{font-size:1.4rem}.mh-fchip b{font-size:.9rem;line-height:1.2}'
+ /* MAT-47: the last row of Home (More, video, Featured) clears the floating bottom menu on every screen size */
+ +'.mh.mh-easy{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))!important}'
  /* MAT-49: playful, matix-like Home and banners (light and dark; the Apple glass look sits on top) */
  +'.mh-hero{position:relative;overflow:hidden}'
  +'.mh-deco{position:absolute;inset:0;pointer-events:none}'
