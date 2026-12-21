@@ -135,7 +135,7 @@ async function chatPassNow(u,pass,opt){
   var rec=await dbGet('/e2eKeys/'+u+'/acct'),cur=sessGet(u),salt,raw;
   if(rec&&rec.ct){
     var o=await openBlob(rec,pass);
-    if(o)return finish(u,o.blob,o.raw,o.salt,true);
+    if(o){var added=await withPrev(u,pass,o.blob);return finish(u,o.blob,o.raw,o.salt,!added);}
     salt=rand(16);raw=await passRaw(pass,salt);
     /* the password changed while the chats were open here: lock them with the new one */
     if(cur&&cur.blob&&cur.blob.main)return finish(u,cur.blob,raw,salt,false);
@@ -154,6 +154,17 @@ async function chatPassNow(u,pass,opt){
   return finish(u,blob,raw,salt,false);
 }
 W.mxChatPass=chatPass;
+/* MAT-50: keys from the account's older locked copy (/e2eKeys/<u>/acctPrev, kept when new chats were started) that
+   this password opens go into the account too, so messages from before open again. True when any key was added. */
+async function withPrev(u,pass,blob){
+  try{
+    var prev=await dbGet('/e2eKeys/'+u+'/acctPrev');if(!prev||!prev.ct)return false;
+    var o=await openBlob(prev,pass);if(!o||!o.blob)return false;
+    var add=[o.blob.main].concat(o.blob.old||[]).filter(function(j){return j&&j.d&&!hasKey(blob,j);});
+    if(!add.length)return false;
+    blob.old=(blob.old||[]).concat(add);return true;
+  }catch(e){return false;}
+}
 
 function loadKeys(u){
   if(!SUB||!u)return Promise.resolve(false);
@@ -172,6 +183,9 @@ function loadKeys(u){
         try{await vaultPut(u,b);}catch(e){return false;}
         lsS(keyName(u),null);
       }
+      /* MAT-50: a key this phone made before (1.2.6 and older) opens its old messages: keep it in the account too */
+      var dv=null;try{dv=JSON.parse(lsG(keyName(u))||'null');}catch(e){}
+      if(dv&&dv.priv&&dv.priv.d&&!hasKey(b,dv.priv)){b.old=(b.old||[]).concat([dv.priv]);try{await vaultPut(u,b);lsS(keyName(u),null);}catch(e){}}
       s={blob:b,raw:'',salt:''};sessSet(u,s);
     }
     await useBlob(s.blob);E2E.state='open';
@@ -308,6 +322,7 @@ function unlockDialog(done){
   setTimeout(function(){var i=ov.querySelector('#mxeP');if(i)i.focus();},50);
 }
 /* MAT-40: French for the chat lock */
+if(W.trAdd)W.trAdd({"Older message":"Ancien message","This message is from before chats moved to your account, so it can't be opened here. New messages work as usual.":"Ce message date d’avant le passage des discussions à ton compte : il ne peut pas être ouvert ici. Les nouveaux messages marchent normalement."});
 if(W.trAdd)W.trAdd({"Your chats are locked": "Tes conversations sont verrouillées", "Your Math Chat messages belong to your account. Type your Matix password to open them on this device.": "Tes messages Math Chat appartiennent à ton compte. Tape ton mot de passe Matix pour les ouvrir sur cet appareil.", "Your Matix password": "Ton mot de passe Matix", "Your password was changed. Type the password you had before, so your old chats open with the new one.": "Ton mot de passe a changé. Tape celui que tu avais avant, pour que tes anciennes conversations s’ouvrent avec le nouveau.", "Your previous password": "Ton ancien mot de passe", "Open my chats": "Ouvrir mes conversations", "Not now": "Pas maintenant", "I don’t know my previous password: start new chats": "Je ne connais pas mon ancien mot de passe : nouvelles conversations", "Chats open": "Conversations ouvertes", "Your password was changed. Type your previous password too.": "Ton mot de passe a changé. Tape aussi l’ancien.", "That previous password is not right.": "Cet ancien mot de passe n’est pas bon.", "Could not open your chats. Check your connection and try again.": "Impossible d’ouvrir tes conversations. Vérifie ta connexion et réessaie.", "Type your password.": "Tape ton mot de passe.", "Wrong password.": "Mot de passe incorrect.", "Start new chats? Messages from before stay locked until you type your previous password.": "Commencer de nouvelles conversations ? Les anciens messages restent verrouillés jusqu’à ce que tu tapes ton ancien mot de passe.", "Locked. Tap the lock bar above and type your password.": "Verrouillé. Touche la barre du cadenas en haut et tape ton mot de passe.", "Can't open this message with your account's chat key. If it came from an old phone, restore that phone's key in My User.": "Ce message ne s’ouvre pas avec la clé de ton compte. S’il vient d’un ancien téléphone, restaure la clé de ce téléphone dans Mon profil.", "Your chats are locked. Tap here and type your Matix password to open them.": "Tes conversations sont verrouillées. Touche ici et tape ton mot de passe Matix pour les ouvrir.", "Your chats are locked. Type your Matix password to open them on this device.": "Tes conversations sont verrouillées. Tape ton mot de passe Matix pour les ouvrir sur cet appareil.", "Math Chat messages are end-to-end encrypted. Your chat key belongs to your account and is locked with your Matix password, so your chats open on any device after you type it.": "Les messages Math Chat sont chiffrés de bout en bout. Ta clé appartient à ton compte et est verrouillée par ton mot de passe Matix : tes conversations s’ouvrent sur n’importe quel appareil après l’avoir tapé.", "Messages from an older phone that do not open? Back up that phone’s key with a passphrase in Matix on that phone, then restore it here. Use a passphrase that is NOT your Matix password.": "Des messages d’un ancien téléphone ne s’ouvrent pas ? Sauvegarde la clé de ce téléphone avec une phrase secrète dans Matix sur ce téléphone, puis restaure-la ici. Utilise une phrase secrète qui n’est PAS ton mot de passe Matix."},'fr');
 W.MXE2E={load:loadKeys,openAll:openAll,backup:backupKey,restore:restoreKey,state:E2E,unlock:unlockDialog,pass:chatPass,close:closeChats};
 
@@ -316,7 +331,7 @@ function hookChat(){
   if(typeof W.mcSend!=='function'||W.mcSend.__e2e)return;
   var oldPreview=W.mcPreview;
   W.mcPreview=function(m){
-    if(m&&m._lock)return '🔒 '+T('Encrypted message');
+    if(m&&m._lock)return '🔒 '+T('Older message');
     return oldPreview(m);
   };
   W.mcSend=function(type,text){
@@ -399,7 +414,7 @@ function hookChat(){
   W.mcPaint=function(jump){
     var MC=W.MC;
     var locked=E2E.state!=='open';
-    MC.msgs.forEach(function(m){if(m._lock)m.text='🔒 '+(locked?T('Locked. Tap the lock bar above and type your password.'):T("Can't open this message with your account's chat key. If it came from an old phone, restore that phone's key in My User."));});
+    MC.msgs.forEach(function(m){if(m._lock)m.text='🔒 '+(locked?T('Locked. Tap the lock bar above and type your password.'):T("This message is from before chats moved to your account, so it can't be opened here. New messages work as usual."));});
     var r=oldPaint.apply(this,arguments);
     var box=$('mcMsgs');if(!box||!MC.who)return r;
     var b=box.querySelector('.mc-enc'),who=MC.who;
@@ -624,10 +639,9 @@ function addMyUserCards(){
   var wrap=D.querySelector('.mxa-me');if(!wrap||$('muDock'))return;
   if(W.mxUpdate)W.mxUpdate.ownerCard(wrap);   /* owner only: App updates */
   var s1=D.createElement('section');s1.className='card mxa-sec';s1.id='muDock';s1.style.marginTop='16px';
-  var s2=D.createElement('section');s2.className='card mxa-sec';s2.id='muE2E';s2.style.marginTop='16px';
   var s3=D.createElement('section');s3.className='card mxa-sec';s3.id='muFriends';s3.style.marginTop='16px';
-  wrap.appendChild(s1);wrap.appendChild(s3);wrap.appendChild(s2);
-  drawDockCard();drawE2ECard();drawFriendsCard();
+  wrap.appendChild(s1);wrap.appendChild(s3);
+  drawDockCard();drawFriendsCard();   /* MAT-50: no "Encrypted chat" box any more: chats go with the account, no key to manage */
 }
 function drawDockCard(){
   var box=$('muDock');if(!box)return;
