@@ -6265,7 +6265,7 @@ function loadPoints(){
 }
 function paintPoints(){
   var b=$('ptBody');if(!b)return;
-  var segs=[['ledger','🏆 Ledger'],['earn','\u2795 How to get points'],['rewards','🎁 Use your points']];
+  var segs=[['ledger','🏆 Points'],['earn','\u2795 How to get points'],['rewards','🎁 Use your points']];
   if(isOwner())segs.push(['reqs','📥 Requests'+(ptPendingCount()?' ('+ptPendingCount()+')':'')]);
   var h='<div class="pt-head"><div><h1 style="margin:0">\u2B50 Points</h1>'
    +'<div class="sub">Earn points for doing maths, spend them on club perks.</div></div>'
@@ -6324,7 +6324,7 @@ function paintPtMain(){
 }
 function paintPtUser(m,u){
   var role=ptRole(u);
-  var h='<button class="btn ghost sm" id="ptBack">\u2190 Back to the ledger</button>'
+  var h='<button class="btn ghost sm" id="ptBack">\u2190 Back to Points</button>'
    +'<div class="pt-detail" style="margin-top:12px">'
    +'<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">'
    +'<div><div class="pt-big">'+ptScore(u)+'</div><div class="sub">points</div></div>'
@@ -6660,7 +6660,7 @@ function refreshCustomTheme(){
   }).catch(function(){});
 }
 function themeScore(cb){
-  if(isOwner())return cb(9999);
+  if(isOwner()||(window.mxShop&&mxShop.owns('theme')))return cb(9999);   /* MAT-54: bought in the Rewards shop = unlocked for good */
   fbGet('/points/'+encodeURIComponent(ME)).then(function(v){
     var n=0;
     if(typeof v==='number')n=v;
@@ -12312,5 +12312,6 @@ var MXML5=(function(){
 <script src="js/matix-easy.js"></script>
 <script src="js/matix-glass.js"></script>
 <script src="js/matix-stickers.js"></script>
+<script src="js/matix-points.js"></script>
 </body>
 </html>

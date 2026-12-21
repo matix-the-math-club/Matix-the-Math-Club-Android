@@ -26,7 +26,14 @@ var STK=[
   {id:'brain',fb:'🧠 Brain loading… 100%',c:{en:'Brain loading…',fr:'Cerveau en charge…',ar:'الدماغ يعمل…',es:'Cerebro cargando…'},
     html:function(){return '<div class="stk-braine">🧠</div><div class="stk-cap">'+E(cap(this.c))+'</div><div class="stk-bar"><i></i></div><div class="stk-pct">100%</div>';}},
   {id:'pi',fb:'🥳 π-rty time!',c:{en:'π-rty time!',fr:'C’est la fête π !',ar:'حفلة π!',es:'¡Fiesta π!'},
-    html:function(){return '<div class="stk-lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="stk-pie">π</div><div class="stk-cap">'+E(cap(this.c))+'</div>';}}
+    html:function(){return '<div class="stk-lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="stk-pie">π</div><div class="stk-cap">'+E(cap(this.c))+'</div>';}},
+  /* MAT-54: the bonus pack (Points → Rewards shop). Everyone sees them play; only owners have them in the picker. */
+  {id:'gg',pack:2,fb:'🎮 GG! Good game!',c:{en:'Good game!',fr:'Bien joué !',ar:'لعبة رائعة!',es:'¡Buen juego!'},
+    html:function(){return '<div class="stk-gge">🎮</div><div class="stk-ggt">GG!</div><div class="stk-cap">'+E(cap(this.c))+'</div>';}},
+  {id:'divide',pack:2,fb:'➗ Divide and conquer!',c:{en:'Divide and conquer!',fr:'Diviser pour régner !',ar:'فرّق تَسُد!',es:'¡Divide y vencerás!'},
+    html:function(){return '<div class="stk-dive">÷</div><div class="stk-cap">'+E(cap(this.c))+'</div>';}},
+  {id:'zero',pack:2,fb:'😎 Zero problems!',c:{en:'Zero problems!',fr:'Zéro problème !',ar:'صفر مشاكل!',es:'¡Cero problemas!'},
+    html:function(){return '<div class="stk-zeroe">0<span>😎</span></div><div class="stk-cap">'+E(cap(this.c))+'</div>';}}
 ];
 var BY_FB={};STK.forEach(function(s){BY_FB[s.fb]=s;});
 
@@ -74,6 +81,13 @@ css.textContent=''
   +'.stk-lights i:nth-child(2){background:#22d3ee}.stk-lights i:nth-child(3){background:#a3e635}.stk-lights i:nth-child(4){background:#f472b6}.stk-lights i:nth-child(5){background:#fb923c}'
   +'.stk-pi:not(.stk-still) .stk-pie{animation:stkDance .5s 4 ease-in-out}.stk-pi:not(.stk-still) .stk-lights i{animation:stkBlink .5s 4 calc(var(--d,0)*1s)}'
   +'.stk-lights i:nth-child(even){--d:.25}'
+  /* bonus pack */
+  +'.stk-gg{background:linear-gradient(135deg,#0ea5e9,#6366f1)}.stk-gge{font-size:2.4rem}.stk-ggt{font-size:1.9rem;color:#fde047}'
+  +'.stk-gg:not(.stk-still) .stk-gge{animation:stkWave .6s 3}.stk-gg:not(.stk-still) .stk-ggt{animation:stkPop .5s .3s cubic-bezier(.3,1.6,.5,1) both}'
+  +'.stk-divide{background:linear-gradient(135deg,#16a34a,#0ea5e9)}.stk-dive{font-size:3.4rem;display:inline-block}.stk-divide:not(.stk-still) .stk-dive{animation:stkSpin .9s cubic-bezier(.3,1.4,.5,1) both}'
+  +'.stk-zero{background:linear-gradient(135deg,#8b5cf6,#ec4899)}.stk-zeroe{position:relative;display:inline-block;font-size:3.4rem}.stk-zeroe span{position:absolute;left:50%;top:38%;transform:translateX(-50%);font-size:1.3rem}'
+  +'.stk-zero:not(.stk-still) .stk-zeroe span{animation:stkDrop .6s .3s cubic-bezier(.3,1.6,.5,1) both}'
+  +'.stk-row .stk-gge,.stk-row .stk-dive,.stk-row .stk-zeroe{font-size:1.8rem}.stk-row .stk-ggt{font-size:1rem}'
   /* chat and picker */
   +'.mc-b.sticker.stk-host{background:none!important;box-shadow:none!important;padding:0!important;cursor:pointer}'
   +'.mc-b.sticker.stk-host .stk{width:150px;min-height:110px;font-size:.92em}'
@@ -110,6 +124,7 @@ function addRow(){
   var g=D.getElementById('mcGridS');if(!g||g.previousElementSibling&&g.previousElementSibling.classList.contains('stk-row'))return;
   var row=D.createElement('div');row.className='stk-row';
   STK.forEach(function(s){
+    if(s.pack&&!(W.mxShop&&W.mxShop.owns('stk'+s.pack)))return;   /* bonus pack: only for those who got it in the Rewards shop */
     var b=D.createElement('button');b.type='button';b.title=s.fb;b.innerHTML=card(s,true);
     b.onclick=function(){try{W.mcSend('sticker',s.fb);if(W.mcTogglePick)W.mcTogglePick(null);}catch(e){}};
     row.appendChild(b);
