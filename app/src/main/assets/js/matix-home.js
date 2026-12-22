@@ -159,6 +159,7 @@ function openCustom(){
   pg.querySelector('#mhBack').onclick=function(){if(VIEW){VIEW.stop();VIEW=null;}pg.remove();var c=D.getElementById('content'),old=c&&c.querySelector('#mhAvCard');if(old){old.remove();addCard(c);}};
 }
 W.mxOpenCustomize=openCustom;
+W.mxAvatarCfg=function(){return cfg();};   /* MAT-66: the New Year game builds the member's avatar in 3D */
 W.mxAvatarReload=loadAv;   /* MAT-54: after a Rewards shop purchase, so a later save keeps the new item */
 function addPicker(c){
   if(!c||c.querySelector('#mhAvp')||!A3())return;
