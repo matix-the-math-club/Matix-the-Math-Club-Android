@@ -19,6 +19,7 @@
     }
 
     function openChat(from){
+        if(from==='matix-event'){setTimeout(function(){try{if(W.mxNyOpen)W.mxNyOpen();}catch(e){}},600);return;}   /* MAT-70: "The owner is on" */
         try{W.openTab({kind:'chat'});}catch(e){return;}
         setTimeout(function(){try{if(typeof W.mcOpen==='function')W.mcOpen(from);}catch(e){}},900);
     }

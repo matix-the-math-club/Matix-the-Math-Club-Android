@@ -3,6 +3,8 @@
     <string name="notify_channel_chat">Math Chat messages</string>
     <string name="notify_channel_chat_desc">When a friend sends you a message in Math Chat</string>
     <string name="notify_new_message">sent you a message in Math Chat</string>
+    <string name="notify_owner_on">👑 THE OWNER IS ON</string>
+    <string name="notify_owner_on_body">Play the live event to get special stuff like bonus points and other stuff!</string>
     <string name="update_ready_title">Update ready</string>
     <string name="update_ready_text">The new version of Matix is downloaded. Restart now to finish the update?</string>
     <string name="update_restart">Restart</string>

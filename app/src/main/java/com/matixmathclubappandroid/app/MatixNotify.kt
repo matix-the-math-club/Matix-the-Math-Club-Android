@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
 /**
@@ -35,6 +36,8 @@ import java.util.concurrent.TimeUnit
  *  - App open: the web code watches the pings and asks us to show a notification
  *    (unless you are already in that chat).
  *  - App closed: [ChatPingWorker] checks the pings about every 15 minutes.
+ *
+ * On January 1 the same worker also checks if an owner is on during the New Year event (1.2.9, MAT-70).
  */
 object MatixNotify {
     const val CHANNEL_CHAT = "math_chat"
@@ -43,6 +46,8 @@ object MatixNotify {
     private const val KEY_USER = "user"
     private const val KEY_SEEN = "seen_at"
     private const val KEY_FOREGROUND = "foreground"
+    private const val KEY_OWNER_TOLD = "owner_told_at"
+    private const val FROM_EVENT = "matix-event" // the page opens the live event for this sender
     private const val WORK = "matix_chat_pings"
     private const val DB = "https://matix-1d538-default-rtdb.firebaseio.com"
 
@@ -106,6 +111,34 @@ object MatixNotify {
         try { NotificationManagerCompat.from(c).notify("chat:$from", 1, n) } catch (_: SecurityException) {}
     }
 
+    /** January 1 only: one tiny read, and at most one notification every 3 hours. */
+    suspend fun checkOwner(c: Context): Unit = withContext(Dispatchers.IO) {
+        val day = Calendar.getInstance()
+        if (day.get(Calendar.MONTH) != Calendar.JANUARY || day.get(Calendar.DAY_OF_MONTH) != 1) return@withContext
+        val p = prefs(c)
+        val user = p.getString(KEY_USER, null) ?: return@withContext
+        val now = System.currentTimeMillis()
+        if (p.getBoolean(KEY_FOREGROUND, false) || !allowed(c) || now - p.getLong(KEY_OWNER_TOLD, 0) < 3 * 3_600_000L) return@withContext
+        try {
+            val conn = URL("$DB/events/nyowner.json").openConnection() as HttpURLConnection
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 10_000
+            try {
+                if (conn.responseCode != 200) return@withContext
+                val text = conn.inputStream.bufferedReader().use { it.readText() }
+                if (text.isBlank() || text == "null") return@withContext
+                val o = JSONObject(text)
+                if (o.optString("by") == user || now - o.optLong("at", 0) > 10 * 60_000L) return@withContext
+                p.edit().putLong(KEY_OWNER_TOLD, now).apply()
+                showChat(c, FROM_EVENT, "Matix", c.getString(R.string.notify_owner_on), c.getString(R.string.notify_owner_on_body))
+            } finally {
+                conn.disconnect()
+            }
+        } catch (_: Exception) {
+            // no connection: the next check tries again
+        }
+    }
+
     /** Reads /chatPing/<user> and notifies for every sender newer than the last one seen. */
     suspend fun checkPings(c: Context): Boolean = withContext(Dispatchers.IO) {
         val p = prefs(c)
@@ -140,5 +173,8 @@ object MatixNotify {
 }
 
 class ChatPingWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
-    override suspend fun doWork(): Result = if (MatixNotify.checkPings(applicationContext)) Result.success() else Result.retry()
+    override suspend fun doWork(): Result {
+        MatixNotify.checkOwner(applicationContext)
+        return if (MatixNotify.checkPings(applicationContext)) Result.success() else Result.retry()
+    }
 }
