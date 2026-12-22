@@ -19,7 +19,7 @@
     +'border-radius:999px;padding:9px 16px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}'
     +'.mxi-card{width:100%;max-width:440px;text-align:center}'
     +'.mxi-emo{font-size:92px;line-height:1;margin-bottom:22px;display:inline-block;animation:mxiPop .5s cubic-bezier(.2,1.4,.4,1)}'
-    +'.mxi-logo{font-size:44px;font-weight:900;letter-spacing:6px;margin-bottom:18px}'
+    +'.mxi-logo{display:block;width:100%;height:auto;margin:0 auto 26px}'
     +'.mxi-h{font-size:30px;font-weight:800;line-height:1.15;margin:0 0 12px}'
     +'.mxi-p{font-size:17px;line-height:1.5;margin:0;opacity:.95}'
     +'.mxi-dots{display:flex;gap:8px;justify-content:center;margin:30px 0 22px}'
@@ -65,7 +65,7 @@
         }
         function draw(){
             var s=SLIDES[i];
-            card.innerHTML=(s.logo?'<div class="mxi-logo">MATIX</div>':'<div class="mxi-emo">'+s.e+'</div>')
+            card.innerHTML=(s.logo?'<img class="mxi-logo" src="svg/brand/matix-full-logo.svg" alt="Matix the math club, by Ghadi">':'<div class="mxi-emo">'+s.e+'</div>')
                 +'<h2 class="mxi-h">'+T(s.h)+'</h2><p class="mxi-p">'+T(s.p)+'</p>';
             for(var k=0;k<dots.length;k++)dots[k].className=k===i?'on':'';
             go.textContent=i===SLIDES.length-1?T("Let's go!"):T('Next');

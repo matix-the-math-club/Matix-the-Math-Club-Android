@@ -643,6 +643,10 @@ function addMyUserCards(){
   var s1=D.createElement('section');s1.className='card mxa-sec';s1.id='muDock';s1.style.marginTop='16px';
   var s3=D.createElement('section');s3.className='card mxa-sec';s3.id='muFriends';s3.style.marginTop='16px';
   wrap.appendChild(s1);wrap.appendChild(s3);
+  /* the full logo closes the page, after every card */
+  if(!$('muLogo')){var lg=D.createElement('div');lg.id='muLogo';
+    lg.innerHTML='<img class="d" src="svg/brand/matix-full-logo-dark.svg" alt="Matix the math club, by Ghadi"><img class="l" src="svg/brand/matix-full-logo-light.svg" alt="Matix the math club, by Ghadi">';
+    wrap.parentNode.appendChild(lg);}
   drawDockCard();drawFriendsCard();   /* MAT-50: no "Encrypted chat" box any more: chats go with the account, no key to manage */
 }
 function drawDockCard(){

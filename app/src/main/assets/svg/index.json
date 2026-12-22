@@ -1,5 +1,8 @@
 {
  "brand": [
+  "svg/brand/matix-full-logo-dark.svg",
+  "svg/brand/matix-full-logo-light.svg",
+  "svg/brand/matix-full-logo.svg",
   "svg/brand/matix-logo-light.svg",
   "svg/brand/matix-logo.svg",
   "svg/brand/matix-tile.svg",

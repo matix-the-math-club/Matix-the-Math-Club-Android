@@ -61,3 +61,9 @@ body.dark .mxa-chip.no{color:#ff8a8a}
 .mxa-me .pf-prev{margin:12px 0 4px}
 
 /* masked passwords on Users page */
+
+/* the full logo at the end of My User */
+#muLogo{padding:26px 16px 30px;text-align:center}
+#muLogo img{width:260px;max-width:80%;height:auto}
+#muLogo .d,body.dark #muLogo .l{display:none}
+body.dark #muLogo .d{display:inline}
