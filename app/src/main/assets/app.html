@@ -11622,14 +11622,14 @@ var MXML5=(function(){
   function confetti(){try{if(typeof lxConfetti==='function')lxConfetti();}catch(e){}}
   function fixNeg(s){return String(s).replace(/^-(?=\d)/,'\u2212');}
   function starsHtml(n){return '<div class="mlv-stars">'+[1,2,3].map(function(k){return '<span class="'+(k<=n?'on':'')+'">\u2605</span>';}).join('')+'</div>';}
-  /* the club owner asked for every badge: all Math Learn badges, and once per device the shop badges too, next to the name */
+  /* the club owner asked for every badge: all Math Learn badges, and once per device the shop badges and the profile badge too */
   function ownerBadges(s){
     var me=window.ME;if(!me||typeof normUser!=='function'||normUser(me)!=='ghadi')return;
-    var up={'badges/b_star':'\uD83C\uDF1F','badges/b_puzzle':'\uD83E\uDDE9','shop/b_star':true,'shop/b_puzzle':true};
+    var up={'badges/b_star':'\uD83C\uDF1F','badges/b_puzzle':'\uD83E\uDDE9','shop/b_star':true,'shop/b_puzzle':true,hasBadge:true};
     Object.keys(BADGES).forEach(function(k){if(!s.badges[k])s.badges[k]=today();up['badges/learn_'+k]=BADGES[k][0];});
     try{
-      if(lsGet('mx_allbadges')==='1'||typeof fbPatch!=='function')return;
-      fbPatch('/profiles/'+encodeURIComponent(me),up).then(function(r){if(r!=null)lsSet('mx_allbadges','1');});
+      if(lsGet('mx_allbadges')==='2'||typeof fbPatch!=='function')return;
+      fbPatch('/profiles/'+encodeURIComponent(me),up).then(function(r){if(r!=null)lsSet('mx_allbadges','2');});
     }catch(e){}
   }
   function badgeGive(id){
