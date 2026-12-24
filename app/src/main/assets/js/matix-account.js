@@ -70,13 +70,14 @@ function loadCfg(force,strict){
   })['catch'](function(x){if(strict)throw x;CFG=CFG||{serviceId:MXA_EMAILJS.serviceId,templateId:MXA_EMAILJS.templateId,publicKey:MXA_EMAILJS.publicKey};return CFG;});
 }
 function emailReady(){return !!(CFG&&CFG.serviceId&&CFG.templateId&&CFG.publicKey);}
+/* the subject is "<code> " + this text: with the code first, Gmail and phones can show their own Copy code button */
 var PURPOSE={
-  verify:{subject:'Verify your Matix email',message:'Use this code to verify your email for Matix.'},
-  reset:{subject:'Reset your Matix password',message:'Use this code to reset your Matix password. If you did not ask for this, you can ignore this email.'},
-  change:{subject:'Confirm your new Matix email',message:'Use this code to confirm this new email address for your Matix account.'},
-  signin:{subject:'Your Matix sign-in code',message:'Use this code for two-step sign-in on Matix. If you did not try to sign in, ignore this email and change your password.'},
-  alias:{subject:'Confirm your Matix backup email',message:'Use this code to add this address as the backup email of your Matix account.'},
-  test:{subject:'Matix email test',message:'Email sending works. This is a test code.'}
+  verify:{subject:'is your Matix code',message:'Use this code to verify your email for Matix.'},
+  reset:{subject:'is your Matix password reset code',message:'Use this code to reset your Matix password. If you did not ask for this, you can ignore this email.'},
+  change:{subject:'is your code to confirm your new Matix email',message:'Use this code to confirm this new email address for your Matix account.'},
+  signin:{subject:'is your Matix sign-in code',message:'Use this code for two-step sign-in on Matix. If you did not try to sign in, ignore this email and change your password.'},
+  alias:{subject:'is your code to confirm your Matix backup email',message:'Use this code to add this address as the backup email of your Matix account.'},
+  test:{subject:'is your Matix test code',message:'Email sending works. This is a test code.'}
 };
 /* MAT-21: "purpose" (verify / reset / change / signin / alias / test) lets the EmailJS template use fixed text per purpose;
    subject and message are still sent so the current template and store apps 1.2.4 and older keep working. */
@@ -86,7 +87,7 @@ async function sendMail(to,user,code,purpose){
   var p=PURPOSE[purpose]||PURPOSE.verify;
   var r=await fetch('https://api.emailjs.com/api/v1.0/email/send',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({service_id:CFG.serviceId,template_id:CFG.templateId,user_id:CFG.publicKey,
-      template_params:{purpose:PURPOSE[purpose]?purpose:'verify',to_email:to,email:to,to_name:user,username:user,code:code,passcode:code,subject:p.subject,message:p.message,expires:String(CODE_MIN),app_name:'Matix'}})});
+      template_params:{purpose:PURPOSE[purpose]?purpose:'verify',to_email:to,email:to,to_name:user,username:user,code:code,passcode:code,subject:code+' '+p.subject,message:p.message,expires:String(CODE_MIN),app_name:'Matix'}})});
   if(!r.ok){var t='';try{t=await r.text();}catch(e){}throw new Error('send '+r.status+' '+t);}
   return true;
 }
