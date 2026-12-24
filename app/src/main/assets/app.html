@@ -11570,6 +11570,7 @@ var MXML5=(function(){
     s.v=1;s.placed=!!s.placed;s.levels=s.levels||{};s.claim=s.claim||{level:0,topics:[],text:''};
     s.course=s.course||[];s.done=s.done||{};s.xp=s.xp||0;s.streak=s.streak||{n:0,last:''};
     s.best=s.best||{blitz:0,pop:0};s.badges=s.badges||{};s.revise=s.revise||[];s.tested=s.tested||[];
+    ownerBadges(s);
     /* MAT-39: points already added to the member's club points (/points/<user>). The first time this runs on a phone
        it starts at 0, so the first sync pays back, once, the Math Learn points this phone earned before 1.2.6 (38),
        plus 25 for each chapter test it passed (the chest it never paid for). */
@@ -11621,6 +11622,16 @@ var MXML5=(function(){
   function confetti(){try{if(typeof lxConfetti==='function')lxConfetti();}catch(e){}}
   function fixNeg(s){return String(s).replace(/^-(?=\d)/,'\u2212');}
   function starsHtml(n){return '<div class="mlv-stars">'+[1,2,3].map(function(k){return '<span class="'+(k<=n?'on':'')+'">\u2605</span>';}).join('')+'</div>';}
+  /* the club owner asked for every badge: all Math Learn badges, and once per device the shop badges too, next to the name */
+  function ownerBadges(s){
+    var me=window.ME;if(!me||typeof normUser!=='function'||normUser(me)!=='ghadi')return;
+    var up={'badges/b_star':'\uD83C\uDF1F','badges/b_puzzle':'\uD83E\uDDE9','shop/b_star':true,'shop/b_puzzle':true};
+    Object.keys(BADGES).forEach(function(k){if(!s.badges[k])s.badges[k]=today();up['badges/learn_'+k]=BADGES[k][0];});
+    try{
+      if(lsGet('mx_allbadges')==='1'||typeof fbPatch!=='function')return;
+      fbPatch('/profiles/'+encodeURIComponent(me),up).then(function(r){if(r!=null)lsSet('mx_allbadges','1');});
+    }catch(e){}
+  }
   function badgeGive(id){
     var b=BADGES[id];if(!b||ML.S.badges[id])return;
     ML.S.badges[id]=today();
