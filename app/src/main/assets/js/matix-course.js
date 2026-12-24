@@ -3,8 +3,8 @@
    1.2.0: Find my level → video → ⚠️ Watch out → ✏️ exercises (quiz + new ones).
    1.2.1: everything together. After the exercises: 🎮 a game about the topic and
    🎯 the practice lesson (the old practice course). 🎮 Game breaks sit between
-   the lessons, and 📝 homework is at the top. The app has no separate Games tab
-   any more: the games alone are on the website, merged into Math Learn here.
+   the lessons, and 📝 homework is at the top. The Games page and the
+   games row on Home are back since 1.2.9 (49), next to the games here (MAT-78).
    - Every video in the app lives here (assets/vids/<lesson>/). No more
      background / header / intro films.
    - Math Learn opens on "Video course": pick a grade, watch a ~1 minute
@@ -346,7 +346,7 @@ function wire(){
   if(typeof rc==='function'&&!rc.__mxc){
     W.renderContent=function(){
       var t=null;try{t=W.activeTab();}catch(e){}
-      if(t&&(t.kind==='motion'||t.kind==='games')){t.kind='learn';t.icon='🦉';t.title=T('Math Learn');try{W.drawTabs();}catch(e){}}
+      if(t&&t.kind==='motion'){t.kind='learn';t.icon='🦉';t.title=T('Math Learn');try{W.drawTabs();}catch(e){}}
       /* 1.2.2: Math Learn is only the course (find your level → lessons); no separate video list.
          Each lesson's video plays inside the lesson. */
       return rc.apply(this,arguments);

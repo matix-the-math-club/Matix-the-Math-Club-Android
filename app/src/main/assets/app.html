@@ -2918,6 +2918,7 @@ if($('profileBtn'))$('profileBtn').onclick=function(){if(!window.ME){toast('Sign
 var CUSTOM_PAGES={};
 var STATIC=[
   {kind:'home',icon:'🏠',name:'Home'},
+  {kind:'games',icon:'🎮',name:'Games'},
   {kind:'ideas',icon:'💡',name:'Ideas'},
   {kind:'learn',icon:'🦉',name:'Math Learn'},
   {kind:'points',icon:'⭐',name:'Points'},
@@ -8314,7 +8315,7 @@ renderContent=function(){var r=__lbRC.apply(this,arguments);lxDockSync();return 
 var LB_COLORS=['pink','purple','blue','orange'];
 var LB_DEFAULT_FEATURED=[
   {icon:'\uD83E\uDD89',title:'Math Learn',sub:'Find your level, then follow your own course with videos, practice and a game for every chapter.',color:'pink',open:{kind:'learn'}},
-  {icon:'\uD83C\uDFAE',title:'Games',sub:'Math games come along the way in Math Learn: watch, practise, then play.',color:'blue',open:{kind:'learn'}},
+  {icon:'\uD83C\uDFAE',title:'Games',sub:'Math games come along the way in Math Learn: watch, practise, then play.',color:'blue',open:{kind:'games'}},
   {icon:'\uD83D\uDCA1',title:'Ideas',sub:'Suggest features and vote on what Matix builds next.',color:'orange',open:{kind:'ideas'}}
 ];
 function lbOpenTarget(o){
