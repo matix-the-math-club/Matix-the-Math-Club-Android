@@ -13,8 +13,8 @@ android {
         minSdk = 26
         targetSdk = 37 // Retained as explicitly requested; raise for a new Play submission.
         // One build for open testing and production: upload the same AAB to both tracks.
-        versionCode = 49
-        versionName = "1.2.9"
+        versionCode = 50
+        versionName = "1.3.0"
     }
 
     // Release signing stays in Android Studio or your own CI environment.

@@ -24,6 +24,7 @@
    id in sessionStorage (cleared when the tab is closed; no cookies).
    The recorder is our own copy (vendor/posthog-recorder.js), nothing is
    loaded from PostHog's servers except the replay settings.
+   Everything goes through t.matixthemathclub.com, our PostHog proxy.
 
    Privacy first (many members are children):
      - posthog-js is loaded only when the first event is sent, only if stats
@@ -43,7 +44,8 @@
 if(W.mxStats)return;
 
 var KEY='phc_uW9cFRcjpGrJMHege6S2uRkjTf8QhUkzTjgYT39ASJvY';
-var HOST='https://eu.i.posthog.com';
+/* our own address for PostHog (PostHog's managed reverse proxy, EU), the same one the website uses */
+var HOST='https://t.matixthemathclub.com';
 var APP_VERSION=(W.MX_VERSION&&W.MX_VERSION.name)||'unknown'; /* from matix-version.js (MAT-31) */
 var PREF='matix_stats';
 var EVENTS={screen_opened:1,game_finished:1,lesson_finished:1};
