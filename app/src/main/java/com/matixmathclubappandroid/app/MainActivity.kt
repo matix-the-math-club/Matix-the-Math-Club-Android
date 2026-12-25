@@ -574,8 +574,8 @@ class MainActivity : ComponentActivity() {
     /* ---------- notifications bridge: window.MatixAndroid in the page ---------- */
     private fun onBridgeMessage(message: WebMessageCompat, reply: JavaScriptReplyProxy) {
         val m = try { JSONObject(message.data ?: return) } catch (_: Exception) { return }
-        // "update-check" comes while the page is still loading, before it listens for notification messages
-        if (m.optString("t") != "update-check") bridge = reply
+        // "update-check" and "stats" come while the page is still loading, before it listens for notification messages
+        if (m.optString("t") != "update-check" && m.optString("t") != "stats") bridge = reply
         when (m.optString("t")) {
             "hello" -> {
                 sendNotifyState("hello")
@@ -592,6 +592,7 @@ class MainActivity : ComponentActivity() {
             "settings" -> openNotifySettings()
             "update-check" -> updates.check { webView.evaluateJavascript("try{window.mxUpdate&&mxUpdate.found();}catch(e){}", null) }
             "update" -> updates.start(m.optBoolean("must"))
+            "stats" -> MatixErrors.allow(applicationContext, m.optBoolean("on", true))
             "user" -> MatixNotify.setUser(this, m.optString("u").ifBlank { null })
             "seen" -> MatixNotify.markSeen(this, m.optLong("at"))
             "notify" -> {

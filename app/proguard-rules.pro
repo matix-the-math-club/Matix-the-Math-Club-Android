@@ -14,3 +14,5 @@
 # Readable crash stack traces in Play Console
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+# Our own class and function names stay readable in PostHog crash reports without uploading a mapping file
+-keepnames class com.matixmathclubappandroid.app.** { *; }

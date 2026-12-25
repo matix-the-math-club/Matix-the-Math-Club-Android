@@ -72,6 +72,6 @@ dependencies {
     implementation("com.google.android.play:app-update:2.1.0")
     // app-update brings a very old Fragment library (lint error with registerForActivityResult): use a current one
     constraints { implementation("androidx.fragment:fragment:1.8.4") }
-    // MAT-24: Sentry error reporting (crashes and ANRs). No NDK package: the app ships no native code of its own.
-    implementation("io.sentry:sentry-android-core:8.68.0")
+    // Crashes of the native side go to PostHog (MatixErrors.kt)
+    implementation("com.posthog:posthog-android:4.7.0")
 }

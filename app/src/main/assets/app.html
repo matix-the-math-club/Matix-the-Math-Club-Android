@@ -4,10 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Matix — Workspace</title>
-<!-- MAT-24: Sentry error reporting, started first so it sees early errors. SDK 11.26.0 bundled locally (works offline). -->
-<script src="js/vendor/sentry.tracing.min.js"></script>
+<!-- matix-stats.js is loaded early so it sees early errors (they go to PostHog) -->
 <script src="js/matix-version.js"></script>
-<script src="js/matix-sentry.js"></script>
 <script src="js/matix-stats.js"></script>
 <!-- the "Update Matix" page: /config/minVersion in Firebase -->
 <script src="js/matix-update.js"></script>
