@@ -148,13 +148,6 @@
   .hint-item h3{font-size:1rem;margin-bottom:4px}
   .hint-item p{color:#565450;font-size:.93rem;white-space:pre-wrap}
   .hint-item .meta{font-size:.74rem;color:var(--muted);margin-top:8px;display:flex;gap:10px;align-items:center}
-  .idea-item{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--border);border-radius:10px;padding:13px 15px;margin-bottom:10px;background:#fff}
-  .idea-item .vote{display:flex;flex-direction:column;align-items:center;gap:2px;flex-shrink:0}
-  .idea-item .vote button{border:1px solid var(--border);background:var(--soft);border-radius:7px;width:34px;height:30px;font-size:.9rem}
-  .idea-item .vote button:hover{background:var(--hover)}
-  .idea-item .vote b{font-size:.85rem}
-  .idea-item .txt{flex:1}
-  .idea-item .txt .by{font-size:.75rem;color:var(--muted);margin-top:5px}
   .chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:18px}
   .chip{font-size:.8rem;font-weight:600;padding:6px 13px;border-radius:20px;border:1px solid var(--border);background:#fff;color:var(--muted);cursor:pointer}
   .chip.active{background:var(--brand);color:#fff;border-color:transparent}
@@ -282,28 +275,8 @@ body.dark{background:linear-gradient(180deg,#191919,#141414)}
 .u-hero .av-badge{width:22px;height:22px;left:-2px;bottom:-2px}
 .u-hero .av-badge svg{width:19px;height:19px}
 .u-contrib{display:flex;flex-direction:column;gap:8px}
-.bug{display:flex;gap:12px;padding:14px;border:1px solid var(--border);border-radius:12px;margin-bottom:10px;background:var(--soft)}
-.bug .vote{display:flex;flex-direction:column;align-items:center;gap:2px;flex-shrink:0}
-.bug .vote button{width:30px;height:26px;border:1px solid var(--border);background:transparent;border-radius:7px;color:var(--muted)}
-.bug .vote b{font-size:.8rem}
-.bug-b{flex:1;min-width:0}
-.bug-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.bug-h b{font-size:.98rem}
-.bug-st{font-size:.68rem;font-weight:800;color:#fff;padding:2px 8px;border-radius:99px;text-transform:uppercase;letter-spacing:.04em}
-.bug-t{font-size:.9rem;margin-top:4px;white-space:pre-wrap;word-wrap:break-word}
-.bug-reps{margin-top:8px;border-left:2px solid var(--border);padding-left:10px;display:flex;flex-direction:column;gap:6px}
-.bug-rep{font-size:.86rem}
-.bug-rep .wh{font-size:.7rem;color:var(--muted);margin-left:6px}
-.bug-acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-.bug-form{margin-top:8px}
 .u-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px}
 .u-row .t{flex:1;min-width:0;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.u-cmt{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
-.u-cmt:last-child{border-bottom:0}
-.u-cmt .b{flex:1;min-width:0}
-.u-cmt .who{font-weight:700;font-size:.82rem}
-.u-cmt .tx{font-size:.9rem;margin-top:2px;word-wrap:break-word}
-.u-cmt .wh{font-size:.72rem;color:var(--muted);margin-top:3px}
 .u-name{font-weight:700;font-size:.92rem}
 /* ===== users directory ===== */
 .u-stats{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 4px}
@@ -3366,36 +3339,15 @@ function gamesCreate(c){
    IDEAS
    ===================================================================== */
 var IDEA_SEEDS=['A daily math streak tracker with badges','Multiplayer “math fight” tournaments with a live leaderboard','A flashcard maker that turns any lesson into a quiz','Voice-controlled mental-math trainer','A “math meme of the day” generator','Custom avatars you unlock with points','A study-buddy matcher for club members','Weekly puzzle with a hidden club-wide reward','A graphing calculator playground','AR-style geometry shape explorer','A “teach a friend” mode where you record mini lessons','Points shop to redeem real club perks'];
-function renderIdeas(c){
-  c.innerHTML='<div class="wrap"><div class="page-title"><span class="emoji">💡</span>Ideas</div><div class="page-sub">Suggest features for the Matix app. Everyone can post and vote. Need inspiration? Grab a spark below.</div>'+
-    '<div class="callout"><div class="ci">✨</div><div style="flex:1"><h3>Need an idea?</h3><p id="ideaSpark">Click “Spark” for a fresh app idea you can post.</p></div><button class="btn ghost sm" id="sparkBtn">Spark</button></div>'+
-    '<div class="card"><label class="fl">Share an idea</label><textarea id="ideaText" rows="2" placeholder="What should we build next?"></textarea><div class="err" id="ideaErr"></div><button class="btn" id="ideaAdd" style="margin-top:10px">Post idea</button></div>'+
-    '<h2 style="font-size:1.15rem;font-weight:800;margin:22px 0 12px">Community ideas</h2><div id="ideaList">Loading…</div></div>';
-  $('sparkBtn').onclick=function(){var s=IDEA_SEEDS[Math.floor(Math.random()*IDEA_SEEDS.length)];$('ideaSpark').textContent='💡 '+s;$('ideaText').value=s;};
-  $('ideaAdd').onclick=function(){var t=$('ideaText').value.trim();if(!t){$('ideaErr').textContent='Write an idea first.';return;}var b=$('ideaAdd');b.disabled=true;fbPost('/ideas',{text:t,by:ME,at:Date.now(),votes:1,voters:{}}).then(function(){renderIdeas(c);});};
-  loadIdeas();
-}
-function loadIdeas(){
-  /* 1.2.7 (43): ideas live in the main database (/ideas). Ideas still only on the old ideas board are listed too,
-     and their votes and deletes go back there, until the owner copies them over (FIREBASE_LOCKDOWN_PLAN.md step 3b). */
-  Promise.all([fbGet('/ideas'),fbGet('/ideas',IDEAS_FB)]).then(function(r){
-    var o={},k,src={};for(k in (r[1]||{})){o[k]=r[1][k];src[k]=IDEAS_FB;}for(k in (r[0]||{})){o[k]=r[0][k];src[k]=undefined;}
-    var arr=Object.keys(o).filter(function(k){return o[k]&&typeof o[k]==='object';}).map(function(k){var v=o[k];v.id=k;v._db=src[k];if(!v.by&&v.author)v.by=v.author;return v;});
-    arr.sort(function(a,b){return (b.votes||0)-(a.votes||0)||(b.at||0)-(a.at||0);});
-    var l=$('ideaList');if(!l)return;
-    if(!arr.length){l.innerHTML='<div class="empty"><div class="big">💡</div>No ideas yet — post the first one!</div>';return;}
-    l.innerHTML=arr.map(function(it){var voted=it.voters&&it.voters[ME];return '<div class="idea-item" data-sfk="idea" data-sfby="'+esc(normUser(it.by))+'" data-sfref="ideas/'+esc(it.id)+'"><div class="vote"><button data-vote="'+it.id+'" '+(voted?'style="opacity:.5" disabled':'')+'>▲</button><b>'+(it.votes||0)+'</b></div><div class="txt">'+esc(it.text||'')+'<div class="by">by @'+esc(it.by||'?')+' · '+timeAgo(it.at)+'</div></div>'+((isOwner()||it.by===ME)?'<button class="btn sm danger" data-idel="'+it.id+'">Delete</button>':'')+'</div>';}).join('');
-    l.querySelectorAll('[data-vote]').forEach(function(b){b.onclick=function(){var id=b.dataset.vote;var cur=arr.filter(function(x){return x.id===id;})[0]||{};var voters=cur.voters||{};voters[ME]=true;fbPatch('/ideas/'+id,{votes:(cur.votes||0)+1,voters:voters},cur._db).then(loadIdeas);};});
-    l.querySelectorAll('[data-idel]').forEach(function(b){b.onclick=function(){customConfirm('Delete this idea?',function(){fbDel('/ideas/'+b.dataset.idel,(arr.filter(function(x){return x.id===b.dataset.idel;})[0]||{})._db).then(function(){loadIdeas();toast('Idea deleted');});});};});
-  });
-}
+/* 1.3.0 (MAT-90): ideas go only to the owners. The page is in js/matix-safety.js */
+function renderIdeas(c){mxSafety.box(c,'idea');}
 
 /* =====================================================================
    MESSAGES (notifications feed — ported)
    ===================================================================== */
-var TYPE_META={follower:{icon:'➕',color:'#38bdf8',label:'New follower'},joined:{icon:'🎉',color:'#34d399',label:'New member joined'},role:{icon:'🎖',color:'#fbbf24',label:'Role change'},changelog:{icon:'📜',color:'#60a5fa',label:'Changelog update'},comment:{icon:'💬',color:'#a78bfa',label:'Profile comment'},points:{icon:'⭐',color:'#f59e0b',label:'Points'},meme:{icon:'😂',color:'#facc15',label:'Joke / meme'},lesson:{icon:'📚',color:'#22d3ee',label:'New lesson'},deleted:{icon:'🗑',color:'#f87171',label:'User removed'},quiz_result:{icon:'🎯',color:'#10b981',label:'Quiz completed (Award points)'},points_request:{icon:'📊',color:'#f59e0b',label:'Point requests to approve'},approval_request:{icon:'📝',color:'#facc15',label:'Requests to approve'},chat:{icon:'💬',color:'#00a884',label:'Chat message'}};
-var NOTIF_ORDER=['follower','joined','role','changelog','comment','points','meme','lesson','deleted','points_request','approval_request','chat'];
-var MSG_CHIPS=[{id:'all',label:'All',types:null},{id:'follower',label:'Follows',types:['follower']},{id:'joined',label:'Members',types:['joined']},{id:'comment',label:'Comments',types:['comment']},{id:'role',label:'Roles',types:['role','approval_request']},{id:'points',label:'Points',types:['points','points_request']},{id:'meme',label:'Memes',types:['meme']},{id:'lesson',label:'Lessons',types:['lesson']},{id:'changelog',label:'Updates',types:['changelog']}];
+var TYPE_META={follower:{icon:'➕',color:'#38bdf8',label:'New follower'},joined:{icon:'🎉',color:'#34d399',label:'New member joined'},role:{icon:'🎖',color:'#fbbf24',label:'Role change'},changelog:{icon:'📜',color:'#60a5fa',label:'Changelog update'},idea:{icon:'💡',color:'#fb923c',label:'New idea'},bug:{icon:'🐞',color:'#f87171',label:'New bug report'},points:{icon:'⭐',color:'#f59e0b',label:'Points'},meme:{icon:'😂',color:'#facc15',label:'Joke / meme'},lesson:{icon:'📚',color:'#22d3ee',label:'New lesson'},deleted:{icon:'🗑',color:'#f87171',label:'User removed'},quiz_result:{icon:'🎯',color:'#10b981',label:'Quiz completed (Award points)'},points_request:{icon:'📊',color:'#f59e0b',label:'Point requests to approve'},approval_request:{icon:'📝',color:'#facc15',label:'Requests to approve'},chat:{icon:'💬',color:'#00a884',label:'Chat message'}};
+var NOTIF_ORDER=['follower','joined','role','changelog','points','meme','lesson','deleted','points_request','approval_request','chat'];
+var MSG_CHIPS=[{id:'all',label:'All',types:null},{id:'follower',label:'Follows',types:['follower']},{id:'joined',label:'Members',types:['joined']},{id:'role',label:'Roles',types:['role','approval_request']},{id:'points',label:'Points',types:['points','points_request']},{id:'meme',label:'Memes',types:['meme']},{id:'lesson',label:'Lessons',types:['lesson']},{id:'changelog',label:'Updates',types:['changelog']}];
 var msgFilter='all',msgEvents=[],msgProfiles={},msgPrefs={},msgSeen=0,msgOwner=false,msgApprove=false;
 function loadPrefs(){var p={};try{p=JSON.parse(localStorage.getItem('mx_notif_prefs_'+ME)||'{}')||{};}catch(e){}NOTIF_ORDER.forEach(function(k){if(p[k]===undefined)p[k]=true;});return p;}
 function savePrefs(){try{localStorage.setItem('mx_notif_prefs_'+ME,JSON.stringify(msgPrefs));}catch(e){}}
@@ -3404,15 +3356,14 @@ function renderMessages(c){
   var messageTarget=$('msgBody');
   msgPrefs=loadPrefs();
   try{msgSeen=parseInt(localStorage.getItem('mx_messages_seen_'+ME)||'0',10)||0;}catch(e){msgSeen=0;}
-  Promise.all([fbGet('/follows/'+encodeURIComponent(ME)),fbMembers(),fbGet('/profiles'),fbGet('/profile_comments/'+encodeURIComponent(ME)),fbGet('/notifications/'+encodeURIComponent(ME)),fbGet('/changelog'),fbGet('/funny_memes'),fbGet('/lessons'),fbGet('/deletions'),fbGet('/roles/'+encodeURIComponent(ME))]).then(function(res){
+  Promise.all([fbGet('/follows/'+encodeURIComponent(ME)),fbMembers(),fbGet('/profiles'),fbGet('/notifications/'+encodeURIComponent(ME)),fbGet('/changelog'),fbGet('/funny_memes'),fbGet('/lessons'),fbGet('/deletions'),fbGet('/roles/'+encodeURIComponent(ME))]).then(function(res){
     if(!messageTarget||$('msgBody')!==messageTarget)return;
-    var follows=res[0]||{},members=res[1]||{},comments=res[3]||{},stored=res[4]||{},changelog=res[5]||{},memes=res[6]||{},lessons=res[7]||{},dels=res[8]||{};
-    msgOwner=(res[9]==='owner'||isOwner());msgApprove=msgOwner||res[9]==='manager';msgProfiles=res[2]||{};
+    var follows=res[0]||{},members=res[1]||{},stored=res[3]||{},changelog=res[4]||{},memes=res[5]||{},lessons=res[6]||{},dels=res[7]||{};
+    msgOwner=(res[8]==='owner'||isOwner());msgApprove=msgOwner||res[8]==='manager';msgProfiles=res[2]||{};
     msgEvents=[];
     Object.keys(follows).forEach(function(k){var f=follows[k],u=normUser(k);if(!u||u===ME)return;msgEvents.push({type:'follower',user:u,at:(f&&f.at)||0});});
     /* "@x joined Matix" lines are for owners only: teachers and school admins were flooded with every new member */
     if(isOwner())Object.keys(members).forEach(function(k){var u=normUser(k);if(!u||u===ME)return;var jt=members[k]&&members[k].joinedAt;if(!jt)return;msgEvents.push({type:'joined',user:u,at:jt});});
-    Object.keys(comments).forEach(function(k){var cm=comments[k];if(!cm)return;var u=normUser(cm.by);if(u===ME)return;msgEvents.push({type:'comment',user:u,at:cm.at||0,text:cm.text||''});});
     Object.keys(stored).forEach(function(k){var s=stored[k];if(!s)return;var ev={type:s.type||'role',at:s.at||0,title:s.title||'Notification',body:s.body||'',notifKey:k};['user','from','targetUser','requestId','requestedBy','amount','rewardId','rewardName','prevValue','prevRole'].forEach(function(f){if(s[f]!==undefined)ev[f]=s[f];});msgEvents.push(ev);});
     Object.keys(changelog).forEach(function(k){var cl=changelog[k];if(!cl)return;msgEvents.push({type:'changelog',at:cl.at||0,title:'📜 '+(cl.title||'Changelog update'),body:cl.description||''});});
     Object.keys(memes).forEach(function(k){var mm=memes[k];if(!mm)return;var by=normUser(mm.postedBy);if(by===ME)return;msgEvents.push({type:'meme',at:mm.createdAt||0,title:'😂 New joke / meme',body:(mm.title?'“'+mm.title+'”':'A new meme was posted')+' — @'+(mm.postedBy||'?')});});
@@ -5962,20 +5913,19 @@ function avatarHtml(u,i,cls){
 var USERS_CACHE=null;
 function loadUsersData(){
   if(USERS_CACHE)return Promise.resolve(USERS_CACHE);
-  return Promise.all([fbMembers(),fbGet('/roles'),fbGet('/profiles'),fbGet('/hubprojects'),fbGet('/points'),fbGet('/follows'),fbGet('/lessons'),fbGet('/funny_memes'),fbGet('/profile_comments'),fbGet('/ideas',IDEAS_FB)]).then(function(res){
-    var members=res[0]||{},roles=res[1]||{},profiles=res[2]||{},games=res[3]||{},points=res[4]||{},follows=res[5]||{},lessons=res[6]||{},memes=res[7]||{},pcomments=res[8]||{},ideas=res[9]||{};
+  return Promise.all([fbMembers(),fbGet('/roles'),fbGet('/profiles'),fbGet('/hubprojects'),fbGet('/points'),fbGet('/follows'),fbGet('/lessons'),fbGet('/funny_memes')]).then(function(res){
+    var members=res[0]||{},roles=res[1]||{},profiles=res[2]||{},games=res[3]||{},points=res[4]||{},follows=res[5]||{},lessons=res[6]||{},memes=res[7]||{};
     var map={};
     Object.keys(members).forEach(function(u){var m=members[u]||{};map[u]={testUser:m.testUser!==false,joinedAt:m.joinedAt||null};});
     function ensureUser(n){n=normUser(n||'');if(!n)return;if(!map[n])map[n]={testUser:true,joinedAt:null};}
     Object.keys(profiles).forEach(ensureUser);
     Object.keys(lessons).forEach(function(k){ensureUser((lessons[k]||{}).createdBy);});
-    Object.keys(ideas).forEach(function(k){var d=ideas[k]||{};ensureUser(d.by||d.createdBy);});
     Object.keys(memes).forEach(function(k){ensureUser((memes[k]||{}).postedBy);});
     Object.keys(map).forEach(function(u){
       var p=profiles[u]||{};var e=map[u];
       e.role=roles[u]||'user';
       e.bio=p.bio||p.about||'';e.emoji=safeEmoji(p.emoji||p.avatar);e.img=profileImg(p);e.hasBadge=!!p.hasBadge;e.frame=p.frame;e.nameColor=p.nameColor;e.badges=p.badges;e.title=p.title;
-      e.lessons=[];e.ideas=[];e.memes=0;e.comments=[];
+      e.lessons=[];e.memes=0;
       e.points=(points[u]&&(points[u].total!=null?points[u].total:points[u]))||0;
       if(typeof e.points!=='number')e.points=0;
       e.following=follows[u]?Object.keys(follows[u]).length:0;
@@ -5984,17 +5934,7 @@ function loadUsersData(){
     Object.keys(follows).forEach(function(a){Object.keys(follows[a]||{}).forEach(function(b){b=normUser(b);if(map[b])map[b].followers++;});});
     Object.keys(games).forEach(function(k){var g=games[k]||{};var a=normUser(g.author||'');if(map[a])map[a].games.push({id:k,name:g.name||'Untitled',loves:g.loves||0,published:g.published!==false});});
     Object.keys(lessons).forEach(function(k){var L=lessons[k]||{};var a=normUser(L.createdBy||'');if(map[a])map[a].lessons.push({id:k,title:L.title||L.name||'Untitled lesson'});});
-    Object.keys(ideas).forEach(function(k){var d=ideas[k]||{};var a=normUser(d.by||d.createdBy||'');if(map[a])map[a].ideas.push({id:k,text:d.text||'',votes:d.votes||0});});
     Object.keys(memes).forEach(function(k){var m2=memes[k]||{};var a=normUser(m2.postedBy||'');if(map[a])map[a].memes++;});
-    Object.keys(pcomments).forEach(function(t){
-      var tgt=normUser(t),bag=pcomments[t];
-      if(!map[tgt]||!bag||typeof bag!=='object')return;
-      Object.keys(bag).forEach(function(cid){
-        var cm=bag[cid]||{};
-        map[tgt].comments.push({id:cid,by:normUser(cm.by||cm.author||cm.username||''),text:cm.text||cm.comment||cm.message||'',at:cm.at||cm.createdAt||cm.time||0});
-      });
-      map[tgt].comments.sort(function(x,y){return (y.at||0)-(x.at||0);});
-    });
     USERS_CACHE={map:map,names:Object.keys(map).sort(function(a,b){if(a==='ghadi')return -1;if(b==='ghadi')return 1;return a<b?-1:(a>b?1:0);})};
     return USERS_CACHE;
   });
@@ -6050,146 +5990,26 @@ function usersDetail(c,u){
     var own=OWNERS.indexOf(u)>-1;
     var h='<div class="u-hero'+(own?' owner':'')+'">'+avatarHtml(u,i,'u-hero-av')+'<div><div class="u-hero-name"'+(mxNameColor(i)?' style="color:'+mxNameColor(i)+'"':'')+'>@'+esc(u)+(mxBadgesTxt(i)&&window.mxBadgeIcons?' <span class="mx-bdg">'+mxBadgeIcons(i)+'</span>':'')+'</div>'+(typeof i.title==='string'&&i.title?'<div class="mx-ttl">'+(window.mxIcon?mxIcon('crown',13,'#ca8a04'):'')+' '+esc(i.title)+'</div>':'')+'<span class="rolechip'+(own?' own':'')+'">'+esc(own?'owner':i.role)+'</span>'+(i.joinedAt?'<div class="u-hero-sub">Joined '+timeAgo(i.joinedAt)+'</div>':'')+'</div></div>';
     if(i.bio)h+='<div class="card" style="margin-top:14px"><b style="font-size:.8rem;color:var(--muted)">ABOUT</b><p style="margin:6px 0 0">'+esc(i.bio)+'</p></div>';
-    h+='<div class="u-stats" style="margin-top:14px"><div class="u-stat"><b>'+i.games.length+'</b><span>games</span></div><div class="u-stat"><b>'+(i.lessons||[]).length+'</b><span>lessons</span></div><div class="u-stat"><b>'+(i.ideas||[]).length+'</b><span>ideas</span></div><div class="u-stat"><b>'+i.points+'</b><span>points</span></div><div class="u-stat"><b>'+i.followers+'</b><span>followers</span></div><div class="u-stat"><b>'+i.following+'</b><span>following</span></div></div>';
+    h+='<div class="u-stats" style="margin-top:14px"><div class="u-stat"><b>'+i.games.length+'</b><span>games</span></div><div class="u-stat"><b>'+(i.lessons||[]).length+'</b><span>lessons</span></div><div class="u-stat"><b>'+i.points+'</b><span>points</span></div><div class="u-stat"><b>'+i.followers+'</b><span>followers</span></div><div class="u-stat"><b>'+i.following+'</b><span>following</span></div></div>';
     h+='<h3 style="margin:22px 0 10px;font-weight:800">🎮 Games by @'+esc(u)+'</h3>';
     if(!i.games.length)h+='<div class="empty" style="padding:26px">No games yet.</div>';
-    else{h+='<div class="u-games">';i.games.forEach(function(g){h+='<div class="u-game" data-g="'+esc(g.id)+'"><span>🎮</span><div style="flex:1;min-width:0"><div class="u-game-n">'+esc(g.name)+'</div><div class="sub">❤ '+g.loves+(g.published?'':' · draft')+'</div></div><span class="u-view">Open →</span></div>';});h+='</div>';}
-    var LS=i.lessons||[],ID=i.ideas||[],CM=i.comments||[];
+    else{h+='<div class="u-games">';i.games.forEach(function(g){h+='<div class="u-game" data-g="'+esc(g.id)+'"><span>🎮</span><div style="flex:1;min-width:0"><div class="u-game-n">'+esc(g.name)+'</div>'+(g.published?'':'<div class="sub">draft</div>')+'</div><span class="u-view">Open →</span></div>';});h+='</div>';}
+    var LS=i.lessons||[];
     if(LS.length){
       h+='<h3 style="margin:22px 0 10px;font-weight:800">📚 Lessons by @'+esc(u)+'</h3><div class="u-contrib">';
       LS.forEach(function(L){h+='<div class="u-row"><span>📘</span><div class="t">'+esc(L.title)+'</div></div>';});
       h+='</div>';
     }
-    if(ID.length){
-      h+='<h3 style="margin:22px 0 10px;font-weight:800">💡 Ideas by @'+esc(u)+'</h3><div class="u-contrib">';
-      ID.forEach(function(d){h+='<div class="u-row"><span>💡</span><div class="t">'+esc(d.text)+'</div><span class="sub">▲ '+d.votes+'</span></div>';});
-      h+='</div>';
-    }
     if(i.memes)h+='<div class="card" style="margin-top:14px">😂 Posted <b>'+i.memes+'</b> meme'+(i.memes===1?'':'s')+' to the club.</div>';
-    h+='<h3 style="margin:22px 0 10px;font-weight:800">💬 Comments on @'+esc(u)+'</h3>';
-    if(!CM.length)h+='<div class="empty" style="padding:26px">No comments yet.</div>';
-    else{
-      h+='<div class="card">';
-      CM.forEach(function(cm){
-        var au=d.map[cm.by]||{};
-        h+='<div class="u-cmt" data-sfk="comment" data-sfby="'+esc(normUser(cm.by))+'" data-sfref="profile_comments/'+esc(u)+'/'+esc(cm.id)+'">'+avatarHtml(cm.by||'?',au)+'<div class="b"><div class="who">@'+esc(cm.by||'someone')+'</div><div class="tx">'+esc(cm.text)+'</div>'+(cm.at?'<div class="wh">'+timeAgo(cm.at)+'</div>':'')+'</div></div>';
-      });
-      h+='</div>';
-    }
     $('usOne').className='';$('usOne').innerHTML=h;
     document.querySelectorAll('[data-g]').forEach(function(n){n.onclick=function(){openTab({kind:'game',refId:n.dataset.g,title:n.querySelector('.u-game-n').textContent});};});
   });
 }
 
 /* =====================================================================
-   BUGS - members report problems and talk about them
+   BUGS - members report problems to the owners. Private (MAT-90): the page is in js/matix-safety.js
    ===================================================================== */
-var BUG_STATUS={open:{l:'Open',c:'#e0762b'},fixed:{l:'Fixed',c:'#1f9d55'}};
-var bugFilter='all';
-
-function renderBugs(c){
-  c.innerHTML='<div class="wrap"><div class="page-title"><span class="emoji">\uD83D\uDC1E</span>Bugs</div>'+
-    '<div class="page-sub">Something broken or acting weird? Report it here so it can get fixed. Everyone can post and reply.</div>'+
-    '<div class="card"><label class="fl">Report a bug</label>'+
-    '<input id="bugTitle" placeholder="Short summary \u2014 e.g. My game won\'t save">'+
-    '<textarea id="bugText" rows="3" style="margin-top:8px" placeholder="What happened? What were you doing just before it broke?"></textarea>'+
-    '<div class="err" id="bugErr"></div>'+
-    '<button class="btn" id="bugAdd" style="margin-top:10px">Report it</button></div>'+
-    '<div class="u-toolbar" style="margin-top:18px"><div class="seg" id="bugSeg">'+
-    '<button data-f="all" class="active">All</button><button data-f="open">Open</button><button data-f="fixed">Fixed</button>'+
-    '</div></div><div id="bugList">Loading\u2026</div></div>';
-
-  $('bugAdd').onclick=function(){
-    var t=$('bugTitle').value.trim(),d=$('bugText').value.trim();
-    if(!t){$('bugErr').textContent='Give it a short summary first.';return;}
-    var b=$('bugAdd');b.disabled=true;b.textContent='Sending\u2026';
-    fbPost('/bugs',{title:t,text:d,by:ME,at:Date.now(),status:'open',votes:1,voters:{},replies:{}}).then(function(){
-      toast('Bug reported \u2014 thanks!','ok');renderBugs(c);
-    });
-  };
-  document.querySelectorAll('#bugSeg button').forEach(function(b){
-    b.onclick=function(){
-      bugFilter=b.dataset.f;
-      document.querySelectorAll('#bugSeg button').forEach(function(x){x.classList.remove('active');});
-      b.classList.add('active');loadBugs();
-    };
-  });
-  loadBugs();
-}
-
-function loadBugs(){
-  fbGet('/bugs').then(function(o){
-    o=o||{};
-    var arr=Object.keys(o).map(function(k){var v=o[k]||{};v.id=k;return v;});
-    if(bugFilter!=='all')arr=arr.filter(function(b){return (b.status||'open')===bugFilter;});
-    arr.sort(function(a,b){
-      var ao=(a.status||'open')==='open'?0:1,bo=(b.status||'open')==='open'?0:1;
-      return ao-bo||(b.votes||0)-(a.votes||0)||(b.at||0)-(a.at||0);
-    });
-    var l=$('bugList');if(!l)return;
-    if(!arr.length){
-      l.innerHTML='<div class="empty"><div class="big">\uD83C\uDF89</div>'+(bugFilter==='all'?'No bugs reported \u2014 nice!':'Nothing here.')+'</div>';
-      return;
-    }
-    l.innerHTML=arr.map(function(it){
-      var st=BUG_STATUS[it.status||'open']||BUG_STATUS.open;
-      var voted=it.voters&&it.voters[ME];
-      var mine=(it.by===ME);
-      var reps=it.replies?Object.keys(it.replies).map(function(k){var r=it.replies[k]||{};r.id=k;return r;}):[];
-      reps.sort(function(a,b){return (a.at||0)-(b.at||0);});
-      var h='<div class="bug" data-sfk="bug" data-sfby="'+esc(normUser(it.by))+'" data-sfref="bugs/'+esc(it.id)+'">'+
-        '<div class="vote"><button data-bvote="'+it.id+'" '+(voted?'style="opacity:.5" disabled':'')+' title="Happened to me too">\u25B2</button><b>'+(it.votes||0)+'</b></div>'+
-        '<div class="bug-b">'+
-        '<div class="bug-h"><b>'+esc(it.title||'Untitled')+'</b><span class="bug-st" style="background:'+st.c+'">'+st.l+'</span></div>'+
-        (it.text?'<div class="bug-t">'+esc(it.text)+'</div>':'')+
-        '<div class="by">by @'+esc(it.by||'?')+' \u00B7 '+timeAgo(it.at)+(reps.length?' \u00B7 \uD83D\uDCAC '+reps.length:'')+'</div>';
-      if(reps.length){
-        h+='<div class="bug-reps">';
-        reps.forEach(function(r){
-          h+='<div class="bug-rep" data-sfk="reply" data-sfby="'+esc(normUser(r.by))+'" data-sfref="bugs/'+esc(it.id)+'/replies/'+esc(r.id)+'"><b>@'+esc(r.by||'?')+'</b> '+esc(r.text||'')+'<span class="wh">'+timeAgo(r.at)+'</span></div>';
-        });
-        h+='</div>';
-      }
-      h+='<div class="bug-acts">'+
-        '<button class="btn ghost sm" data-brep="'+it.id+'">\uD83D\uDCAC Reply</button>'+
-        (isOwner()?'<button class="btn ghost sm" data-bst="'+it.id+'" data-cur="'+esc(it.status||'open')+'">'+((it.status||'open')==='open'?'\u2705 Mark fixed':'\u21A9\uFE0F Reopen')+'</button>':'')+
-        ((isOwner()||mine)?'<button class="btn sm danger" data-bdel="'+it.id+'">Delete</button>':'')+
-        '</div><div class="bug-form" id="bf-'+it.id+'"></div></div></div>';
-      return h;
-    }).join('');
-
-    l.querySelectorAll('[data-bvote]').forEach(function(b){b.onclick=function(){
-      var id=b.dataset.bvote,cur=arr.filter(function(x){return x.id===id;})[0]||{},v=cur.voters||{};
-      v[ME]=true;fbPatch('/bugs/'+id,{votes:(cur.votes||0)+1,voters:v}).then(loadBugs);
-    };});
-
-    l.querySelectorAll('[data-bst]').forEach(function(b){b.onclick=function(){
-      var id=b.dataset.bst,nx=(b.dataset.cur==='open')?'fixed':'open';
-      fbPatch('/bugs/'+id,{status:nx}).then(function(){toast(nx==='fixed'?'Marked as fixed':'Reopened','ok');loadBugs();});
-    };});
-
-    l.querySelectorAll('[data-bdel]').forEach(function(b){b.onclick=function(){
-      customConfirm('Delete this bug report?',function(){
-        fbDel('/bugs/'+b.dataset.bdel).then(function(){toast('Bug deleted');loadBugs();});
-      },{danger:true,okText:'Delete'});
-    };});
-
-    l.querySelectorAll('[data-brep]').forEach(function(b){b.onclick=function(){
-      var id=b.dataset.brep,box=$('bf-'+id);
-      if(!box)return;
-      if(box.innerHTML){box.innerHTML='';return;}
-      box.innerHTML='<textarea rows="2" placeholder="Add what you know\u2026"></textarea>'+
-        '<button class="btn sm" style="margin-top:6px">Post reply</button>';
-      var ta=box.querySelector('textarea'),btn=box.querySelector('button');
-      ta.focus();
-      btn.onclick=function(){
-        var v=ta.value.trim();if(!v)return;
-        btn.disabled=true;
-        fbPost('/bugs/'+id+'/replies',{by:ME,text:v,at:Date.now()}).then(function(){loadBugs();});
-      };
-    };});
-  });
-}
+function renderBugs(c){mxSafety.box(c,'bug');}
 
 /* ---------- THEME (dark mode) ---------- */
 var THEME_KEY='matix_theme';
@@ -8315,7 +8135,7 @@ var LB_COLORS=['pink','purple','blue','orange'];
 var LB_DEFAULT_FEATURED=[
   {icon:'\uD83E\uDD89',title:'Math Learn',sub:'Find your level, then follow your own course with videos, practice and a game for every chapter.',color:'pink',open:{kind:'learn'}},
   {icon:'\uD83C\uDFAE',title:'Games',sub:'Math games come along the way in Math Learn: watch, practise, then play.',color:'blue',open:{kind:'games'}},
-  {icon:'\uD83D\uDCA1',title:'Ideas',sub:'Suggest features and vote on what Matix builds next.',color:'orange',open:{kind:'ideas'}}
+  {icon:'\uD83D\uDCA1',title:'Ideas',sub:'Tell the club owners what Matix should build next.',color:'orange',open:{kind:'ideas'}}
 ];
 function lbOpenTarget(o){
   o=o||{};
@@ -8388,7 +8208,7 @@ function lbPaintFeatured(){
 function lbPaintGrid(){
   var g=$('lbGrid');if(!g)return;
   g.innerHTML='';
-  var subs={games:'Play & build',ideas:'Suggest & vote',learn:'Lessons, videos + practice',points:'Leaderboard',theme:'Matix colours',translate:'AR \u00B7 EN \u00B7 FR \u2014 made by us',discussions:'Talk math',chat:'Rooms & calls',messages:'Your inbox',users:'The club',bugs:'Report a problem'};
+  var subs={games:'Play & build',ideas:'Suggest a feature',learn:'Lessons, videos + practice',points:'Leaderboard',theme:'Matix colours',translate:'AR \u00B7 EN \u00B7 FR \u2014 made by us',discussions:'Talk math',chat:'Rooms & calls',messages:'Your inbox',users:'The club',bugs:'Report a problem'};
   STATIC.concat(isOwner()?OWNER_SECTIONS:[]).forEach(function(s){
     if(s.kind==='home')return;
     var t=el('button','lb-tile','<span class="ti">'+esc(s.icon)+'</span><b>'+esc(tr(s.name))+'</b><span>'+esc(tr(subs[s.kind]||'Open'))+'</span>');
@@ -8758,7 +8578,7 @@ function renderTheme(c){
    ===================================================================== */
 var MXPH={
   games:{tag:'Play, build and publish math games',c:'pink'},
-  ideas:{tag:'Suggest features and vote on what Matix builds next',c:'purple'},
+  ideas:{tag:'Tell the club owners what Matix should build next',c:'purple'},
   points:{tag:'Earn stars, climb the board, unlock rewards',c:'orange'},
   messages:{tag:'Your club inbox',c:'blue'},
   discussions:{tag:'Talk math with the whole club',c:'purple'},
@@ -9365,9 +9185,9 @@ var D = {
      detail:'The dictionary behind the translator was written by club members, not pulled from an outside service.\n\nIt works with no internet, it never sends your words anywhere, and the math words come out the way a teacher would say them.\n\nSwitch language any time and the whole app follows, not just the lesson.'},
     {word:'Ideas',
      heading:'You ask for it, the club builds it.',
-     lead:'Post an idea, watch it collect votes, and see it turn into a real part of Matix.',
+     lead:'Send an idea to the club owners, and see it turn into a real part of Matix.',
      cta:'Try it now',
-     detail:'Almost everything in Matix started as a member\u2019s idea on this board.\n\nPost what you wish existed, other members vote, and the ones people actually want get built next.\n\nYou can follow an idea from suggestion to shipped.'}
+     detail:'Almost everything in Matix started as a member\u2019s idea.\n\nSend what you wish existed. Only the club owners read it, and the best ideas get built next.'}
   ],
   cardsTitle:'What you can do inside',
   cardsLead:'Pick a category to see what the club has been building.',
