@@ -3384,7 +3384,7 @@ function loadIdeas(){
     arr.sort(function(a,b){return (b.votes||0)-(a.votes||0)||(b.at||0)-(a.at||0);});
     var l=$('ideaList');if(!l)return;
     if(!arr.length){l.innerHTML='<div class="empty"><div class="big">💡</div>No ideas yet — post the first one!</div>';return;}
-    l.innerHTML=arr.map(function(it){var voted=it.voters&&it.voters[ME];return '<div class="idea-item"><div class="vote"><button data-vote="'+it.id+'" '+(voted?'style="opacity:.5" disabled':'')+'>▲</button><b>'+(it.votes||0)+'</b></div><div class="txt">'+esc(it.text||'')+'<div class="by">by @'+esc(it.by||'?')+' · '+timeAgo(it.at)+'</div></div>'+((isOwner()||it.by===ME)?'<button class="btn sm danger" data-idel="'+it.id+'">Delete</button>':'')+'</div>';}).join('');
+    l.innerHTML=arr.map(function(it){var voted=it.voters&&it.voters[ME];return '<div class="idea-item" data-sfk="idea" data-sfby="'+esc(normUser(it.by))+'" data-sfref="ideas/'+esc(it.id)+'"><div class="vote"><button data-vote="'+it.id+'" '+(voted?'style="opacity:.5" disabled':'')+'>▲</button><b>'+(it.votes||0)+'</b></div><div class="txt">'+esc(it.text||'')+'<div class="by">by @'+esc(it.by||'?')+' · '+timeAgo(it.at)+'</div></div>'+((isOwner()||it.by===ME)?'<button class="btn sm danger" data-idel="'+it.id+'">Delete</button>':'')+'</div>';}).join('');
     l.querySelectorAll('[data-vote]').forEach(function(b){b.onclick=function(){var id=b.dataset.vote;var cur=arr.filter(function(x){return x.id===id;})[0]||{};var voters=cur.voters||{};voters[ME]=true;fbPatch('/ideas/'+id,{votes:(cur.votes||0)+1,voters:voters},cur._db).then(loadIdeas);};});
     l.querySelectorAll('[data-idel]').forEach(function(b){b.onclick=function(){customConfirm('Delete this idea?',function(){fbDel('/ideas/'+b.dataset.idel,(arr.filter(function(x){return x.id===b.dataset.idel;})[0]||{})._db).then(function(){loadIdeas();toast('Idea deleted');});});};});
   });
@@ -3413,7 +3413,7 @@ function renderMessages(c){
     /* "@x joined Matix" lines are for owners only: teachers and school admins were flooded with every new member */
     if(isOwner())Object.keys(members).forEach(function(k){var u=normUser(k);if(!u||u===ME)return;var jt=members[k]&&members[k].joinedAt;if(!jt)return;msgEvents.push({type:'joined',user:u,at:jt});});
     Object.keys(comments).forEach(function(k){var cm=comments[k];if(!cm)return;var u=normUser(cm.by);if(u===ME)return;msgEvents.push({type:'comment',user:u,at:cm.at||0,text:cm.text||''});});
-    Object.keys(stored).forEach(function(k){var s=stored[k];if(!s)return;var ev={type:s.type||'role',at:s.at||0,title:s.title||'Notification',body:s.body||'',notifKey:k};['user','targetUser','requestId','requestedBy','amount','rewardId','rewardName','prevValue','prevRole'].forEach(function(f){if(s[f]!==undefined)ev[f]=s[f];});msgEvents.push(ev);});
+    Object.keys(stored).forEach(function(k){var s=stored[k];if(!s)return;var ev={type:s.type||'role',at:s.at||0,title:s.title||'Notification',body:s.body||'',notifKey:k};['user','from','targetUser','requestId','requestedBy','amount','rewardId','rewardName','prevValue','prevRole'].forEach(function(f){if(s[f]!==undefined)ev[f]=s[f];});msgEvents.push(ev);});
     Object.keys(changelog).forEach(function(k){var cl=changelog[k];if(!cl)return;msgEvents.push({type:'changelog',at:cl.at||0,title:'📜 '+(cl.title||'Changelog update'),body:cl.description||''});});
     Object.keys(memes).forEach(function(k){var mm=memes[k];if(!mm)return;var by=normUser(mm.postedBy);if(by===ME)return;msgEvents.push({type:'meme',at:mm.createdAt||0,title:'😂 New joke / meme',body:(mm.title?'“'+mm.title+'”':'A new meme was posted')+' — @'+(mm.postedBy||'?')});});
     Object.keys(lessons).forEach(function(k){var ls=lessons[k];if(!ls)return;var by=normUser(ls.createdBy);if(by===ME)return;msgEvents.push({type:'lesson',at:ls.createdAt||0,title:'📚 New lesson',body:(ls.title||'Untitled')+' — by @'+(ls.createdBy||'ghadi')});});
@@ -6072,7 +6072,7 @@ function usersDetail(c,u){
       h+='<div class="card">';
       CM.forEach(function(cm){
         var au=d.map[cm.by]||{};
-        h+='<div class="u-cmt">'+avatarHtml(cm.by||'?',au)+'<div class="b"><div class="who">@'+esc(cm.by||'someone')+'</div><div class="tx">'+esc(cm.text)+'</div>'+(cm.at?'<div class="wh">'+timeAgo(cm.at)+'</div>':'')+'</div></div>';
+        h+='<div class="u-cmt" data-sfk="comment" data-sfby="'+esc(normUser(cm.by))+'" data-sfref="profile_comments/'+esc(u)+'/'+esc(cm.id)+'">'+avatarHtml(cm.by||'?',au)+'<div class="b"><div class="who">@'+esc(cm.by||'someone')+'</div><div class="tx">'+esc(cm.text)+'</div>'+(cm.at?'<div class="wh">'+timeAgo(cm.at)+'</div>':'')+'</div></div>';
       });
       h+='</div>';
     }
@@ -6137,7 +6137,7 @@ function loadBugs(){
       var mine=(it.by===ME);
       var reps=it.replies?Object.keys(it.replies).map(function(k){var r=it.replies[k]||{};r.id=k;return r;}):[];
       reps.sort(function(a,b){return (a.at||0)-(b.at||0);});
-      var h='<div class="bug">'+
+      var h='<div class="bug" data-sfk="bug" data-sfby="'+esc(normUser(it.by))+'" data-sfref="bugs/'+esc(it.id)+'">'+
         '<div class="vote"><button data-bvote="'+it.id+'" '+(voted?'style="opacity:.5" disabled':'')+' title="Happened to me too">\u25B2</button><b>'+(it.votes||0)+'</b></div>'+
         '<div class="bug-b">'+
         '<div class="bug-h"><b>'+esc(it.title||'Untitled')+'</b><span class="bug-st" style="background:'+st.c+'">'+st.l+'</span></div>'+
@@ -6146,7 +6146,7 @@ function loadBugs(){
       if(reps.length){
         h+='<div class="bug-reps">';
         reps.forEach(function(r){
-          h+='<div class="bug-rep"><b>@'+esc(r.by||'?')+'</b> '+esc(r.text||'')+'<span class="wh">'+timeAgo(r.at)+'</span></div>';
+          h+='<div class="bug-rep" data-sfk="reply" data-sfby="'+esc(normUser(r.by))+'" data-sfref="bugs/'+esc(it.id)+'/replies/'+esc(r.id)+'"><b>@'+esc(r.by||'?')+'</b> '+esc(r.text||'')+'<span class="wh">'+timeAgo(r.at)+'</span></div>';
         });
         h+='</div>';
       }
@@ -7392,7 +7392,7 @@ function mcPaint(jump){
     if(out&&!m._k&&m._failed)delBtn='<button class="mc-del" data-mcunsent="'+(+m.at||0)+'" title="'+esc(tr('Delete message'))+'">🗑</button>';
     var state=(out&&m._failed)?'⚠️ '+tr('Not sent, tap to retry'):(out&&m._sending)?tr('sending…'):'';
     var meta=state?'<span class="mc-meta">'+esc(state)+'</span>':(m.type==='sticker'?'':'<span class="mc-meta">'+mcTime(m.at)+tick+'</span>');
-    h+='<div class="'+cls+'"'+(out&&m._failed&&!m._k?' data-mcretry="'+(+m.at||0)+'" role="button" tabindex="0"':'')+'>'+delBtn+body+meta+'</div>';
+    h+='<div class="'+cls+'"'+(!out&&m._k?' data-sfk="message" data-sfby="'+esc(normUser(m.from))+'" data-sfm="'+esc(m._k)+'"':'')+(out&&m._failed&&!m._k?' data-mcretry="'+(+m.at||0)+'" role="button" tabindex="0"':'')+'>'+delBtn+body+meta+'</div>';
   });
   if(MC.otherTyping&&Date.now()-MC.otherTyping<7000)h+='<div class="mc-type"><i></i><i></i><i></i></div>';
   box.innerHTML=h;
@@ -9201,6 +9201,7 @@ function mx8Accept(){
       if(document.getElementById('mxCallIncoming')&&!document.getElementById('mxCallIncoming').classList.contains('hidden'))return;
       fbGet('/call_invites/'+encodeURIComponent(ME)).then(function(inv){
         if(!inv||!inv.from||Date.now()-(inv.at||0)>45000)return;
+        if(window.mxSafety&&mxSafety.blocked(inv.from))return;
         mx8Modal();
         window._mx8IncFrom=inv.from;
         document.getElementById('mxCallIncName').textContent='@'+inv.from;
@@ -12356,5 +12357,6 @@ var MXML5=(function(){
 <script src="js/matix-glass.js"></script>
 <script src="js/matix-stickers.js"></script>
 <script src="js/matix-points.js"></script>
+<script src="js/matix-safety.js"></script>
 </body>
 </html>

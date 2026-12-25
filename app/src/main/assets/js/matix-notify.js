@@ -42,6 +42,7 @@
             Object.keys(pings).forEach(function(from){
                 var p=pings[from]||{};
                 if((p.at||0)>last){
+                    if(W.mxSafety&&W.mxSafety.blocked(from))return;
                     show(from,p.name||from);
                     if(p.at>newest)newest=p.at;
                 }

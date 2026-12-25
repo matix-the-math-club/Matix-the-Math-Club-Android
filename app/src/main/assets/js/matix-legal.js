@@ -3,7 +3,7 @@
    Google Play requires a privacy policy link inside the app. It is shown:
    - on the sign-in / create-account screen
    - in Settings → About (as "About & Privacy", the whole page)
-   - in My User (with how to delete your account)
+   - in My User (with "Delete my account", matix-safety.js)
    - in the More menu
    Also: deleted-account backups are erased after 30 days, as the privacy
    policy says (runs when the owner opens the app).
@@ -13,7 +13,7 @@
 var D=document,W=window;
 var URL_PRIVACY='https://matixthemathclub.com/privacy/#privacy'; /* the Privacy policy part of the About & Privacy page */
 var URL_ABOUT='https://matixthemathclub.com/privacy/';
-var DELETE_MAIL='mailto:ghadimatix@gmail.com?subject=Delete%20my%20Matix%20account';
+var URL_TERMS='https://matixthemathclub.com/terms/';
 function $(id){return D.getElementById(id);}
 function T(s){try{return typeof W.tr==='function'?W.tr(s):s;}catch(e){return s;}}
 function link(txt,url){return '<a href="'+(url||URL_PRIVACY)+'" target="_blank" rel="noopener">'+T(txt)+'</a>';}
@@ -22,7 +22,7 @@ function gate(){
   var card=D.querySelector('#gateAuth .gate-card');
   if(!card||card.querySelector('.mx-legal'))return;
   var p=D.createElement('p');p.className='mx-legal';
-  p.innerHTML=T('By signing in or creating an account you agree to our')+' '+link('Privacy Policy')+'.';
+  p.innerHTML=T('By signing in or creating an account you agree to our')+' '+link('Terms of Use',URL_TERMS)+' '+T('and')+' '+link('Privacy Policy')+'.';
   var sw=$('gSwap');card.insertBefore(p,sw?sw.nextSibling:null);
 }
 function settings(){
@@ -33,10 +33,11 @@ function myUser(){
   var wrap=D.querySelector('.mxa-me');if(!wrap||$('muPrivacy'))return;
   var s=D.createElement('section');s.className='card mxa-sec';s.id='muPrivacy';s.style.marginTop='16px';
   s.innerHTML='<h3 class="mxa-h">🔏 '+T('Privacy & your data')+'</h3>'
-    +'<p class="mxa-note">'+T('Read how Matix uses your data, or ask us to delete your account and everything linked to it.')+'</p>'
+    +'<p class="mxa-note">'+T('Read how Matix uses your data, or delete your account and everything linked to it.')+'</p>'
     +'<div class="mxa-btns"><a class="btn" href="'+URL_PRIVACY+'" target="_blank" rel="noopener">'+T('Privacy Policy')+'</a>'
-    +'<a class="btn ghost" href="'+DELETE_MAIL+'">'+T('Delete my account')+'</a></div>';
+    +'<button type="button" class="btn ghost" id="muDelete">'+T('Delete my account')+'</button></div>';
   wrap.appendChild(s);
+  $('muDelete').onclick=function(){W.mxSafety.askDelete();};
 }
 function more(){
   var p=D.querySelector('#mxMore .mxmo-panel');if(!p||p.querySelector('.mx-legal-m'))return;
