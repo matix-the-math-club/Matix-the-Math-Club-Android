@@ -145,6 +145,18 @@ const CASES = [
   ['bob', 'GET', '/eventPlays/x', undefined, true, true, true],
   ['bob', 'PUT', '/eventRewards/bob/x', { badge: true }, true, true, true],
   ['bob', 'PUT', '/eventRewards/zed/x', { badge: true }, true, true, false],
+  /* app pages and old games are html: members read them, only owners write them */
+  ...['/apppages', '/hubprojects'].flatMap((p) => [
+    ['bob', 'GET', p, undefined, true, true, true],
+    ['bob', 'POST', p, { name: 'x', html: 'x' }, true, true, false],
+    ['bob', 'PUT', p + '/x/html', 'x', true, true, false],
+    ['bob', 'DELETE', p + '/x', undefined, true, true, false],
+    ['dave', 'POST', p, { name: 'x' }, true, true, false],
+    ['old', 'POST', p, { name: 'x' }, true, true, false],
+    ['ghadi', 'POST', p, { name: 'x', html: 'x' }, true, true, true],
+    ['ghadi', 'DELETE', p + '/x', undefined, true, true, true],
+    ['zed', 'POST', p, { name: 'x' }, true, true, true],
+  ]),
 ];
 async function seed(stage) {
   const rules = fs.readFileSync(path.join(__dirname, ['', 'stage1-fence.json', 'stage2-dual.json', 'stage3-locked.json'][stage]), 'utf8');

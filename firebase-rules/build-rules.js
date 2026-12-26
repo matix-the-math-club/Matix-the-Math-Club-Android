@@ -48,12 +48,15 @@ const LOCKED_CONFIG = ['legacyOpen', 'minVersion', 'oldAppNotice'];
 const NOT_LOCKED_CONFIG = LOCKED_CONFIG.map((k) => `$k !== '${k}'`).join(' && ');
 
 /* shared community data: any signed-in member who is not banned may read and write (as in the draft) */
-const CONTENT = ['learn', 'profiles', 'calls', 'hubprojects', 'points', 'learnai', 'notifications',
-  'point_requests', 'chatMeta', 'bugs', 'profile_comments', 'ideas', 'follows', 'lessons', 'home', 'apppages',
+const CONTENT = ['learn', 'profiles', 'calls', 'points', 'learnai', 'notifications',
+  'point_requests', 'chatMeta', 'bugs', 'profile_comments', 'ideas', 'follows', 'lessons', 'home',
   'presence', 'member_notes', 'homework_done', 'hints', 'funny_memes', 'course', 'chatPing', 'call_invites',
   'student_of', 'homework', 'exercises', 'classes', 'friendReq', 'friendSent', 'schools', 'parents',
   'ai_chats', 'ai_memory' /* store app 1.2.4 only (Matix AI, removed in 1.2.5). No current code uses them:
                              remove both here, and their data, once 1.2.4 is no longer in use (MAT-29). */];
+
+/* pages and games are html that runs inside the app: everybody signed in reads them, only owners write them */
+const OWNER_HTML = ['hubprojects', 'apppages'];
 
 function build(stage) {
   const owner = OWNER(stage);
@@ -63,6 +66,7 @@ function build(stage) {
   const r = { '.read': false, '.write': false };
 
   for (const n of CONTENT) r[n] = { '.read': L(AUTHED), '$k': { '.write': L(memberOrOwner) } };
+  for (const n of OWNER_HTML) r[n] = { '.read': L(AUTHED), '$k': { '.write': L(owner) } };
 
   /* arcade: leaderboards are shown on the website to visitors who are not signed in */
   r.arcade = { '.read': L(AUTHED), 'top': { '.read': true }, '$k': { '.write': L(memberOrOwner) } };

@@ -20,12 +20,6 @@
         ".write": "true"
       }
     },
-    "hubprojects": {
-      ".read": "true",
-      "$k": {
-        ".write": "true"
-      }
-    },
     "points": {
       ".read": "true",
       "$k": {
@@ -87,12 +81,6 @@
       }
     },
     "home": {
-      ".read": "true",
-      "$k": {
-        ".write": "true"
-      }
-    },
-    "apppages": {
       ".read": "true",
       "$k": {
         ".write": "true"
@@ -201,6 +189,18 @@
       }
     },
     "ai_memory": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "hubprojects": {
+      ".read": "true",
+      "$k": {
+        ".write": "true"
+      }
+    },
+    "apppages": {
       ".read": "true",
       "$k": {
         ".write": "true"
