@@ -126,14 +126,7 @@
   .callout h3{font-size:1rem;margin-bottom:3px}
   .callout p{color:#565450;font-size:.92rem}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
-  .pcard{border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:pointer;background:#fff;transition:transform .14s,box-shadow .14s;animation:pop .3s ease}
-  .pcard:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
-  .thumb{width:100%;aspect-ratio:16/10;display:flex;align-items:center;justify-content:center;font-size:2.6rem;background-size:cover;background-position:center;color:#fff}
-  .pcard .meta{padding:11px 13px}
-  .pcard .pn{font-weight:700;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .pcard .pb{font-size:.8rem;color:var(--muted);margin-top:2px}
   .tag{display:inline-block;font-size:.66rem;font-weight:700;padding:1px 7px;border-radius:20px;background:var(--blue-soft);color:var(--blue);margin-left:6px;vertical-align:middle}
-  .tag.draft{background:#f0efed;color:var(--muted)}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
   .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:20px}
   .seg{display:inline-flex;background:var(--soft);border:1px solid var(--border);border-radius:9px;padding:3px;gap:2px}
@@ -141,8 +134,6 @@
   .seg button.active{background:#fff;color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.08)}
   .empty{text-align:center;color:var(--muted);padding:50px 10px}
   .empty .big{font-size:2.4rem;margin-bottom:10px}
-  .stage{width:100%;height:min(70vh,640px);border:1px solid var(--border);border-radius:12px;background:#fff}
-  .stage:focus{outline:2px solid rgba(91,70,201,.22);outline-offset:2px}
   label.fl{display:block;font-weight:700;font-size:.85rem;margin:16px 0 5px}
   .hint-item{border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:10px;padding:14px 16px;margin-bottom:12px;background:#fff}
   .hint-item h3{font-size:1rem;margin-bottom:4px}
@@ -163,13 +154,6 @@
   .new{font-size:.58rem;font-weight:800;color:#052e16;background:linear-gradient(90deg,#fbbf24,#fde047);border-radius:9px;padding:1px 6px;margin-left:7px;vertical-align:middle}
   .toggle{display:flex;align-items:center;gap:10px;font-size:.88rem;color:#4b4a47;padding:5px 0;cursor:pointer}
   .toggle input{width:16px;height:16px;accent-color:var(--brand)}
-  .ide{border-radius:11px;overflow:hidden;border:1px solid #26263a;margin-top:6px;box-shadow:0 12px 28px rgba(0,0,0,.06)}
-  .ide-bar{display:flex;align-items:center;gap:9px;background:linear-gradient(90deg,#2b2b40,#1c1c2b);padding:9px 13px}
-  .ide-bar i{width:11px;height:11px;border-radius:50%;display:inline-block}
-  .ide-bar i:nth-child(1){background:#ff5f56}.ide-bar i:nth-child(2){background:#ffbd2e}.ide-bar i:nth-child(3){background:#27c93f}
-  .ide-bar .f{color:#aab0c6;font:600 13px ui-monospace,Menlo,Consolas,monospace;margin-left:4px}
-  .ide-ta{display:block;width:100%;min-height:300px;background:#16161f;color:#e7e7f2;caret-color:#a78bfa;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.6;white-space:pre;tab-size:2;border:none;outline:none;padding:15px;resize:vertical}
-  .muted-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:rgba(91,70,201,.08);color:var(--brand);font-size:.74rem;font-weight:700;letter-spacing:.02em}
 
   /* ---------- Command palette ---------- */
   .overlay{position:fixed;inset:0;background:rgba(30,30,30,.4);display:none;align-items:flex-start;justify-content:center;padding:90px 16px 16px;z-index:150;backdrop-filter:blur(2px)}
@@ -253,7 +237,6 @@ body.dark{background:linear-gradient(180deg,#191919,#141414)}
 .hero{box-shadow:0 14px 34px rgba(40,63,113,.24)}
 .hero:before{content:"";position:absolute;left:-50px;bottom:-70px;width:220px;height:220px;background:radial-gradient(circle,rgba(255,255,255,.15),transparent 70%);pointer-events:none}
 .card:hover{transform:translateY(-2px)}
-.pcard:hover{box-shadow:0 12px 26px rgba(40,63,113,.16)}
 .ws-logo{transition:transform .3s ease}
 .ws:hover .ws-logo{transform:rotate(-6deg) scale(1.06)}
 .tab-add{font-weight:700}
@@ -293,19 +276,14 @@ body.dark{background:linear-gradient(180deg,#191919,#141414)}
 .u-bio{font-size:.78rem;color:var(--muted);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .u-mini{display:flex;gap:9px;flex-wrap:wrap;font-size:.74rem;color:var(--muted);margin-top:2px}
 .u-view{font-size:.74rem;font-weight:700;color:var(--brand);opacity:0;transition:opacity .16s,transform .16s;transform:translateX(-4px);margin-top:auto}
-.u-card:hover .u-view,.u-game:hover .u-view{opacity:1;transform:none}
+.u-card:hover .u-view{opacity:1;transform:none}
 .rolechip.own{background:linear-gradient(135deg,var(--brand2),#ffb52e);color:#fff;border-color:transparent}
-.u-hero{display:flex;gap:18px;align-items:center;padding:26px;border-radius:20px;background:linear-gradient(135deg,var(--brand),#7d5cff);color:#fff;box-shadow:0 18px 44px rgba(91,70,201,.3)}
+.u-hero{display:flex;flex-wrap:wrap;gap:18px;align-items:center;padding:26px;border-radius:20px;background:linear-gradient(135deg,var(--brand),#7d5cff);color:#fff;box-shadow:0 18px 44px rgba(91,70,201,.3)}
 .u-hero.owner{background:linear-gradient(135deg,#5b46c9,var(--brand2))}
 .u-hero-av{width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:1.7rem;font-weight:800;flex-shrink:0;border:2px solid rgba(255,255,255,.45)}
 .u-hero-name{font-size:1.5rem;font-weight:800;margin-bottom:6px}
 .u-hero-sub{font-size:.8rem;opacity:.85;margin-top:6px}
 .u-hero .rolechip{background:rgba(255,255,255,.24);color:#fff;border-color:transparent}
-.u-games{display:flex;flex-direction:column;gap:8px}
-.u-game{display:flex;align-items:center;gap:12px;padding:12px 14px;background:#fff;border:1px solid var(--border);border-radius:12px;cursor:pointer;transition:transform .13s,box-shadow .13s,border-color .13s}
-.u-game:hover{transform:translateX(3px);border-color:var(--brand);box-shadow:0 8px 20px rgba(40,63,113,.1)}
-.u-game-n{font-weight:600;font-size:.9rem}
-.u-game .sub{font-size:.75rem;color:var(--muted)}
 .owner-note{border-color:rgba(247,166,0,.45);background:linear-gradient(#fff,#fffdf6)}
 /* ===== desktop title bar (shown only inside the Matix desktop app) ===== */
 .titlebar{display:none;position:fixed;top:0;left:0;right:0;height:36px;z-index:500;align-items:center;justify-content:space-between;background:linear-gradient(90deg,var(--brand2),var(--brand));color:#fff;user-select:none;-webkit-user-select:none}
@@ -337,7 +315,7 @@ body.dark{
   --brand:#8b73ff;--brand2:#7d5cff;--blue-soft:#1d2f42;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.5);
 }
-body.dark .card,body.dark .u-card,body.dark .u-game,body.dark .pcard,body.dark .gate-card,body.dark .modal-card,body.dark .cc-box,body.dark .palette{background:#242424;border-color:var(--border);color:var(--text)}
+body.dark .card,body.dark .u-card,body.dark .gate-card,body.dark .modal-card,body.dark .cc-box,body.dark .palette{background:#242424;border-color:var(--border);color:var(--text)}
 body.dark .cc-box{background:linear-gradient(#262626,#212121)}
 body.dark .u-card.owner{background:linear-gradient(#282520,#242424);border-color:rgba(247,166,0,.4)}
 body.dark .owner-note{background:linear-gradient(#282520,#242424)}
@@ -353,7 +331,6 @@ body.dark .seg{background:var(--soft)}
 body.dark .seg button{color:var(--muted)}
 body.dark .seg button.active{background:#2f2f2f;color:var(--text)}
 body.dark .empty{color:var(--muted)}
-body.dark .stage{background:#fff}
 body.dark ::selection{background:rgba(139,115,255,.35)}
 /* dark: fix elements that had hard-coded light colours */
 body.dark .sidebar{background:linear-gradient(180deg,#1e1e22,#1a1a1d);border-right-color:var(--border)}
@@ -417,12 +394,8 @@ body.dark .pres:hover,body.dark .pres.sel{background:rgba(255,255,255,.07)}
 .toast.ok{background:linear-gradient(135deg,#2fa86c,#1c7d50)}
 input,textarea,select{transition:border-color .14s,box-shadow .14s}
 input:focus,textarea:focus,select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(91,70,201,.14)}
-.stage{box-shadow:0 10px 26px rgba(40,63,113,.1);transition:box-shadow .16s}
 .empty .big{animation:floaty 2.6s ease-in-out infinite}
 @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-.pcard{transition:transform .14s,box-shadow .14s}
-.pcard:hover{transform:translateY(-3px)}
-.tag.draft{background:var(--soft);color:var(--muted)}
 .btn.sm{transition:transform .1s}
 .btn.sm:active{transform:scale(.96)}
 .seg button.active{box-shadow:0 2px 8px rgba(91,70,201,.28)}
@@ -1990,8 +1963,8 @@ body,body.dark{
 #app .tab.active{background:var(--mxa-hover) !important;color:var(--mxa-ink) !important;box-shadow:inset 0 -2px 0 var(--mxa-accent)}
 
 /* ============================ PANELS ============================ */
-#app .card,#app .u-card,#app .u-game,#app .pcard,#app .cc-box,#modal .modal-card,.palette,
-body.dark #app .card,body.dark #app .u-card,body.dark #app .pcard,body.dark #modal .modal-card{
+#app .card,#app .u-card,#app .cc-box,#modal .modal-card,.palette,
+body.dark #app .card,body.dark #app .u-card,body.dark #modal .modal-card{
   background:var(--mxa-panel) !important;border:1px solid var(--mxa-line) !important;
   border-radius:18px !important;box-shadow:var(--mxa-shadow) !important;color:var(--mxa-ink)
 }
@@ -2032,7 +2005,6 @@ body.dark .overlay,body.dark #modal{background:rgba(6,6,8,.74)}
 #app .content::-webkit-scrollbar-track{background:transparent}
 
 /* game boards stay white in both modes so the games stay readable */
-#app .stage,body.dark #app .stage{background:#fff}
 
 /* =====================================================================
    HOME — rebuilt to the labs.google layout
@@ -2316,10 +2288,10 @@ body.dark{--mxa-dot:rgba(255,255,255,.075)}
       <div><span class="lb-eyebrow"><span class="dot"></span>Free math education platform</span></div>
       <div class="lb-word">MATIX</div>
       <h1 class="gate-welcome-h">Welcome to Matix</h1>
-      <p class="gate-welcome-lead">Matix is a free, educative math platform for the Math Club. Learn at your own pace, play member-made games, chat with friends, and grow your skills — no paywall, ever.</p>
+      <p class="gate-welcome-lead">Matix is a free, educative math platform for the Math Club. Learn at your own pace, play math games, chat with friends, and grow your skills — no paywall, ever.</p>
       <div class="gate-goals">
         <div class="gate-goal"><div class="gi">🦉</div><b>Learn math</b><span>Find your level, then follow your own course: short lessons, videos and quizzes that check your understanding.</span></div>
-        <div class="gate-goal"><div class="gi">🎮</div><b>Play &amp; create</b><span>Try club games or publish your own — a creative way to practice math.</span></div>
+        <div class="gate-goal"><div class="gi">🎮</div><b>Math games</b><span>Pick your grade and a game — a fun way to practice math.</span></div>
         <div class="gate-goal"><div class="gi">✨</div><b>Club community</b><span>Share ideas, earn points, chat with friends, and shape what Matix builds next.</span></div>
       </div>
       <button type="button" class="gate-continue" id="gContinue">Continue → Sign in</button>
@@ -2679,7 +2651,6 @@ function initials(u){return (u||'?').slice(0,2).toUpperCase();}
 function normUser(u){var c=String(u||'').toLowerCase().replace(/[^a-z0-9_]/g,'');if(c==='matix'||c==='ghadimatix')return 'ghadi';return c;}
 function timeAgo(ms){if(!ms)return '';var s=Math.floor((Date.now()-ms)/1000);if(s<60)return 'just now';var m=Math.floor(s/60);if(m<60)return m+'m ago';var h=Math.floor(m/60);if(h<24)return h+'h ago';var d=Math.floor(h/24);if(d<30)return d+'d ago';return new Date(ms).toLocaleDateString();}
 function fileToText(f){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(r.result);};r.onerror=rej;r.readAsText(f);});}
-function fileToDataURL(f){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(r.result);};r.onerror=rej;r.readAsDataURL(f);});}
 
 /* ---------- Firebase REST ---------- */
 /* 1.2.5: every call carries the Firebase Auth token when there is one (js/matix-auth.js) */
@@ -3046,7 +3017,6 @@ var TABS=[];var ACTIVE=null;var tabSeq=1;
 function activeTab(){for(var i=0;i<TABS.length;i++)if(TABS[i].id===ACTIVE)return TABS[i];return null;}
 function tabMeta(spec){
   if(spec.kind==='page'){var p=CUSTOM_PAGES[spec.refId]||{};return {icon:p.icon||'📄',title:p.name||'Page'};}
-  if(spec.kind==='game'){return {icon:'🎮',title:spec.title||'Game'};}
   if(spec.kind==='private'){return {icon:'🔒',title:'Private'};}
   if(spec.kind==='chat'&&spec.refId){return {icon:'💬',title:(typeof mcName==='function'?mcName(spec.refId):spec.refId)};}
   var s=findSection(spec.kind)||{icon:'📄',name:'Page'};
@@ -3055,6 +3025,7 @@ function tabMeta(spec){
 function sameRef(a,b){return a.kind===b.kind && (a.refId||'')===(b.refId||'');}
 function openTab(spec){
   if(spec&&spec.kind==='ai')spec={kind:'learn'};   /* 1.2.5: old saved tabs open Math Learn */
+  if(spec&&spec.kind==='game')spec={kind:'games'};   /* 1.3.0: old member-made games are hidden */
   for(var i=0;i<TABS.length;i++){if(sameRef(TABS[i],spec)){ACTIVE=TABS[i].id;drawTabs();renderContent();return;}}
   var m=tabMeta(spec);
   var t={id:tabSeq++,kind:spec.kind,refId:spec.refId||null,title:m.title,icon:m.icon};
@@ -3069,17 +3040,15 @@ function closeTab(id){
   drawTabs();renderContent();
 }
 function closeTabsFor(kind,refId){TABS=TABS.filter(function(t){return !(t.kind===kind&&t.refId===refId);});if(!activeTab()&&TABS.length)ACTIVE=TABS[TABS.length-1].id;drawTabs();renderContent();}
-/* ---------- owner: delete an item (app page or game) from anywhere ---------- */
-function canDeleteItem(kind){return isOwner()&&(kind==='page'||kind==='game');}
+/* ---------- owner: delete an app page from anywhere ---------- */
+function canDeleteItem(kind){return isOwner()&&kind==='page';}
 function deleteItem(kind,refId,name,done){
   if(!canDeleteItem(kind))return;
-  var label=kind==='game'?'game':'page';
-  customConfirm('Delete the '+label+' “'+(name||'Untitled')+'”?\nThis cannot be undone.',function(){
-    var path=kind==='game'?('/hubprojects/'+refId):('/apppages/'+refId);
-    fbDel(path).then(function(){
+  customConfirm('Delete the page “'+(name||'Untitled')+'”?\nThis cannot be undone.',function(){
+    fbDel('/apppages/'+refId).then(function(){
       closeTabsFor(kind,refId);
-      if(kind==='page'){loadCustomPages();}
-      toast((kind==='game'?'Game':'Page')+' deleted','ok');
+      loadCustomPages();
+      toast('Page deleted','ok');
       if(done)done();
     })['catch'](function(){toast('Could not delete — check your connection.','err');});
   },{icon:'🗑️',okText:'Delete'});
@@ -3096,7 +3065,7 @@ function drawTabs(){
     var tab=el('div','tab'+(t.id===ACTIVE?' active':''));
     tab.innerHTML='<span class="ic">'+esc(t.icon)+'</span><span class="lb">'+esc(t.title)+'</span>';
     if(canDeleteItem(t.kind)&&t.refId){
-      var dl=el('button','tdel','🗑');dl.title='Delete this '+(t.kind==='game'?'game':'page')+' (owner)';
+      var dl=el('button','tdel','🗑');dl.title='Delete this page (owner)';
       dl.onclick=function(e){e.stopPropagation();deleteItem(t.kind,t.refId,t.title);};
       tab.appendChild(dl);
     }
@@ -3127,7 +3096,6 @@ function renderContent(){
   if(t.kind==='users')return renderUsers(c);
   if(t.kind==='bugs')return renderBugs(c);
   if(t.kind==='page')return renderCustomPage(c,t.refId);
-  if(t.kind==='game')return renderGamePlay(c,t.refId);
   if(t.kind==='private')return renderPrivate(c);
 }
 $('menuToggle').onclick=function(){if(document.body.classList.contains('sb-collapsed')){applySbCollapsed(false);return;}$('sidebar').classList.toggle('open');};
@@ -3146,7 +3114,7 @@ function renderHome(c){
      +'<h1>'+esc(greet)+', '+esc(nm)+' 👋</h1>'
      +'<p>'+esc(tr('Everything about the math club in one place.'))+'</p>'
    +'</div>'
-   +'<div class="stat-grid" id="dashStats">'+homeSkel(5)+'</div>'
+   +'<div class="stat-grid" id="dashStats">'+homeSkel(3)+'</div>'
    +'<div class="sec-h"><h2>⚡ '+esc(tr('Quick actions'))+'</h2></div>'
    +'<div class="qa-grid" id="dashQa"></div>'
    +'<div class="sec-h"><h2>💡 '+esc(tr('Tips & How-to'))+'</h2></div>'
@@ -3169,13 +3137,12 @@ function renderHome(c){
 }
 function homeSkel(n){var s='';for(var i=0;i<n;i++)s+='<div class="stat skel"></div>';return s;}
 function homeStats(){
-  Promise.all([fbGet('/points/'+encodeURIComponent(ME)),fbGet('/hubprojects'),
+  Promise.all([fbGet('/points/'+encodeURIComponent(ME)),Promise.resolve(null),
                fbGet('/notifications/'+encodeURIComponent(ME)),Promise.resolve(null),
                fbMembers()]).then(function(r){
     var box=$('dashStats');if(!box)return;
     function count(o,f){if(!o)return 0;var k=Object.keys(o);return f?k.filter(function(x){return f(o[x]||{});}).length:k.length;}
     var st=[{i:'⭐',n:Number(r[0])||0,l:'Points',k:'points'},
-            {i:'🎮',n:count(r[1],function(v){return v.published!==false;}),l:'Games',k:'games'},
             {i:'🔔',n:count(r[2]),l:'Notifications',k:'messages'},
             
             {i:'👥',n:count(r[4]),l:'Members',k:'users'}];
@@ -3196,7 +3163,7 @@ function homeTips(c){
     if(keys.length){keys.forEach(function(k){var t=hints[k];h+='<div class="hint-item"><h3>'+esc(t.title||'Tip')+'</h3><p>'+esc(t.body||'')+'</p><div class="meta"><span>by @'+esc(t.by||'ghadi')+'</span><span>·</span><span>'+timeAgo(t.at)+'</span>'+(isOwner()?'<button class="btn sm danger" style="margin-left:auto" data-hint="'+k+'">Delete</button>':'')+'</div></div>';});}
     else{h+='<div class="empty"><div class="big">📝</div>No tips yet.'+(isOwner()?' Add the first one below!':'')+'</div>';}
     if(isOwner()){
-      h+='<div class="card" style="margin-top:24px"><h3 style="font-weight:800;margin-bottom:4px">➕ Add a tip / hint</h3><p style="color:var(--muted);font-size:.9rem">Shown here on Home for everyone.</p><label class="fl">Title</label><input id="hintTitle" placeholder="e.g. How to publish a game"><label class="fl">Details</label><textarea id="hintBody" rows="3" placeholder="Write the hint…"></textarea><div class="err" id="hintErr"></div><button class="btn" id="hintAdd" style="margin-top:12px">Add tip</button></div>';
+      h+='<div class="card" style="margin-top:24px"><h3 style="font-weight:800;margin-bottom:4px">➕ Add a tip / hint</h3><p style="color:var(--muted);font-size:.9rem">Shown here on Home for everyone.</p><label class="fl">Title</label><input id="hintTitle" placeholder="e.g. How to earn points"><label class="fl">Details</label><textarea id="hintBody" rows="3" placeholder="Write the hint…"></textarea><div class="err" id="hintErr"></div><button class="btn" id="hintAdd" style="margin-top:12px">Add tip</button></div>';
     }
     if(!homeBody||$('homeBody')!==homeBody)return;
     homeBody.innerHTML=h;
@@ -3207,133 +3174,11 @@ function homeTips(c){
 }
 
 /* =====================================================================
-   GAMES HUB (like hub.html) — mini internal router
+   GAMES - the page is in js/matix-games.js
+   1.3.0: games that members made in old versions are not listed, opened or run any more
+   (their html ran inside the app). Nothing in the app reads /hubprojects now.
    ===================================================================== */
-var gamesView={name:'list'};
-function renderGames(c){
-  if(gamesView.name==='list')return gamesList(c);
-  if(gamesView.name==='mine')return gamesMine(c);
-  if(gamesView.name==='create')return gamesCreate(c);
-  if(gamesView.name==='project')return gamesProject(c,gamesView.id);
-  if(gamesView.name==='edit')return gamesEdit(c,gamesView.id);
-  gamesList(c);
-}
-function gamesHeader(active){
-  return '<div class="toolbar"><div class="seg">'+
-    '<button data-g="list" class="'+(active==='list'?'active':'')+'">Explore</button>'+
-    '<button data-g="mine" class="'+(active==='mine'?'active':'')+'">My projects</button>'+
-    '</div><button class="btn accent" data-g="create" style="margin-left:auto">➕ New game</button></div>';
-}
-function wireGamesHeader(c){document.querySelectorAll('[data-g]').forEach(function(b){b.onclick=function(){gamesView={name:b.dataset.g};renderGames(c);};});}
-function thumbBox(p){var G=['#a5b4fc,#c4b5fd','#fca5a5,#fdba74','#6ee7b7,#93c5fd','#f9a8d4,#c4b5fd','#fcd34d,#fca5a5','#67e8f9,#a5b4fc'];var h=0,s=p.name||'';for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;var g=G[h%G.length];return p.thumb?'<div class="thumb" style="background-image:url('+p.thumb+')"></div>':'<div class="thumb" style="background:linear-gradient(135deg,'+g+')">🎮</div>';}
-function gamesList(c){
-  c.innerHTML='<div class="wrap wide"><div class="page-title"><span class="emoji">🎮</span>Games Hub</div><div class="page-sub">Play games made by the club — or build your own and publish it for everyone.</div>'+gamesHeader('list')+'<div id="gGrid">Loading…</div></div>';
-  wireGamesHeader(c);
-  var gameGrid=$('gGrid');
-  fbGet('/hubprojects').then(function(o){
-    if(!gameGrid||$('gGrid')!==gameGrid)return;
-    o=o||{};var arr=Object.keys(o).map(function(k){var v=o[k]||{};v.id=k;return v;}).filter(function(v){return v.published!==false;});
-    arr.sort(function(a,b){return likeCount(b)-likeCount(a);});
-    var g=gameGrid;
-    if(!arr.length){g.innerHTML='<div class="empty"><div class="big">🎮</div>No games yet — be the first to publish one!</div>';return;}
-    g.innerHTML='<div class="grid">'+arr.map(function(p){return '<div class="pcard" data-open="'+p.id+'">'+thumbBox(p)+'<div class="meta"><div class="pn">'+esc(p.name||'Untitled')+'</div><div class="pb">by @'+esc(p.author||'?')+' · '+(iLike(p)?'❤':'🤍')+' '+likeCount(p)+'</div></div></div>';}).join('')+'</div>';
-    g.querySelectorAll('[data-open]').forEach(function(card){card.onclick=function(){gamesView={name:'project',id:card.dataset.open};renderGames(c);};});
-  });
-}
-function gamesMine(c){
-  c.innerHTML='<div class="wrap wide"><div class="page-title"><span class="emoji">🎮</span>Games Hub</div><div class="page-sub">Your published and draft projects.</div>'+gamesHeader('mine')+'<div id="gGrid">Loading…</div></div>';
-  wireGamesHeader(c);
-  var gameGrid=$('gGrid');
-  fbGet('/hubprojects').then(function(o){
-    if(!gameGrid||$('gGrid')!==gameGrid)return;
-    o=o||{};var arr=Object.keys(o).map(function(k){var v=o[k]||{};v.id=k;return v;}).filter(function(v){return (v.author||'')===ME;}).sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);});
-    var g=gameGrid;
-    if(!arr.length){g.innerHTML='<div class="empty"><div class="big">📁</div>You haven’t made any games yet. Click “✨ New game” to start.</div>';return;}
-    g.innerHTML='<div class="grid">'+arr.map(function(p){var draft=p.published===false;return '<div class="pcard">'+thumbBox(p)+'<div class="meta"><div class="pn">'+esc(p.name||'Untitled')+(draft?'<span class="tag draft">Draft</span>':'')+'</div><div class="pb">❤ '+(p.loves||0)+'</div><div class="row" style="margin-top:9px;flex-wrap:wrap"><button class="btn sm ghost" data-open="'+p.id+'">Open</button><button class="btn sm ghost" data-edit="'+p.id+'">✏️ Edit</button><button class="btn sm ghost" data-pub="'+p.id+'" data-d="'+(draft?1:0)+'">'+(draft?'Publish':'Unpublish')+'</button><button class="btn sm danger" data-del="'+p.id+'">Delete</button></div></div></div>';}).join('')+'</div>';
-    g.querySelectorAll('[data-open]').forEach(function(b){b.onclick=function(){gamesView={name:'project',id:b.dataset.open};renderGames(c);};});
-    g.querySelectorAll('[data-pub]').forEach(function(b){b.onclick=function(){fbPatch('/hubprojects/'+b.dataset.pub,{published:b.dataset.d==='1'}).then(function(){gamesMine(c);});};});
-    g.querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){customConfirm('Delete this game permanently?',function(){fbDel('/hubprojects/'+b.dataset.del).then(function(){gamesMine(c);toast('Game deleted');});});};});
-    g.querySelectorAll('[data-edit]').forEach(function(b){b.onclick=function(){gamesView={name:'edit',id:b.dataset.edit};renderGames(c);};});
-  });
-}
-function gamesProject(c,id){
-  c.innerHTML='<div class="wrap wide"><a class="btn sm ghost" id="gBack">← Back</a><div id="gProj" style="margin-top:14px">Loading…</div></div>';
-  $('gBack').onclick=function(){gamesView={name:'list'};renderGames(c);};
-  var gameTarget=$('gProj');
-  fbGet('/hubprojects/'+id).then(function(p){
-    if(!gameTarget||$('gProj')!==gameTarget)return;
-    if(!p){$('gProj').innerHTML='<div class="empty">Game not found.</div>';return;}
-    var mine=ME===p.author||isOwner();
-    var h='<div class="page-title" style="font-size:1.7rem">'+esc(p.name||'Untitled')+'</div>';
-    h+='<div class="row" style="margin-bottom:14px"><div class="page-sub" style="margin:0">by @'+esc(p.author||'?')+'</div><button class="btn sm ghost'+(iLike(p)?' liked':'')+'" id="loveBtn" style="margin-left:auto">'+(iLike(p)?'❤':'🤍')+' '+likeCount(p)+'</button>'+(mine?'<button class="btn sm ghost" id="editBtn">✏ Edit</button><button class="btn sm danger" id="delBtn">Delete</button>':'')+'</div>';
-    h+='<iframe class="stage" id="gStage" sandbox="allow-scripts allow-same-origin"></iframe>';
-    $('gProj').innerHTML=h;
-    var frame=$('gStage');if(p.html)frame.srcdoc=p.html;
-    $('loveBtn').onclick=function(){if(!ME){toast('Sign in to like games','err');return;}p.likes=p.likes||{};var on=!p.likes[ME];if(on)p.likes[ME]=true;else delete p.likes[ME];var b=$('loveBtn');b.textContent=(on?'❤':'🤍')+' '+likeCount(p);b.className='btn sm ghost'+(on?' liked':'');fbPut('/hubprojects/'+id+'/likes/'+encodeURIComponent(ME),on?true:null);toast(on?'Liked!':'Like removed');};
-    var db=$('delBtn');if(db)db.onclick=function(){customConfirm('Delete this game permanently?',function(){fbDel('/hubprojects/'+id).then(function(){gamesView={name:'list'};renderGames(c);toast('Game deleted');});});};
-    var eb=$('editBtn');if(eb)eb.onclick=function(){gamesView={name:'edit',id:id};renderGames(c);};
-  });
-}
-
-function gamesEdit(c,id){
-  c.innerHTML='<div class="wrap wide"><a class="btn sm ghost" id="gBack">← Back</a><div id="gEdit" style="margin-top:14px">Loading…</div></div>';
-  $('gBack').onclick=function(){gamesView={name:'project',id:id};renderGames(c);};
-  var gameTarget=$('gEdit');
-  fbGet('/hubprojects/'+id).then(function(p){
-    if(!gameTarget||$('gEdit')!==gameTarget)return;
-    if(!p){$('gEdit').innerHTML='<div class="empty">Game not found.</div>';return;}
-    if(!(ME===p.author||isOwner())){$('gEdit').innerHTML='<div class="empty"><div class="big">🔒</div>You can only edit your own games.</div>';return;}
-    var h='<div class="page-title" style="font-size:1.5rem"><span class="emoji">✏</span>Edit game</div><div class="page-sub">Update the code, preview it live, then save your changes.</div>';
-    h+='<div class="card elevated"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><label class="fl" style="margin:0">Project name</label><span class="muted-pill">Live preview</span></div><input id="editName" value="'+esc(p.name||'')+'"><div class="ide" style="margin-top:10px"><div class="ide-bar"><i></i><i></i><i></i><span class="f">index.html</span></div><textarea id="editSrc" class="ide-ta" spellcheck="false"></textarea></div><div class="row" style="margin-top:12px"><button class="btn ghost" id="editRun">▶ Preview</button><button class="btn ghost" id="editReset">↺ Reset to default</button></div><div id="editResult" style="margin-top:14px"><iframe class="stage" id="editStage" sandbox="allow-scripts allow-same-origin"></iframe></div><hr style="border:none;border-top:1px solid var(--border);margin:16px 0"><label class="fl">Confirm your password</label><input id="editPw" type="password" placeholder="retype your password"><div class="err" id="editErr"></div><div class="row" style="margin-top:12px"><button class="btn" id="editSave">Save changes</button><button class="btn ghost" id="editCancel">Cancel</button></div></div>';
-    $('gEdit').innerHTML=h;
-    var es=$('editSrc');es.value=p.html||'';
-    es.addEventListener('keydown',function(ev){if(ev.key==='Tab'){ev.preventDefault();var a=es.selectionStart,b=es.selectionEnd;es.value=es.value.slice(0,a)+'  '+es.value.slice(b);es.selectionStart=es.selectionEnd=a+2;}});
-    $('editStage').srcdoc=es.value;
-    $('editRun').onclick=function(){$('editStage').srcdoc=es.value;};
-    $('editReset').onclick=function(){customConfirm('Reset to original code?',function(){es.value=p.html||'';$('editStage').srcdoc=es.value;});};
-    $('editCancel').onclick=function(){gamesView={name:'project',id:id};renderGames(c);};
-    $('editSave').onclick=async function(){
-      var e=$('editErr');e.textContent='';
-      var name=$('editName').value.trim(),pw=$('editPw').value;
-      if(!name){e.textContent='Enter a name.';return;}
-      if(!es.value.trim()){e.textContent='Code cannot be empty.';return;}
-      if(!pw){e.textContent='Retype your password.';return;}
-      var b=$('editSave');b.disabled=true;b.textContent='Verifying…';
-      if(!await verifyPassword(ME,pw)){e.textContent='Password incorrect.';b.disabled=false;b.textContent='Save changes';return;}
-      b.textContent='Saving…';
-      await fbPatch('/hubprojects/'+id,{name:name,html:es.value});
-      toast('Game updated','ok');
-      gamesView={name:'project',id:id};renderGames(c);
-    };
-  });
-}
-
-/* ---- create: Code / Upload ---- */
-var SKELETON='<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>My Matix Game</title>\n<style>\n  body{font-family:sans-serif;text-align:center;background:#5b46c9;color:#fff;padding:24px}\n  button{font-size:1.2rem;padding:12px 18px;border:none;border-radius:12px;cursor:pointer;font-weight:700}\n</style>\n</head>\n<body>\n  <h1>My Matix Game</h1>\n  <p>Score: <b id="score">0</b></p>\n  <button onclick="add()">Click me! 🎉</button>\n  <scr'+'ipt>\n    var s=0;\n    function add(){s++;document.getElementById("score").textContent=s;}\n  </scr'+'ipt>\n</body>\n</html>';
-function cleanHtml(t){t=(t||'').trim();var f=t.match(/```(?:html)?([\s\S]*?)```/i);if(f)t=f[1].trim();var i=t.search(/<!DOCTYPE|<html/i);if(i>0)t=t.slice(i);return t;}
-function looksLikeHtml(t){return /<html|<!DOCTYPE|<body|<canvas/i.test(t||'');}
-function titleOf(html){try{var m=(html||'').match(/<title[^>]*>([^<]*)<\/title>/i);return m?m[1].trim():'';}catch(e){return '';}}
-function gamesCreate(c){
-  var rem=isOwner()?'∞':'';
-  c.innerHTML='<div class="wrap wide"><a class="btn sm ghost" id="gBack">← Back</a>'+
-    '<div class="page-title" style="margin-top:14px"><span class="emoji">✨</span>New game</div><div class="page-sub">Write your own code or upload an HTML file — then publish it for the club.</div>'+
-    '<div class="seg" style="margin-bottom:18px"><button data-p="code" class="active">&lt;/&gt; Code</button><button data-p="up">⬆ Upload HTML</button></div>'+
-    '<div id="paneCode"></div><div id="paneUp" style="display:none"></div></div>';
-  $('gBack').onclick=function(){gamesView={name:'list'};renderGames(c);};
-  /* Code pane */
-  $('paneCode').innerHTML='<div class="card elevated"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><label class="fl" style="margin:0">Code editor</label><span class="muted-pill">HTML only</span></div><div class="ide"><div class="ide-bar"><i></i><i></i><i></i><span class="f">index.html</span></div><textarea id="codeSrc" class="ide-ta" spellcheck="false"></textarea></div><div class="row" style="margin-top:12px"><button class="btn" id="codeRun">▶ Preview</button><button class="btn ghost" id="codeReset">↺ Reset to starter code</button></div><div id="codeResult" style="display:none;margin-top:14px"><iframe class="stage" id="codeStage" sandbox="allow-scripts allow-same-origin"></iframe><hr style="border:none;border-top:1px solid var(--border);margin:16px 0"><label class="fl">Project name</label><input id="codeName" placeholder="My Awesome Game"><label class="fl">Confirm your password</label><input id="codePw" type="password" placeholder="retype your password"><button class="btn" id="codePub" style="margin-top:12px">Publish</button><div class="err" id="codeErr"></div></div></div>';
-  /* Upload pane */
-  $('paneUp').innerHTML='<div class="card"><label class="fl">Project name</label><input id="upName" placeholder="My Awesome Game"><label class="fl">Game file (index.html)</label><input id="upFile" type="file" accept=".html,text/html"><label class="fl">Thumbnail (optional)</label><input id="upThumb" type="file" accept="image/*"><label class="fl">Confirm your password</label><input id="upPw" type="password" placeholder="retype your password"><div class="err" id="upErr"></div><button class="btn" id="upPub" style="margin-top:14px">Publish</button></div>';
-  document.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){document.querySelectorAll('[data-p]').forEach(function(x){x.classList.remove('active');});b.classList.add('active');$('paneCode').style.display=b.dataset.p==='code'?'':'none';$('paneUp').style.display=b.dataset.p==='up'?'':'none';};});
-  /* Code wiring */
-  var cs=$('codeSrc');cs.value=SKELETON;
-  cs.addEventListener('keydown',function(ev){if(ev.key==='Tab'){ev.preventDefault();var a=cs.selectionStart,b=cs.selectionEnd;cs.value=cs.value.slice(0,a)+'  '+cs.value.slice(b);cs.selectionStart=cs.selectionEnd=a+2;}});
-  $('codeRun').onclick=function(){$('codeResult').style.display='';$('codeStage').srcdoc=cs.value;};
-  $('codeReset').onclick=function(){customConfirm('Reset to starter code?',function(){cs.value=SKELETON;$('codeStage').srcdoc=cs.value;});};
-  $('codePub').onclick=async function(){var e=$('codeErr');e.textContent='';var name=$('codeName').value.trim(),pw=$('codePw').value;if(!cs.value.trim()){e.textContent='Write some code first.';return;}if(!name){e.textContent='Enter a name.';return;}if(!pw){e.textContent='Retype your password.';return;}var b=$('codePub');b.disabled=true;b.textContent='Verifying…';if(!await verifyPassword(ME,pw)){e.textContent='Password incorrect.';b.disabled=false;b.textContent='Publish';return;}b.textContent='Publishing…';await fbPost('/hubprojects',{name:name,author:ME,html:cs.value,thumb:'',loves:0,createdAt:Date.now(),published:true});gamesView={name:'mine'};renderGames(c);};
-  /* Upload wiring */
-  $('upPub').onclick=async function(){var e=$('upErr');e.textContent='';var name=$('upName').value.trim(),hf=$('upFile').files[0],tf=$('upThumb').files[0],pw=$('upPw').value;if(!name){e.textContent='Enter a name.';return;}if(!hf){e.textContent='Choose your index.html file.';return;}if(!pw){e.textContent='Retype your password.';return;}var b=$('upPub');b.disabled=true;b.textContent='Verifying…';if(!await verifyPassword(ME,pw)){e.textContent='Password incorrect.';b.disabled=false;b.textContent='Publish';return;}b.textContent='Publishing…';try{var html=await fileToText(hf);var thumb=tf?await fileToDataURL(tf):'';await fbPost('/hubprojects',{name:name,author:ME,html:html,thumb:thumb,loves:0,createdAt:Date.now(),published:true});gamesView={name:'mine'};renderGames(c);}catch(x){e.textContent='Something went wrong. Try again.';b.disabled=false;b.textContent='Publish';}};
-}
+function renderGames(c){c.innerHTML='<div class="empty"><div class="big">🎮</div>'+esc(tr('Games'))+'…</div>';}
 
 /* =====================================================================
    IDEAS
@@ -3443,19 +3288,6 @@ function revertDeletion(username,btn,c){username=normUser(username);customConfir
 /* =====================================================================
    CUSTOM APP PAGE (iframe)
    ===================================================================== */
-/* ---------- play one game in its own tab (fix: this function was missing, so opening a game tab crashed) ---------- */
-function renderGamePlay(c,id){
-  c.innerHTML='<div class="wrap wide"><div id="gPlay">Loading…</div></div>';
-  fbGet('/hubprojects/'+id).then(function(p){
-    var w=$('gPlay');if(!w)return;
-    if(!p){w.innerHTML='<div class="empty"><div class="big">🎮</div>This game was deleted or could not be found.</div>';return;}
-    var h='<div class="page-title" style="font-size:1.6rem">'+esc(p.name||'Untitled')+'</div>';
-    h+='<div class="row" style="margin-bottom:14px"><div class="page-sub" style="margin:0">by @'+esc(p.author||'?')+'</div></div>';
-    h+='<iframe class="stage" id="gPlayStage" sandbox="allow-scripts allow-same-origin"></iframe>';
-    w.innerHTML=h;
-    var f=$('gPlayStage');if(p.html)f.srcdoc=p.html;
-  });
-}
 function renderCustomPage(c,id){
   var p=CUSTOM_PAGES[id];
   if(!p){c.innerHTML='<div class="empty" style="padding-top:100px"><div class="big">📄</div>Page not found.</div>';return;}
@@ -3488,10 +3320,9 @@ function closeModal(){$('modal').classList.remove('open');}
 /* =====================================================================
    SEARCH / COMMAND PALETTE
    ===================================================================== */
-var paletteGames=[];var paletteSel=0;var paletteResults=[];
+var paletteSel=0;var paletteResults=[];
 function openPalette(){
   $('overlay').classList.add('open');$('paletteInput').value='';$('paletteInput').focus();
-  fbGet('/hubprojects').then(function(o){o=o||{};paletteGames=Object.keys(o).map(function(k){var v=o[k]||{};return {id:k,name:v.name||'Untitled',author:v.author,pub:v.published!==false};}).filter(function(g){return g.pub;});paletteFilter($('paletteInput').value);});
   fbGet('/apppages').then(function(o){CUSTOM_PAGES=o||{};paletteFilter($('paletteInput').value);});
   paletteFilter('');
 }
@@ -3500,7 +3331,6 @@ function paletteFilter(q){
   q=(q||'').toLowerCase();var items=[];
   STATIC.concat(isOwner()?OWNER_SECTIONS:[]).forEach(function(s){if(s.kind==='learn'&&!canUseLearn())return;items.push({icon:s.icon,title:s.name,sub:'Section',kind:'Page',open:{kind:s.kind}});});
   Object.keys(CUSTOM_PAGES).forEach(function(k){var p=CUSTOM_PAGES[k];items.push({icon:p.icon||'📄',title:p.name||'Untitled',sub:p.searchOnly?'🔎 Search-only page':'App page',kind:'Page',open:{kind:'page',refId:k},del:{kind:'page',refId:k,name:p.name||'Untitled'}});});
-  paletteGames.forEach(function(g){items.push({icon:'🎮',title:g.name,sub:'by @'+(g.author||'?'),kind:'Game',open:{kind:'game',refId:g.id,title:g.name},del:{kind:'game',refId:g.id,name:g.name}});});
   paletteResults=items.filter(function(it){return !q||it.title.toLowerCase().indexOf(q)>-1||it.sub.toLowerCase().indexOf(q)>-1;});
   paletteSel=0;drawPalette();
 }
@@ -3509,14 +3339,13 @@ function drawPalette(){
   if(!paletteResults.length){box.innerHTML='<div class="empty" style="padding:30px">No matches.</div>';return;}
   var lastKind='';
   paletteResults.forEach(function(it,i){
-    if(it.kind!==lastKind){box.appendChild(el('div','pres-lbl',it.kind==='Game'?'Games':'Pages'));lastKind=it.kind;}
+    if(it.kind!==lastKind){box.appendChild(el('div','pres-lbl','Pages'));lastKind=it.kind;}
     var r=el('div','pres'+(i===paletteSel?' sel':''),'<span class="ic">'+esc(it.icon)+'</span><div style="min-width:0;flex:1"><div>'+esc(it.title)+'</div><div class="sub">'+esc(it.sub)+'</div></div><span class="kind">'+it.kind+'</span>');
     r.onclick=function(){choosePalette(i);};
     if(it.del&&canDeleteItem(it.del.kind)){
-      var d=el('button','pres-del','🗑');d.title='Delete this '+(it.del.kind==='game'?'game':'page')+' (owner)';
+      var d=el('button','pres-del','🗑');d.title='Delete this page (owner)';
       d.onclick=function(e){e.stopPropagation();var dd=it.del;deleteItem(dd.kind,dd.refId,dd.name,function(){
-        if(dd.kind==='game')paletteGames=paletteGames.filter(function(g){return g.id!==dd.refId;});
-        else delete CUSTOM_PAGES[dd.refId];
+        delete CUSTOM_PAGES[dd.refId];
         paletteFilter($('paletteInput').value);
       });};
       r.appendChild(d);
@@ -5913,8 +5742,8 @@ function avatarHtml(u,i,cls){
 var USERS_CACHE=null;
 function loadUsersData(){
   if(USERS_CACHE)return Promise.resolve(USERS_CACHE);
-  return Promise.all([fbMembers(),fbGet('/roles'),fbGet('/profiles'),fbGet('/hubprojects'),fbGet('/points'),fbGet('/follows'),fbGet('/lessons'),fbGet('/funny_memes')]).then(function(res){
-    var members=res[0]||{},roles=res[1]||{},profiles=res[2]||{},games=res[3]||{},points=res[4]||{},follows=res[5]||{},lessons=res[6]||{},memes=res[7]||{};
+  return Promise.all([fbMembers(),fbGet('/roles'),fbGet('/profiles'),fbGet('/points'),fbGet('/follows'),fbGet('/lessons'),fbGet('/funny_memes')]).then(function(res){
+    var members=res[0]||{},roles=res[1]||{},profiles=res[2]||{},points=res[3]||{},follows=res[4]||{},lessons=res[5]||{},memes=res[6]||{};
     var map={};
     Object.keys(members).forEach(function(u){var m=members[u]||{};map[u]={testUser:m.testUser!==false,joinedAt:m.joinedAt||null};});
     function ensureUser(n){n=normUser(n||'');if(!n)return;if(!map[n])map[n]={testUser:true,joinedAt:null};}
@@ -5929,10 +5758,9 @@ function loadUsersData(){
       e.points=(points[u]&&(points[u].total!=null?points[u].total:points[u]))||0;
       if(typeof e.points!=='number')e.points=0;
       e.following=follows[u]?Object.keys(follows[u]).length:0;
-      e.followers=0;e.games=[];
+      e.followers=0;
     });
     Object.keys(follows).forEach(function(a){Object.keys(follows[a]||{}).forEach(function(b){b=normUser(b);if(map[b])map[b].followers++;});});
-    Object.keys(games).forEach(function(k){var g=games[k]||{};var a=normUser(g.author||'');if(map[a])map[a].games.push({id:k,name:g.name||'Untitled',loves:g.loves||0,published:g.published!==false});});
     Object.keys(lessons).forEach(function(k){var L=lessons[k]||{};var a=normUser(L.createdBy||'');if(map[a])map[a].lessons.push({id:k,title:L.title||L.name||'Untitled lesson'});});
     Object.keys(memes).forEach(function(k){var m2=memes[k]||{};var a=normUser(m2.postedBy||'');if(map[a])map[a].memes++;});
     USERS_CACHE={map:map,names:Object.keys(map).sort(function(a,b){if(a==='ghadi')return -1;if(b==='ghadi')return 1;return a<b?-1:(a>b?1:0);})};
@@ -5941,20 +5769,18 @@ function loadUsersData(){
 }
 function renderUsers(c){
   if(usersView.name==='user')return usersDetail(c,usersView.u);
-  c.innerHTML='<div class="wrap"><div class="page-title"><span class="emoji">👥</span>Users</div><div class="page-sub">Browse everyone in the Matix club.</div><div id="usStats" class="u-stats"></div><div class="u-toolbar"><input id="usSearch" placeholder="🔍 Search users…"><div class="seg" id="usSort"><button data-s="az" class="active">A–Z</button><button data-s="games">Most games</button><button data-s="points">Top points</button></div></div><div id="usBody" class="u-loading">Loading users…</div></div>';
+  c.innerHTML='<div class="wrap"><div class="page-title"><span class="emoji">👥</span>Users</div><div class="page-sub">Browse everyone in the Matix club.</div><div id="usStats" class="u-stats"></div><div class="u-toolbar"><input id="usSearch" placeholder="🔍 Search users…"><div class="seg" id="usSort"><button data-s="az" class="active">A–Z</button><button data-s="points">Top points</button></div></div><div id="usBody" class="u-loading">Loading users…</div></div>';
   var userTarget=$('usBody');
   loadUsersData().then(function(d){
     if(!userTarget||$('usBody')!==userTarget)return;
     var map=d.map,names=d.names,sort='az';
     var owners=names.filter(function(u){return OWNERS.indexOf(u)>-1;}).length;
-    var totalGames=names.reduce(function(a,u){return a+map[u].games.length;},0);
-    $('usStats').innerHTML='<div class="u-stat"><b>'+names.length+'</b><span>members</span></div><div class="u-stat"><b>'+owners+'</b><span>owner'+(owners===1?'':'s')+'</span></div><div class="u-stat"><b>'+totalGames+'</b><span>games made</span></div>';
+    $('usStats').innerHTML='<div class="u-stat"><b>'+names.length+'</b><span>members</span></div><div class="u-stat"><b>'+owners+'</b><span>owner'+(owners===1?'':'s')+'</span></div>';
     function draw(q){
       if(!userTarget||$('usBody')!==userTarget)return;
       q=(q||'').toLowerCase();
       var vis=names.filter(function(u){return !q||u.toLowerCase().indexOf(q)>-1||(map[u].bio||'').toLowerCase().indexOf(q)>-1;});
-      if(sort==='games')vis.sort(function(a,b){return map[b].games.length-map[a].games.length;});
-      else if(sort==='points')vis.sort(function(a,b){return map[b].points-map[a].points;});
+      if(sort==='points')vis.sort(function(a,b){return map[b].points-map[a].points;});
       if(!vis.length){$('usBody').innerHTML='<div class="empty" style="padding-top:40px"><div class="big">🔍</div>No users match “'+esc(q)+'”.</div>';return;}
       var h='<div class="u-grid">';
       vis.forEach(function(u){
@@ -5965,7 +5791,7 @@ function renderUsers(c){
            (typeof i.title==='string'&&i.title?'<div class="mx-ttl">'+(window.mxIcon?mxIcon('crown',13,'#ca8a04'):'')+' '+esc(i.title)+'</div>':'')+
            '<span class="rolechip'+(own?" own":"")+'">'+esc(own?'owner':i.role)+'</span>'+
            (i.bio?'<div class="u-bio">'+esc(i.bio)+'</div>':'')+
-           '<div class="u-mini"><span title="Games">🎮 '+i.games.length+'</span><span title="Points">⭐ '+i.points+'</span><span title="Followers">👥 '+i.followers+'</span></div>';
+           '<div class="u-mini"><span title="Points">⭐ '+i.points+'</span><span title="Followers">👥 '+i.followers+'</span></div>';
         if(isOwner()&&u!==ME&&OWNERS.indexOf(u)<0)h+='<button class="u-ban'+(BANS[u]?' on':'')+'" data-ban="'+esc(u)+'">'+(BANS[u]?'✅ Unban':'🚫 Ban')+'</button>';
         h+='<div class="u-view">View profile →</div></div>';
       });
@@ -5990,10 +5816,7 @@ function usersDetail(c,u){
     var own=OWNERS.indexOf(u)>-1;
     var h='<div class="u-hero'+(own?' owner':'')+'">'+avatarHtml(u,i,'u-hero-av')+'<div><div class="u-hero-name"'+(mxNameColor(i)?' style="color:'+mxNameColor(i)+'"':'')+'>@'+esc(u)+(mxBadgesTxt(i)&&window.mxBadgeIcons?' <span class="mx-bdg">'+mxBadgeIcons(i)+'</span>':'')+'</div>'+(typeof i.title==='string'&&i.title?'<div class="mx-ttl">'+(window.mxIcon?mxIcon('crown',13,'#ca8a04'):'')+' '+esc(i.title)+'</div>':'')+'<span class="rolechip'+(own?' own':'')+'">'+esc(own?'owner':i.role)+'</span>'+(i.joinedAt?'<div class="u-hero-sub">Joined '+timeAgo(i.joinedAt)+'</div>':'')+'</div></div>';
     if(i.bio)h+='<div class="card" style="margin-top:14px"><b style="font-size:.8rem;color:var(--muted)">ABOUT</b><p style="margin:6px 0 0">'+esc(i.bio)+'</p></div>';
-    h+='<div class="u-stats" style="margin-top:14px"><div class="u-stat"><b>'+i.games.length+'</b><span>games</span></div><div class="u-stat"><b>'+(i.lessons||[]).length+'</b><span>lessons</span></div><div class="u-stat"><b>'+i.points+'</b><span>points</span></div><div class="u-stat"><b>'+i.followers+'</b><span>followers</span></div><div class="u-stat"><b>'+i.following+'</b><span>following</span></div></div>';
-    h+='<h3 style="margin:22px 0 10px;font-weight:800">🎮 Games by @'+esc(u)+'</h3>';
-    if(!i.games.length)h+='<div class="empty" style="padding:26px">No games yet.</div>';
-    else{h+='<div class="u-games">';i.games.forEach(function(g){h+='<div class="u-game" data-g="'+esc(g.id)+'"><span>🎮</span><div style="flex:1;min-width:0"><div class="u-game-n">'+esc(g.name)+'</div>'+(g.published?'':'<div class="sub">draft</div>')+'</div><span class="u-view">Open →</span></div>';});h+='</div>';}
+    h+='<div class="u-stats" style="margin-top:14px"><div class="u-stat"><b>'+(i.lessons||[]).length+'</b><span>lessons</span></div><div class="u-stat"><b>'+i.points+'</b><span>points</span></div><div class="u-stat"><b>'+i.followers+'</b><span>followers</span></div><div class="u-stat"><b>'+i.following+'</b><span>following</span></div></div>';
     var LS=i.lessons||[];
     if(LS.length){
       h+='<h3 style="margin:22px 0 10px;font-weight:800">📚 Lessons by @'+esc(u)+'</h3><div class="u-contrib">';
@@ -6002,7 +5825,6 @@ function usersDetail(c,u){
     }
     if(i.memes)h+='<div class="card" style="margin-top:14px">😂 Posted <b>'+i.memes+'</b> meme'+(i.memes===1?'':'s')+' to the club.</div>';
     $('usOne').className='';$('usOne').innerHTML=h;
-    document.querySelectorAll('[data-g]').forEach(function(n){n.onclick=function(){openTab({kind:'game',refId:n.dataset.g,title:n.querySelector('.u-game-n').textContent});};});
   });
 }
 
@@ -6431,15 +6253,8 @@ function renderPrivate(c){
 }
 
 /* =====================================================================
-   CLUB SITE PAGES  |  THEME CUSTOMISER  |  BANS  |  ONE-LIKE-PER-USER
+   CLUB SITE PAGES  |  THEME CUSTOMISER  |  BANS
    ===================================================================== */
-/* ---------- likes: one heart per member ---------- */
-function likeCount(p){
-  if(p&&p.likes){var n=0;for(var k in p.likes)if(p.likes[k])n++;return n;}
-  return (p&&p.loves)||0;
-}
-function iLike(p){return !!(p&&p.likes&&ME&&p.likes[ME]);}
-
 /* ---------- bans ---------- */
 var BANS={};
 function refreshBans(){fbGet('/bans').then(function(o){BANS=o||{};}).catch(function(){});}
@@ -8208,7 +8023,7 @@ function lbPaintFeatured(){
 function lbPaintGrid(){
   var g=$('lbGrid');if(!g)return;
   g.innerHTML='';
-  var subs={games:'Play & build',ideas:'Suggest a feature',learn:'Lessons, videos + practice',points:'Leaderboard',theme:'Matix colours',translate:'AR \u00B7 EN \u00B7 FR \u2014 made by us',discussions:'Talk math',chat:'Rooms & calls',messages:'Your inbox',users:'The club',bugs:'Report a problem'};
+  var subs={games:'Play and practise',ideas:'Suggest a feature',learn:'Lessons, videos + practice',points:'Leaderboard',theme:'Matix colours',translate:'AR \u00B7 EN \u00B7 FR \u2014 made by us',discussions:'Talk math',chat:'Rooms & calls',messages:'Your inbox',users:'The club',bugs:'Report a problem'};
   STATIC.concat(isOwner()?OWNER_SECTIONS:[]).forEach(function(s){
     if(s.kind==='home')return;
     var t=el('button','lb-tile','<span class="ti">'+esc(s.icon)+'</span><b>'+esc(tr(s.name))+'</b><span>'+esc(tr(subs[s.kind]||'Open'))+'</span>');
@@ -8577,7 +8392,7 @@ function renderTheme(c){
    PAGE HEROES — every remaining page gets the labs look
    ===================================================================== */
 var MXPH={
-  games:{tag:'Play, build and publish math games',c:'pink'},
+  games:{tag:'Play and practise math',c:'pink'},
   ideas:{tag:'Tell the club owners what Matix should build next',c:'purple'},
   points:{tag:'Earn stars, climb the board, unlock rewards',c:'orange'},
   messages:{tag:'Your club inbox',c:'blue'},
@@ -9160,7 +8975,7 @@ var D = {
   featured:[
     {word:'MATIX',
      heading:'Turn math into something you actually want to open.',
-     lead:'A free, educative platform for the Math Club \u2014 lessons that start from zero, games made by members, and a community that levels up together.',
+     lead:'A free, educative platform for the Math Club \u2014 lessons that start from zero, math games, and a community that levels up together.',
      cta:'Try it now',
      detail:'Matix is the Math Club\u2019s own platform. Everything in it was asked for, built, or tested by members.\n\nStart from wherever you actually are. The lessons do not assume you remember last year, and nothing is locked behind a level you have not reached yet.\n\nIt is free, and it stays free. No card, no trial, no paywall.'},
     {word:'Lessons',
@@ -9169,15 +8984,15 @@ var D = {
      cta:'Try it now',
      detail:'Every lesson starts with a short video, then practice questions.\n\nIf you get stuck, a Need help button tells you what the question is about, then gives you the steps in words, without giving away the answer.'},
     {word:'Arcade',
-     heading:'Games built by club members, played by everyone.',
-     lead:'Publish your own math game in the arcade, climb the points board, and see what everyone else has been building.',
+     heading:'Math games for your grade.',
+     lead:'Pick your grade, choose a game, and practice real math while you play.',
      cta:'Try it now',
-     detail:'The arcade is the part of Matix that members fill themselves. Build a game, publish it, and the whole club can play it.\n\nYou do not need to be a programmer to start \u2014 there is a template to work from, and you can look at how other members built theirs.\n\nPlaying earns points, publishing earns more, and the board shows who has been busy.'},
+     detail:'Every story game starts with a short story, then rounds of questions made for the grade you picked.\n\nYou can change the grade any time, and play as often as you like.'},
     {word:'Points',
      heading:'Every lesson, game and answer earns stars.',
      lead:'Stars stack up into rewards \u2014 the theme picker, badges on your profile, and a spot near the top of the club board.',
      cta:'Try it now',
-     detail:'Points are the club\u2019s way of noticing effort instead of only results.\n\nYou earn them for finishing lessons, publishing games, voting on ideas and helping other members when they are stuck.\n\nSpend them on rewards like the theme picker, or let them pile up and watch your name climb the board.'},
+     detail:'Points are the club\u2019s way of noticing effort instead of only results.\n\nYou earn them for finishing lessons, doing exercises and helping other members when they are stuck.\n\nSpend them on rewards like the theme picker, or let them pile up and watch your name climb the board.'},
     {word:'Translate',
      heading:'Math in the language you think in.',
      lead:'Matix speaks English, Arabic and French \u2014 written by the club, working offline, with no outside AI.',
@@ -9194,14 +9009,14 @@ var D = {
   cards:[
     {icon:'\uD83E\uDD89',title:'Learn math',body:'Find your level, then follow your own course: short lessons, videos and quizzes that check your understanding.',tag:'Learn',badge:'',cta:'Try it now',
      detail:'A few quick questions find your level, then the course starts right there: units, chapters and short lessons, each with a video and practice.\n\nEvery answer shows if it is correct, and a wrong one shows how to get there. There is a game for every chapter.\n\nQuizzes at the end are there to catch the gaps, not to grade you. Nothing is reported to anyone.'},
-    {icon:'\uD83C\uDFAE',title:'Play & create',body:'Try club games or publish your own \u2014 a creative way to practice math.',tag:'Create',badge:'New',cta:'Try it now',
-     detail:'This is the making side of Matix. Start from the game template, change the questions, the look and the rules, and publish it to the arcade.\n\nOther members play what you built and it shows up on the board with your name on it.\n\nIf you would rather just play, there is a whole shelf of games other members already made.'},
+    {icon:'\uD83C\uDFAE',title:'Math games',body:'Pick your grade and a game \u2014 a fun way to practice math.',tag:'Learn',badge:'New',cta:'Try it now',
+     detail:'Every story game starts with a short story, then rounds of questions made for the grade you picked.\n\nYou can change the grade any time, and play as often as you like.'},
     {icon:'\u2728',title:'Club community',body:'Share ideas, earn points, chat with friends, and shape what Matix builds next.',tag:'Explore',badge:'',cta:'Try it now',
-     detail:'Post an idea and other members vote on it. The ones people actually want get built.\n\nThere are discussions for working through problems together, direct messages for asking a friend quietly, and a bug board when something breaks.\n\nPoints add up from lessons, games and helping other people out.'},
+     detail:'Send an idea to the club owners. Only they read it, and the best ones get built.\n\nThere are discussions for working through problems together, direct messages for asking a friend quietly, and a private bug report when something breaks.\n\nPoints add up from lessons, games and helping other people out.'},
     {icon:'\uD83C\uDF10',title:'Translator',body:'English, Arabic and French \u2014 our own dictionary, offline, no outside AI.',tag:'Learn',badge:'',cta:'Try it now',
      detail:'Written by club members word by word, so the math terms come out the way a teacher would actually say them.\n\nIt runs entirely on your device. No internet, no outside service, nothing sent anywhere.\n\nSwitching language changes the whole app, not just the page you are on.'},
     {icon:'\u2B50',title:'Points & rewards',body:'Earn stars for lessons, games and helping out, then spend them on rewards.',tag:'Explore',badge:'',cta:'Try it now',
-     detail:'Stars come from finishing lessons, publishing games, voting on ideas and answering other members.\n\nThey unlock real things \u2014 the theme picker is a points reward, and more are being added.\n\nThe club board shows everyone\u2019s totals, so effort is visible.'},
+     detail:'Stars come from finishing lessons, doing exercises and helping other members.\n\nThey unlock real things \u2014 the theme picker is a points reward, and more are being added.\n\nThe club board shows everyone\u2019s totals, so effort is visible.'},
     {icon:'\uD83C\uDFA8',title:'Make it yours',body:'Unlock the theme picker with points and recolour the whole app, light or dark.',tag:'Create',badge:'Reward',cta:'Try it now',
      detail:'Once you have enough points the theme picker opens up.\n\nPick a colour and the whole app follows it \u2014 buttons, highlights, cards, the glow behind the home screen and the loading screen.\n\nIt works in both light and dark mode and it is saved to your profile.'}
   ],
