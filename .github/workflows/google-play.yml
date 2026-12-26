@@ -4,7 +4,10 @@ name: Google Play (open testing)
 # for the newest commit on master, so nothing is built twice and nobody uploads 287 MB from home.
 # It never touches production: the owner promotes the release in Play Console.
 #
-# Only the owner starts it: Actions > Google Play (open testing) > Run workflow.
+# It starts by itself when "Android build" is green after the owner pushes to master. When versionCode is
+# new, it makes a DRAFT in open testing, and the owner checks it and sends it in Play Console. When
+# open testing already has that versionCode, it does nothing.
+# The owner can also start it: Actions > Google Play (open testing) > Run workflow.
 # What is new: write it in play/<version>.txt (up to 500 letters).
 #
 # Secret it needs (Settings > Secrets and variables > Actions):
@@ -12,6 +15,10 @@ name: Google Play (open testing)
 #                               only release to testing tracks
 
 on:
+  workflow_run:
+    workflows: ["Android build (APK + AAB)"]
+    types: [completed]
+    branches: [master]
   workflow_dispatch:
     inputs:
       what:
@@ -31,7 +38,12 @@ concurrency:
 jobs:
   send:
     name: Send to open testing
-    if: github.actor == 'Gha15' && github.triggering_actor == 'Gha15'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.actor == 'Gha15' && github.triggering_actor == 'Gha15') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'master' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.actor.login == 'Gha15' && github.event.workflow_run.triggering_actor.login == 'Gha15')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -41,6 +53,7 @@ jobs:
 
       - uses: actions/checkout@v5
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
           sparse-checkout: |
             app/build.gradle.kts
@@ -52,9 +65,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
         run: |
           VERSION=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts | head -1)
-          RUN=$(gh run list --workflow android-build.yml --branch master --event push --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          [ -n "$RUN" ] || RUN=$(gh run list --workflow android-build.yml --branch master --event push --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           [ -n "$RUN" ] || { echo "::error::Android build has not finished for the newest commit. Wait until it is green, then try again."; exit 1; }
           gh run download "$RUN" --name "$VERSION" --dir "$RUNNER_TEMP/aab"
           echo "AAB=$RUNNER_TEMP/aab/$VERSION.aab" >> "$GITHUB_ENV"
@@ -68,9 +82,10 @@ jobs:
       - name: Google Play
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          WHAT: ${{ inputs.what }}
+          WHAT: ${{ inputs.what || 'By itself' }}
         run: |
           case "$WHAT" in
+            "By itself") MODE=auto ;;
             "Make a draft") MODE=draft ;;
             "Send to open testing") MODE=send ;;
             *) MODE=test ;;

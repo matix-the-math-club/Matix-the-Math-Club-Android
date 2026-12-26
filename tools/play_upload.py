@@ -4,6 +4,7 @@
   python3 tools/play_upload.py check FILE.aab   only look at the file (no key needed)
   python3 tools/play_upload.py test  FILE.aab   also sign in to Google Play and read open testing; changes nothing
   python3 tools/play_upload.py draft FILE.aab   upload it as a draft; the owner sends it in Play Console
+  python3 tools/play_upload.py auto  FILE.aab   the same as draft, but only when open testing doesn't have this versionCode
   python3 tools/play_upload.py send  FILE.aab   upload it and send it to open testing
 
 It only ever touches open testing (the track "beta"), never production.
@@ -130,7 +131,7 @@ def call(token, method, path, body=None, upload=None, timeout=120):
 
 
 def main():
-    if len(sys.argv) != 3 or sys.argv[1] not in ("check", "test", "draft", "send"):
+    if len(sys.argv) != 3 or sys.argv[1] not in ("check", "test", "draft", "auto", "send"):
         sys.exit(__doc__)
     mode, aab = sys.argv[1:]
     package, code, name = read_project()
@@ -153,6 +154,12 @@ def main():
             if code <= top:
                 say(f"Version {code} is already in open testing, so raise versionCode before the next upload.")
             return
+        if mode == "auto":
+            if code <= top:
+                say(f"Nothing to do: open testing already has {top}, and this is {code}. "
+                    "If you changed the app, raise versionCode in app/build.gradle.kts so Google Play gets the new one.")
+                return
+            mode = "draft"
         if code <= top:
             stop(f"Open testing already has {top}. Raise versionCode in app/build.gradle.kts first.")
         if any(r["status"] in ("inProgress", "halted") for r in old):
