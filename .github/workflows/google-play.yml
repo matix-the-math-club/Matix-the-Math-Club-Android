@@ -57,7 +57,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             app/build.gradle.kts
-            play
+            release-notes.md
             tools
           sparse-checkout-cone-mode: false
 
