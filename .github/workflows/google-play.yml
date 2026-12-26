@@ -1,0 +1,78 @@
+name: Google Play (open testing)
+
+# Sends the app to Google Play open testing. It takes the signed .aab that "Android build" already made
+# for the newest commit on master, so nothing is built twice and nobody uploads 287 MB from home.
+# It never touches production: the owner promotes the release in Play Console.
+#
+# Only the owner starts it: Actions > Google Play (open testing) > Run workflow.
+# What is new: write it in play/<version>.txt (up to 500 letters).
+#
+# Secret it needs (Settings > Secrets and variables > Actions):
+#   PLAY_SERVICE_ACCOUNT_JSON   all the text of the .json key of a Google service account that may
+#                               only release to testing tracks
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "What to do"
+        type: choice
+        options: ["Only test the key", "Make a draft", "Send to open testing"]
+        default: "Only test the key"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: google-play
+  cancel-in-progress: false
+
+jobs:
+  send:
+    name: Send to open testing
+    if: github.actor == 'Gha15' && github.triggering_actor == 'Gha15'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Only from master
+        run: |
+          [ "$GITHUB_REF" = "refs/heads/master" ] || { echo "::error::Choose the branch master."; exit 1; }
+
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            app/build.gradle.kts
+            play
+            tools
+          sparse-checkout-cone-mode: false
+
+      - name: Get the signed file from "Android build"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          VERSION=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts | head -1)
+          RUN=$(gh run list --workflow android-build.yml --branch master --event push --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          [ -n "$RUN" ] || { echo "::error::Android build has not finished for the newest commit. Wait until it is green, then try again."; exit 1; }
+          gh run download "$RUN" --name "$VERSION" --dir "$RUNNER_TEMP/aab"
+          echo "AAB=$RUNNER_TEMP/aab/$VERSION.aab" >> "$GITHUB_ENV"
+
+      - name: Check that it is signed with the Matix key
+        run: |
+          jarsigner -verify "$AAB" | grep -q "jar verified" || { echo "::error::The signature is broken."; exit 1; }
+          unzip -l "$AAB" | grep -q "META-INF/MATIXKEY.RSA" || { echo "::error::The file is not signed with the Matix upload key."; exit 1; }
+          python3 tools/play_upload.py check "$AAB"
+
+      - name: Google Play
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          WHAT: ${{ inputs.what }}
+        run: |
+          case "$WHAT" in
+            "Make a draft") MODE=draft ;;
+            "Send to open testing") MODE=send ;;
+            *) MODE=test ;;
+          esac
+          python3 tools/play_upload.py "$MODE" "$AAB"
