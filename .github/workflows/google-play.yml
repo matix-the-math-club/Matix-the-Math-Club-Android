@@ -8,7 +8,7 @@ name: Google Play (open testing)
 # new, it makes a DRAFT in open testing, and the owner checks it and sends it in Play Console. When
 # open testing already has that versionCode, it does nothing.
 # The owner can also start it: Actions > Google Play (open testing) > Run workflow.
-# What is new: write it in play/<version>.txt (up to 500 letters).
+# What is new: write it in release-notes.md, under a heading with the version (up to 500 letters).
 #
 # Secret it needs (Settings > Secrets and variables > Actions):
 #   PLAY_SERVICE_ACCOUNT_JSON   all the text of the .json key of a Google service account that may

@@ -39,13 +39,14 @@ def read_project():
 
 
 def read_notes(name):
-    path = os.path.join(ROOT, "play", name + ".txt")
-    if not os.path.exists(path):
-        stop(f"Write what is new in play/{name}.txt first.")
-    with open(path, encoding="utf-8") as f:
-        text = f.read().strip()
+    """The text under "## <version>" in release-notes.md, with "- " turned into bullets."""
+    with open(os.path.join(ROOT, "release-notes.md"), encoding="utf-8") as f:
+        found = re.search(rf"^## {re.escape(name)}[ \t]*\n(.*?)(?=^## |\Z)", f.read(), re.M | re.S)
+    if not found:
+        stop(f'Write what is new in release-notes.md first, under the heading "## {name}".')
+    text = re.sub(r"^[-*] ", "\u2022 ", found.group(1).strip(), flags=re.M)
     if not 0 < len(text) <= 500:
-        stop(f"play/{name}.txt has {len(text)} letters. Google Play wants 1 to 500.")
+        stop(f"The notes for {name} in release-notes.md have {len(text)} letters. Google Play wants 1 to 500.")
     return text
 
 
