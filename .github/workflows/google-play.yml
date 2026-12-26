@@ -16,7 +16,7 @@ name: Google Play (open testing)
 
 on:
   workflow_run:
-    workflows: ["Android build (APK + AAB)"]
+    workflows: ["Android build"]
     types: [completed]
     branches: [master]
   workflow_dispatch:

@@ -1,4 +1,4 @@
-name: Android build (APK + AAB)
+name: Android build
 
 # Builds the Matix the Math Club app: debug + release APKs and ONE release AAB,
 # named after the version (for example 1.3.0.aab). The same AAB goes to open
