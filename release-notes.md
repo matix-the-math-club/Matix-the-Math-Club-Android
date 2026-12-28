@@ -4,6 +4,10 @@ This is the "What's new" text people see in Google Play. GitHub reads it from he
 
 For a new version, add a heading with the version (like `## 1.3.1`) at the top and write what is new under it, up to 500 letters.
 
+## 1.3.1
+
+- Small fixes and a smoother website
+
 ## 1.3.0
 
 - Report or block someone in Math Chat, or from their profile
