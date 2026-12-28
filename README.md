@@ -16,12 +16,12 @@ The Android app is restored to a **WebView host of the original supplied HTML**,
 | Namespace | `com.matixmathclubappandroid.app` |
 | Application ID | `com.matixmathclubappandroid.app` |
 | minSdk | 26 |
-| targetSdk | 36 |
-| compileSdk | 34 |
-| versionName | `1.3.1` |
-| versionCode | 32 |
+| targetSdk | 37 |
+| compileSdk | 37 |
+| versionName | `1.3.0` |
+| versionCode | 51 |
 
-**Play Console note:** an update must use a versionCode higher than the one already on Play (this release uses 32; versionName 1.3.1 is only the label users see). The build action makes one AAB named after the version, e.g. `1.3.1.aab`: upload it to open testing, then promote or upload the same file to production. The lint rule `ExpiredTargetSdkVersion` remains suppressed from the earlier legacy configuration; it is not a Play-policy exemption.
+**Play Console note:** an update must use a versionCode higher than the one already on Play (this release uses 51; versionName 1.3.0 is only the label users see). The build action makes one AAB named after the version, e.g. `1.3.0.aab`: upload it to open testing, then promote or upload the same file to production. The lint rule `ExpiredTargetSdkVersion` remains suppressed from the earlier legacy configuration; it is not a Play-policy exemption.
 
 ## Version 1.0.3 — accounts & email
 
