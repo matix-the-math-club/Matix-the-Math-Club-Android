@@ -65,7 +65,7 @@ function render(c){
     +(placed?unitsHtml(S):'')
     +'<div id="lbFeat"></div>'
     +'<div class="mh-links"><button type="button" class="mh-link" id="mhMore">☰ '+E(T('More'))+'</button>'
-      +'<button type="button" class="mh-link" id="mhAd">▶ '+E(T('Matix in 45 seconds'))+'</button>'
+      +'<button type="button" class="mh-link" id="mhAd">▶ '+E(T('Matix in 35 seconds'))+'</button>'
       +(W.isOwner&&W.isOwner()?'<button type="button" class="mh-link" id="lbFeatAdd">➕ '+E(T('Featured'))+'</button>':'')+'</div>'
     +'</div>';
   c.querySelectorAll('[data-play]').forEach(function(b){b.onclick=function(){try{W.mxRunner.play(b.dataset.play,{L:topicLevel(b.dataset.topic)});}catch(e){}};});
@@ -97,7 +97,7 @@ function render(c){
 }
 W.renderHome=render;
 
-/* the 45-second Matix ad: tall on phones, wide on tablets, unfolded foldables and Mac (like the lessons) */
+/* the 35-second Matix ad: tall on phones, wide on tablets, unfolded foldables and Mac (like the lessons) */
 function openAd(){
   if(D.getElementById('mhAdPl'))return;
   var tall=W.innerHeight>W.innerWidth*1.25,ov=D.createElement('div');ov.id='mhAdPl';ov.className='mh-adpl';
