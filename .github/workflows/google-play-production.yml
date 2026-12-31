@@ -1,0 +1,52 @@
+name: Google Play (production)
+
+# Sends the version in app/build.gradle.kts to EVERYONE on Google Play. Google may review it first.
+# It never starts by itself. Only the owner starts it: Actions > Google Play (production) > Run workflow.
+# "Google Play (open testing)" must have uploaded this version first. The notes come from release-notes.md.
+#
+# Secret it needs: PLAY_SERVICE_ACCOUNT_JSON. In Play Console > Users and permissions, that service account
+# needs "Release to production, exclude devices, and use Play App Signing" for this app.
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "What to do"
+        type: choice
+        options: ["Only look", "Send to everyone"]
+        default: "Only look"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: google-play
+  cancel-in-progress: false
+
+jobs:
+  production:
+    name: Production
+    if: github.actor == 'Gha15' && github.triggering_actor == 'Gha15'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Only from master
+        run: |
+          [ "$GITHUB_REF" = "refs/heads/master" ] || { echo "::error::Choose the branch master."; exit 1; }
+
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            app/build.gradle.kts
+            release-notes.md
+            tools
+          sparse-checkout-cone-mode: false
+
+      - name: Google Play
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          WHAT: ${{ inputs.what }}
+        run: |
+          [ "$WHAT" = "Send to everyone" ] && MODE=send || MODE=look
+          python3 tools/play_production.py "$MODE"
