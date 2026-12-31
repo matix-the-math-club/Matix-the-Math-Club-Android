@@ -49,7 +49,7 @@ body.no-motion .mxg-msg.on{animation:none;opacity:1}
 /* 1.1.0: at home / in class */
 .mxr-modes{display:inline-flex;gap:6px;padding:5px;border-radius:999px;background:var(--card,#fff);border:1px solid var(--border,rgba(0,0,0,.12));margin:16px 0 4px}
 .mxr-modes button{border:0;background:none;color:inherit;font:800 .92rem/1 inherit;font-family:inherit;padding:11px 18px;border-radius:999px;cursor:pointer;min-height:44px}
-.mxr-modes button[aria-selected="true"]{background:linear-gradient(135deg,#ff4fa3,#8b5cf6);color:#fff}
+.mxr-modes button[aria-selected="true"]{background:var(--mxa-accent);color:var(--mxa-accent-ink)}
 .mxr-modes button:focus-visible,.mxr-link:focus-visible{outline:3px solid #fbbf24;outline-offset:2px}
 .mxr-class{margin:6px 0 14px;padding:16px;border-radius:18px;border:1px solid var(--border,rgba(0,0,0,.12));background:var(--card,#fff)}
 .mxr-class p{margin:0 0 10px;line-height:1.45}

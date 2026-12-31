@@ -49,7 +49,7 @@ function decorate(){
     more.setAttribute('aria-haspopup','dialog');
     more.onclick=function(e){e.stopPropagation();openSheet(more);};
   }
-  more.innerHTML='<span>☰</span><small>'+E(T('More'))+'</small>';more.setAttribute('aria-label',T('More: all sections and settings'));
+  more.innerHTML='<span>'+W.mxNav('more',22,'☰')+'</span><small>'+E(T('More'))+'</small>';more.setAttribute('aria-label',T('More: all sections and settings'));
   dock.appendChild(more);
   sync();
 }
@@ -71,22 +71,22 @@ function openSheet(from){
     +'<div class="mxmo-head"><h2>'+E(T('Menu'))+'</h2><button type="button" class="mxmo-x" data-close="1" aria-label="'+E(T('Close menu'))+'">✕</button></div>'
     +'<input type="search" class="mxmo-q" id="mxmoQ" placeholder="'+E(T('Find a section…'))+'" aria-label="'+E(T('Find a section'))+'">'
     +'<div class="mxmo-grid" id="mxmoGrid">'+SECTIONS.map(function(s){
-        return '<button type="button" class="mxmo-tile'+(cur&&cur.kind===s[0]?' on':'')+'" data-k="'+s[0]+'"'+(cur&&cur.kind===s[0]?' aria-current="page"':'')+'><span aria-hidden="true">'+s[1]+'</span><span class="mxmo-l">'+E(T(s[2]))+'</span></button>';
-      }).join('')+'<button type="button" class="mxmo-tile" data-k="search"><span aria-hidden="true">🔍</span><span class="mxmo-l">'+E(T('Search'))+'</span></button></div>'
+        return '<button type="button" class="mxmo-tile'+(cur&&cur.kind===s[0]?' on':'')+'" data-k="'+s[0]+'"'+(cur&&cur.kind===s[0]?' aria-current="page"':'')+'><span aria-hidden="true">'+W.mxNav(s[0],24,s[1])+'</span><span class="mxmo-l">'+E(T(s[2]))+'</span></button>';
+      }).join('')+'<button type="button" class="mxmo-tile" data-k="search"><span aria-hidden="true">'+W.mxNav('search',24)+'</span><span class="mxmo-l">'+E(T('Search'))+'</span></button></div>'
     +'<h3>'+E(T('Easier to use'))+'</h3>'
-    +'<div class="mxmo-set"><span>🔡 '+E(T('Text size'))+'</span><div class="mxmo-seg" role="radiogroup" aria-label="'+E(T('Text size'))+'">'
+    +'<div class="mxmo-set"><span>'+W.mxNav('text')+' '+E(T('Text size'))+'</span><div class="mxmo-seg" role="radiogroup" aria-label="'+E(T('Text size'))+'">'
       +SIZES.map(function(v){return '<button type="button" role="radio" aria-checked="'+(v===ts)+'" class="'+(v===ts?'on':'')+'" data-ts="'+v+'" style="font-size:'+(v/100)+'rem">A</button>';}).join('')+'</div></div>'
-    +sw('hc','◑ '+T('High contrast'),ls('mx_hc')==='1')
-    +sw('big','👆 '+T('Bigger buttons'),ls('mx_bigbtn')==='1')
-    +sw('dark','🌙 '+T('Dark mode'),D.body.classList.contains('dark'))
-    +sw('motion','🎞 '+T('Reduce motion'),D.body.classList.contains('no-motion'))
-    +sw('always','🧭 '+T('Always show the menu'),always())
-    +'<div class="mxmo-row"><button type="button" class="mxmo-btn" id="mxmoCustom">✏️ '+E(T('Customise the menu'))+'</button>'
-    +'<button type="button" class="mxmo-btn" id="mxmoSet">⚙ '+E(T('All settings'))+'</button></div>'
+    +sw('hc','contrast',T('High contrast'),ls('mx_hc')==='1')
+    +sw('big','big',T('Bigger buttons'),ls('mx_bigbtn')==='1')
+    +sw('dark','moon',T('Dark mode'),D.body.classList.contains('dark'))
+    +sw('motion','motion',T('Reduce motion'),D.body.classList.contains('no-motion'))
+    +sw('always','pin',T('Always show the menu'),always())
+    +'<div class="mxmo-row"><button type="button" class="mxmo-btn" id="mxmoCustom">'+W.mxNav('edit')+' '+E(T('Customise the menu'))+'</button>'
+    +'<button type="button" class="mxmo-btn" id="mxmoSet">'+W.mxNav('gear')+' '+E(T('All settings'))+'</button></div>'
     +'</div>';
   D.body.appendChild(sh);D.body.classList.add('mx-more-open');
   if(W.mxUpdate)W.mxUpdate.menuButton(sh.querySelector('.mxmo-panel'));   /* "Update Matix", only when there is a newer version */
-  function sw(id,label,on){return '<button type="button" class="mxmo-set mxmo-sw" role="switch" aria-checked="'+on+'" data-sw="'+id+'"><span>'+E(label)+'</span><i class="'+(on?'on':'')+'"></i></button>';}
+  function sw(id,ic,label,on){return '<button type="button" class="mxmo-set mxmo-sw" role="switch" aria-checked="'+on+'" data-sw="'+id+'"><span>'+W.mxNav(ic)+' '+E(label)+'</span><i class="'+(on?'on':'')+'"></i></button>';}
   sh.addEventListener('click',function(e){
     var t=e.target.closest('[data-close],[data-k],[data-ts],[data-sw]');if(!t)return;
     if(t.dataset.close){closeSheet();return;}

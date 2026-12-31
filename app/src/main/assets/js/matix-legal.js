@@ -59,8 +59,9 @@ function purge(){
 }
 
 var css=D.createElement('style');
-css.textContent='.mx-legal{font-size:.78rem;color:var(--muted,#6b6b76);text-align:center;margin:10px 0 0;line-height:1.4}'
- +'.mx-legal a,.mx-legal-a a,.mx-legal-m a{color:#8b5cf6;font-weight:700}'
+css.textContent='.mx-legal{font-size:var(--fs-xs);color:var(--muted,#6b6b76);text-align:center;margin:10px 0 0;line-height:1.4}'
+ +'.mx-legal a,.mx-legal-a a,.mx-legal-m a{color:var(--mxa-accent);font-weight:700}'
+ +'#gate .mx-legal{color:var(--lg-dim)}#gate .mx-legal a{color:#c4b5fd;text-decoration:underline}'
  +'.mx-legal-a{margin-top:6px;font-size:.85rem}.mx-legal-m{text-align:center;margin:14px 0 0;font-size:.9rem}';
 D.head.appendChild(css);
 

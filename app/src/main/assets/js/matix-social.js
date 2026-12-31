@@ -545,7 +545,7 @@ function friendBtn(b,v){
 function renderFriends(c){
   var u=me();
   if(!u){c.innerHTML='<div class="empty" style="padding-top:110px"><div class="big">🤝</div>'+esc(T('Sign in to add friends.'))+'</div>';return;}
-  c.innerHTML='<div class="wrap mxs-fr"><div class="page-title"><span class="emoji">🤝</span>'+esc(T('Friends'))+'</div>'
+  c.innerHTML='<div class="wrap mxs-fr"><div class="page-title"><span class="emoji">'+W.mxNav('friends',24)+'</span>'+esc(T('Friends'))+'</div>'
     +'<div class="page-sub">'+esc(T('Add club members as friends, accept requests and jump into an encrypted chat.'))+'</div>'
     +'<input class="mc-search" id="frQ" placeholder="'+esc(T('Search the club…'))+'" style="width:100%;margin:6px 0 14px">'
     +'<div id="frBody"><div class="u-loading">'+esc(T('Loading…'))+'</div></div></div>';
@@ -628,7 +628,7 @@ function dockBuild(){
   dockItems().forEach(function(k){
     var a=DOCK_ALL.filter(function(x){return x.k===k;})[0];
     var b=D.createElement('button');b.dataset.dock=k;
-    b.innerHTML='<span>'+a.i+'</span><small>'+esc(T(a.l))+'</small>';
+    b.innerHTML='<span>'+W.mxNav(a.k,22,a.i)+'</span><small>'+esc(T(a.l))+'</small>';
     b.onclick=function(){if(k==='search'){W.openPalette();return;}W.openTab({kind:k});};
     dock.appendChild(b);
   });
@@ -653,14 +653,14 @@ function drawDockCard(){
   var box=$('muDock');if(!box)return;
   var on=dockItems();
   var list=on.concat(DOCK_ALL.map(function(a){return a.k;}).filter(function(k){return on.indexOf(k)<0;}));
-  box.innerHTML='<h3 class="mxa-h">🧭 '+esc(T('Bottom menu'))+'</h3><div class="mxa-sub">'
+  box.innerHTML='<h3 class="mxa-h">'+W.mxNav('pin')+' '+esc(T('Bottom menu'))+'</h3><div class="mxa-sub">'
     +esc(T('Pick what shows in the mini bottom menu (up to'))+' '+DOCK_MAX+') '+esc(T('and use the arrows to change the order.'))+'</div>'
     +'<div class="mxs-dock">'+list.map(function(k,i){
       var a=DOCK_ALL.filter(function(x){return x.k===k;})[0],sel=on.indexOf(k)>-1;
-      return '<div class="mxs-dk'+(sel?' on':'')+'"><label><input type="checkbox" data-k="'+k+'"'+(sel?' checked':'')+'> <span>'+a.i+'</span> '+esc(T(a.l))+'</label>'
+      return '<div class="mxs-dk'+(sel?' on':'')+'"><label><input type="checkbox" data-k="'+k+'"'+(sel?' checked':'')+'> <span>'+W.mxNav(a.k,20,a.i)+'</span> '+esc(T(a.l))+'</label>'
         +(sel?'<span class="mxs-arr"><button type="button" data-up="'+k+'"'+(i===0?' disabled':'')+'>▲</button><button type="button" data-dn="'+k+'"'+(i===on.length-1?' disabled':'')+'>▼</button></span>':'')+'</div>';
     }).join('')+'</div>'
-    +'<label class="mxs-dk on" style="margin-top:10px"><span><input type="checkbox" id="muDockAlways"'+((W.mxMenu&&W.mxMenu.always())?' checked':'')+'> 📌 '+esc(T('Always show the bottom menu'))+'</span></label>'
+    +'<label class="mxs-dk on" style="margin-top:10px"><span><input type="checkbox" id="muDockAlways"'+((W.mxMenu&&W.mxMenu.always())?' checked':'')+'> '+esc(T('Always show the bottom menu'))+'</span></label>'
     +'<div class="mxa-btns" style="margin-top:12px"><button class="btn ghost sm" id="muDockReset">'+esc(T('Reset to default'))+'</button></div>';
   function save(v){lsS(DOCK_KEY,JSON.stringify(v));W.mxDockBuild();drawDockCard();}
   box.querySelectorAll('input[data-k]').forEach(function(cb){
