@@ -262,6 +262,7 @@ async function onGateBtn(){
       var r=await doJoinEmail(u,p,$('gEmail')?$('gEmail').value:'');
       if(r==='ok'){
         var uu=me();var em=normE($('gEmail').value);
+        W.mxGuest.carry(uu);   /* lessons done as a guest on this device */
         await loadCfg();
         if(emailReady()){try{await issueCode(uu,'verify',em,{email:em});LOCK_SENT=Date.now();}catch(x){}}
         W.enterApp();return;
@@ -420,7 +421,7 @@ function lockCode(u,em){
 }
 var checking=false;
 async function emailCheck(){
-  var u=me();if(!u||checking)return;checking=true;
+  var u=me();if(!u||checking||W.mxGuest.on)return;checking=true;
   try{
     await loadCfg();
     var m;try{m=await get('/members/'+enc(u));}catch(e){return;}   /* offline: never lock anyone out */
@@ -494,19 +495,21 @@ function drawAccount(u,m,staff,kid){
   box.innerHTML='<h3 class="mxa-h">🔐 '+esc(T('Account'))+'</h3>'
     +'<div class="mxa-kv"><span>'+esc(T('Username'))+'</span><b>@'+esc(u)+'</b></div>'
     +'<div class="mxa-kv"><span>'+esc(T('Email'))+'</span><b id="muEm">'+(em?esc(maskEmail(em)):'<i>'+esc(T('not connected'))+'</i>')+'</b>'
-    +(em?'<button class="mxa-mini" id="muEmShow">'+esc(T('Show'))+'</button>':'')+'<span class="mxa-chip '+(ver?'ok':'no')+'">'+esc(T(ver?'Verified':'Not verified'))+'</span></div>'
-    +(em&&ver&&!(m.student||kid)?'<div class="mxa-kv"><span>'+esc(T('Backup email'))+'</span><b>'+(mail2(m)?esc(maskEmail(mail2(m))):'<i>'+esc(T('not connected'))+'</i>')+'</b>'
+    +(em&&!m.parent?'<button class="mxa-mini" id="muEmShow">'+esc(T('Show'))+'</button>':'')+'<span class="mxa-chip '+(ver?'ok':'no')+'">'+esc(T(ver?'Verified':'Not verified'))+'</span></div>'
+    +(em&&ver&&!(m.student||kid||m.parent)?'<div class="mxa-kv"><span>'+esc(T('Backup email'))+'</span><b>'+(mail2(m)?esc(maskEmail(mail2(m))):'<i>'+esc(T('not connected'))+'</i>')+'</b>'
       +'<button class="mxa-mini" id="muBe">'+esc(T(mail2(m)?'Change':'Add'))+'</button>'+(mail2(m)?'<button class="mxa-mini" id="muBeX">'+esc(T('Remove'))+'</button>':'')+'</div>'
       +'<p class="mxa-note">'+esc(T('For sign-in and password reset codes when you cannot open your main email.'))+'</p>':'')
-    +'<p class="mxa-note">🔒 '+esc(T('Only you can see your email. It is never shown on your profile.'))+'</p>'
-    +'<div class="mxa-btns"><button class="btn" id="muChEm">✉️ '+esc(T(em?'Change email':'Connect email'))+'</button>'
+    +(m.parent?'<p class="mxa-note">'+esc(T('Your parent made this account. Password reset codes go to your parent’s email.'))+'</p>'
+      :'<p class="mxa-note">🔒 '+esc(T('Only you can see your email. It is never shown on your profile.'))+'</p>')
+    +'<div class="mxa-btns">'+(m.parent?'':'<button class="btn" id="muChEm">✉️ '+esc(T(em?'Change email':'Connect email'))+'</button>')
     +'<button class="btn" id="muChPw">🔑 '+esc(T('Change password'))+'</button>'
     +'<button class="btn ghost" id="muForgot">'+esc(T('Forgot password?'))+'</button></div>'
-    +(m.student||kid?'':tfSection(u,m,staff))
+    +(m.student||kid||m.parent?'':tfSection(u,m,staff)+kidsSection(m))
     +'<h3 class="mxa-h" style="margin-top:22px">🚪 '+esc(T('Sign out'))+'</h3>'
     +'<div class="mxa-btns"><button class="btn ghost" id="muOut">'+esc(T('Sign out'))+'</button><button class="btn ghost" id="muOutAll">'+esc(T('Sign out of all devices'))+'</button></div>';
   if($('muEmShow'))$('muEmShow').onclick=function(){var s=this.textContent===T('Show');$('muEm').textContent=s?em:maskEmail(em);this.textContent=T(s?'Hide':'Show');};
-  $('muChEm').onclick=function(){dlgEmail(u,em);};
+  if($('muChEm'))$('muChEm').onclick=function(){dlgEmail(u,em);};
+  if($('muKid'))$('muKid').onclick=function(){dlgKid(u,em);};
   $('muChPw').onclick=function(){dlgPassword(u);};
   $('muForgot').onclick=function(){dlgForgot(u,em);};
   if($('muTf'))$('muTf').onclick=function(){if(m.twoFactor&&m.twoFactor.on===true)dlgTfOff(u,m);else dlgTfOn(u,m);};
@@ -608,6 +611,59 @@ function dlgBackupOff(u){
     await patch('/members/'+enc(u),{email2:null});if(old)await unlinkEmail(u,old);
     W.closeModal();toast(T('Backup email removed'),'ok');refreshMe();
   });
+}
+/* ---------- 1.3.1: a parent makes an account for a child, without an email for the child ----------
+   The child signs in with a username and a password. The parent's own checked email is on the account, so reset
+   codes go to the parent and every app and the website already know the account. Who the parent is stays private:
+   only in /members/<child>/parent and /members/<parent>/kids. */
+var KIDS_MAX=10;
+function kidsSection(m){
+  var ks=Object.keys(m.kids||{});
+  return '<h3 class="mxa-h" style="margin-top:22px">'+esc(T('My children'))+'</h3>'
+    +'<p class="mxa-note">'+esc(T('Parents can make an account for a child. The child needs no email, only a username and a password.'))+'</p>'
+    +ks.map(function(k){return '<div class="mxa-kv"><span>'+esc(T('Child'))+'</span><b>@'+esc(k)+'</b></div>';}).join('')
+    +(ks.length>=KIDS_MAX?'':m.email&&m.emailVerified?'<div class="mxa-btns"><button class="btn" id="muKid">'+esc(T('Add a child'))+'</button></div>'
+      :'<p class="mxa-note">'+esc(T('Verify your own email first.'))+'</p>');
+}
+/* write with the new account's own token: only a member may write their own record */
+function putAs(tok,path,d){
+  if(typeof W.mxCryptXform==='function')d=W.mxCryptXform(base(),path,d,'enc');
+  return fetch(base()+path+'.json?auth='+enc(tok),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}).then(function(r){if(!r.ok)throw new Error('db '+r.status);});
+}
+async function makeKid(u,em,k,p){
+  if(!k||k.length<2)return 'short';
+  if(k.length>24)return 'long';
+  if(!p||p.length<6)return 'shortpass';
+  if(W.mxReservedName(k))return 'reserved';
+  if(await W.mxNameTaken(k))return 'taken';
+  var a=W.mxAuth&&W.mxAuth.on?await W.mxAuth.createFor(k,p):{r:'off'};
+  if(a.r==='weak')return 'shortpass';
+  if(a.r!=='ok')return a.r==='taken'?'taken':'offline';
+  var now=Date.now(),rec=await passFields(k,p,{joinedAt:now,testUser:true,parent:u,parentOkAt:now,email:em,emailVerified:true,emailVerifiedAt:now});
+  try{await putAs(a.tok,'/members/'+enc(k),rec);}catch(e){await putAs(a.tok,'/members/'+enc(k),rec);}   /* the name is ours now, so try twice */
+  try{await putAs(a.tok,'/directory/'+enc(k),{joinedAt:now,testUser:true});}catch(e){}
+  try{await putAs(a.tok,'/profiles/'+enc(k),{displayName:k,bio:'',updatedAt:now});}catch(e){}
+  try{await putAs(a.tok,'/emailAccounts/'+await emailKey(em)+'/'+enc(k),true);}catch(e){}   /* only for signing in with the email */
+  var v={};v[k]=true;try{await patch('/members/'+enc(u)+'/kids',v);}catch(e){}
+  return 'ok';
+}
+function dlgKid(u,em){
+  dlg('<h2>'+esc(T('Add a child'))+'</h2><p class="mxa-note">'+esc(T('Pick a username that is not your child’s real name. Write the password down: your child signs in with both.'))+'</p>'
+    +'<label class="fl" for="dkU">'+esc(T('Username'))+'</label><input id="dkU" type="text" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false">'
+    +'<label class="fl" for="dkP">'+esc(T('Password'))+'</label><input id="dkP" type="password" autocomplete="new-password">'
+    +'<label class="fl" for="dkP2">'+esc(T('Repeat the password'))+'</label><input id="dkP2" type="password" autocomplete="new-password">'
+    +'<label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;line-height:1.45"><input id="dkOk" type="checkbox" style="width:22px;height:22px;flex:none"><span>'+esc(T('I am the parent or guardian. My child may use the online parts of Matix, like chat, and I agree to the Terms of Use and Privacy Policy for my child.'))+'</span></label>'
+    +'<div class="err" id="dkErr" role="alert"></div><button class="btn block" id="dkGo" style="margin-top:14px">'+esc(T('Create account'))+'</button>');
+  $('dkGo').onclick=async function(){
+    var b=this,er=$('dkErr'),k=$('dkU').value.toLowerCase().replace(/[^a-z0-9_]/g,''),p=$('dkP').value;er.textContent='';
+    if(p!==$('dkP2').value){er.textContent=T('The two passwords are different.');return;}
+    if(!$('dkOk').checked){er.textContent=T('Please tick the box first.');return;}
+    busy(b,true,T('Saving…'));var r='offline';
+    try{r=await makeKid(u,em,k,p);}catch(e){}
+    if(r==='ok'){W.closeModal();refreshMe();W.customAlert(T('The account is ready. Your child signs in with this username:')+' '+k,null,{icon:'✓'});return;}
+    er.textContent=T({short:'Username needs at least 2 English letters or numbers (a-z, 0-9, _).',shortpass:'Password too short (min 6).',reserved:'That username is reserved.',long:'Username can be up to 24 letters.',taken:'That username is already taken.',offline:'Could not create the account. Check your connection and try again.'}[r]);
+    busy(b,false,T('Create account'));
+  };
 }
 function dlgPassword(u){
   dlg('<h2>🔑 '+esc(T('Change password'))+'</h2>'
@@ -921,7 +977,7 @@ var authChecking=false;
 W.addEventListener('mx-auth-lost',function(e){if(e&&e.detail&&e.detail.u===me()){authChecking=false;try{lsSet(AUTH_LATER+me(),'0');}catch(_){}authCheck();}});
 async function authCheck(){
   var u=me();
-  if(!u||authChecking||!W.mxAuth||!W.mxAuth.on)return;
+  if(!u||authChecking||!W.mxAuth||!W.mxAuth.on||W.mxGuest.on)return;
   authChecking=true;
   try{
     var legacy=typeof W.mxLoadConfig==='function'?await W.mxLoadConfig():true;
@@ -1016,6 +1072,12 @@ var L5={ar:{'Resetting a password needs the club’s help for now. Ask the owner
  fr:{'Resetting a password needs the club’s help for now. Ask the owner (or your teacher) for a new password.':'Pour l’instant, réinitialiser un mot de passe demande l’aide du club. Demande un nouveau mot de passe au propriétaire (ou à ton professeur).','Too many tries. Wait a little and try again.':'Trop d’essais. Attends un peu et réessaie.','If the username and email match, we sent an 8-character code to':'Si le nom d’utilisateur et l’e-mail correspondent, nous avons envoyé un code de 8 caractères à'},
  es:{'Resetting a password needs the club’s help for now. Ask the owner (or your teacher) for a new password.':'Por ahora, restablecer una contraseña necesita la ayuda del club. Pide una nueva contraseña al dueño (o a tu profesor).','Too many tries. Wait a little and try again.':'Demasiados intentos. Espera un poco y vuelve a intentarlo.','If the username and email match, we sent an 8-character code to':'Si el usuario y el correo coinciden, enviamos un código de 8 caracteres a'}};
 Object.keys(L5).forEach(function(l){L[l]=L[l]||{};Object.keys(L5[l]).forEach(function(k){L[l][k]=L5[l][k];});});
+/* 1.3.1: accounts for children */
+var L6={
+ar:{'My children':'أطفالي','Parents can make an account for a child. The child needs no email, only a username and a password.':'يمكن للأهل إنشاء حساب لطفل. لا يحتاج الطفل إلى بريد، فقط اسم مستخدم وكلمة مرور.','Child':'طفل','Add a child':'أضف طفلًا','Verify your own email first.':'تحقّق من بريدك أولًا.','Pick a username that is not your child’s real name. Write the password down: your child signs in with both.':'اختر اسم مستخدم ليس اسم طفلك الحقيقي. اكتب كلمة المرور: يسجّل طفلك الدخول بهما.','Password':'كلمة المرور','Repeat the password':'أعد كتابة كلمة المرور','I am the parent or guardian. My child may use the online parts of Matix, like chat, and I agree to the Terms of Use and Privacy Policy for my child.':'أنا الوالد أو الوصي. يمكن لطفلي استخدام أقسام ماتيكس على الإنترنت مثل الدردشة، وأوافق على شروط الاستخدام وسياسة الخصوصية نيابة عن طفلي.','Create account':'إنشاء حساب','Please tick the box first.':'ضع علامة في المربع أولًا.','The account is ready. Your child signs in with this username:':'الحساب جاهز. يسجّل طفلك الدخول باسم المستخدم هذا:','Your parent made this account. Password reset codes go to your parent’s email.':'أنشأ والدك هذا الحساب. تُرسل رموز إعادة تعيين كلمة المرور إلى بريد والدك.'},
+fr:{'My children':'Mes enfants','Parents can make an account for a child. The child needs no email, only a username and a password.':'Les parents peuvent créer un compte pour un enfant. L’enfant n’a pas besoin d’e-mail, seulement d’un nom d’utilisateur et d’un mot de passe.','Child':'Enfant','Add a child':'Ajouter un enfant','Verify your own email first.':'Vérifiez d’abord votre e-mail.','Pick a username that is not your child’s real name. Write the password down: your child signs in with both.':'Choisissez un nom d’utilisateur qui n’est pas le vrai nom de votre enfant. Notez le mot de passe : votre enfant se connecte avec les deux.','Password':'Mot de passe','Repeat the password':'Répéter le mot de passe','I am the parent or guardian. My child may use the online parts of Matix, like chat, and I agree to the Terms of Use and Privacy Policy for my child.':'Je suis le parent ou le tuteur. Mon enfant peut utiliser les parties en ligne de Matix, comme le chat, et j’accepte les conditions d’utilisation et la politique de confidentialité pour mon enfant.','Create account':'Créer le compte','Please tick the box first.':'Cochez d’abord la case.','The account is ready. Your child signs in with this username:':'Le compte est prêt. Votre enfant se connecte avec ce nom d’utilisateur :','Your parent made this account. Password reset codes go to your parent’s email.':'Ton parent a créé ce compte. Les codes pour changer le mot de passe vont à l’e-mail de ton parent.'},
+es:{'My children':'Mis hijos','Parents can make an account for a child. The child needs no email, only a username and a password.':'Los padres pueden crear una cuenta para un hijo. El niño no necesita correo, solo un usuario y una contraseña.','Child':'Hijo','Add a child':'Añadir un hijo','Verify your own email first.':'Verifica primero tu correo.','Pick a username that is not your child’s real name. Write the password down: your child signs in with both.':'Elige un usuario que no sea el nombre real de tu hijo. Apunta la contraseña: tu hijo entra con los dos.','Password':'Contraseña','Repeat the password':'Repite la contraseña','I am the parent or guardian. My child may use the online parts of Matix, like chat, and I agree to the Terms of Use and Privacy Policy for my child.':'Soy el padre, la madre o el tutor. Mi hijo puede usar las partes en línea de Matix, como el chat, y acepto los Términos de uso y la Política de privacidad por mi hijo.','Create account':'Crear cuenta','Please tick the box first.':'Marca primero la casilla.','The account is ready. Your child signs in with this username:':'La cuenta está lista. Tu hijo entra con este usuario:','Your parent made this account. Password reset codes go to your parent’s email.':'Tu padre o madre creó esta cuenta. Los códigos para cambiar la contraseña van a su correo.'}};
+Object.keys(L6).forEach(function(l){Object.keys(L6[l]).forEach(function(k){L[l][k]=L6[l][k];});});
 function mergeL(){try{if(!W.I18N)return;Object.keys(L).forEach(function(l){var d=W.I18N[l]||(W.I18N[l]={});Object.keys(L[l]).forEach(function(k){if(d[k]===undefined)d[k]=L[l][k];});});}catch(e){}}
 mergeL();
 try{W.refreshGate();}catch(e){}

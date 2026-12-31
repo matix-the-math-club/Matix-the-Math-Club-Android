@@ -6,7 +6,10 @@ For a new version, add a heading with the version (like `## 1.3.1`) at the top a
 
 ## 1.3.1
 
-- Small fixes and a smoother website
+- Use Matix without an account: lessons, games and the New Year event work right away
+- Parents can make an account for a child, no email needed
+- A cleaner look, with buttons that are easier to press
+- A clear message when there is no internet
 
 ## 1.3.0
 

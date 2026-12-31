@@ -2243,6 +2243,7 @@ body:not(.dark) .mc-badge{color:var(--mxa-ink)!important}
 <script src="js/matix-svg.js"></script>
 <script src="js/matix-crypt.js"></script>
 <script src="js/matix-auth.js"></script>
+<script src="js/matix-guest.js"></script>
 <style id="mxPwEyeCss">
 /* top bar: one logo only (the wordmark next to the tabs) */
 #titlebar #tbLogo{display:none !important}
@@ -2849,7 +2850,7 @@ $('gPass').addEventListener('keydown',function(e){if(e.key==='Enter')$('gBtn').c
 refreshGate();
 
 function enterApp(){
-  ME=normUser(getUser());
+  ME=normUser(getUser())||(mxGuest.on?mxGuest.name:'');   /* 1.3.1: no account = a guest, saved only on this device */
   $('gate').style.display='none';
   $('app').style.display='block';
   $('sbName').textContent=ME;
@@ -7271,7 +7272,7 @@ initDesktop();
 initBar();
 initSidebar();
 initLang();
-if(getUser()){enterApp();}
+if(getUser()||mxGuest.on){enterApp();}
 
 /* =====================================================================
    MATIX UI v5  —  menu filter, recent pages, folding groups,
@@ -7949,7 +7950,7 @@ LEARN_OWNER_ONLY=false;
   });
   document.body.appendChild(dock);
   /* the dock only lives inside the app, not on the sign-in gate */
-  if(getUser())document.body.classList.add('lb-in');
+  if(getUser()||mxGuest.on)document.body.classList.add('lb-in');
   var __lbEnter=enterApp;
   enterApp=function(){var r=__lbEnter.apply(this,arguments);document.body.classList.add('lb-in');return r;};
   var __lbClear=clearUser;
@@ -9833,7 +9834,7 @@ function afterBoot(){
   }
 
   var u=null;
-  try{ if(typeof getUser==='function') u=getUser(); }catch(e){}
+  try{ if(typeof getUser==='function') u=getUser()||(mxGuest.on?mxGuest.name:null); }catch(e){}
 
   if(u){
     try{
