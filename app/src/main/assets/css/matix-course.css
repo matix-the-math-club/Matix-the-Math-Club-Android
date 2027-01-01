@@ -16,7 +16,7 @@
 .mxc-mode{display:flex;gap:8px;padding:4px;border-radius:var(--r-pill);background:var(--card,#fff);border:1px solid var(--border,rgba(0,0,0,.1));
   width:max-content;max-width:100%;margin:0 auto 16px}
 .mxc-mode button{border:0;background:transparent;color:inherit;font:700 .9rem/1 inherit;font-family:inherit;padding:12px 20px;border-radius:var(--r-pill);cursor:pointer;min-height:44px}
-.mxc-mode button.on{background:var(--mxa-hero);color:#fff}
+.mxc-mode button.on{background:var(--mxa-hero);color:var(--mxa-hero-ink)}
 .mxc-hero{display:flex;gap:20px;align-items:center;padding:24px;border-radius:var(--r-xl);color:#fff;
   background:var(--mxa-hero)}
 .mxc-owl{font-size:3.4rem;line-height:1}
