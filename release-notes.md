@@ -4,6 +4,12 @@ This is the "What's new" text people see in Google Play. GitHub reads it from he
 
 For a new version, add a heading with the version (like `## 1.3.1`) at the top and write what is new under it, up to 500 letters.
 
+## 1.3.1.1
+
+- Color themes work again: every theme shows its real color
+- Matix is now orange, with text that is easy to read
+- Small fixes for light mode
+
 ## 1.3.1
 
 - Use Matix without an account: lessons, games and the New Year event work right away

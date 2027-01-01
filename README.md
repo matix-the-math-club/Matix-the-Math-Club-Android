@@ -18,10 +18,10 @@ The Android app is restored to a **WebView host of the original supplied HTML**,
 | minSdk | 26 |
 | targetSdk | 37 |
 | compileSdk | 37 |
-| versionName | `1.3.1` |
-| versionCode | 52 |
+| versionName | `1.3.1.1` |
+| versionCode | 54 |
 
-**Play Console note:** an update must use a versionCode higher than the one already on Play (this release uses 52; versionName 1.3.1 is only the label users see). The build action makes one AAB named after the version, e.g. `1.3.1.aab`: upload it to open testing, then promote or upload the same file to production. The lint rule `ExpiredTargetSdkVersion` remains suppressed from the earlier legacy configuration; it is not a Play-policy exemption.
+**Play Console note:** an update must use a versionCode higher than the one already on Play (this release uses 54; versionName 1.3.1.1 is only the label users see). The build action makes one AAB named after the version, e.g. `1.3.1.1.aab`: upload it to open testing, then promote or upload the same file to production. The lint rule `ExpiredTargetSdkVersion` remains suppressed from the earlier legacy configuration; it is not a Play-policy exemption.
 
 ## Version 1.0.3 — accounts & email
 
